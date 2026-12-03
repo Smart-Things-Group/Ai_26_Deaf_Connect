@@ -1,0 +1,109 @@
+"""Khởi động server trên laptop: python -m server"""
+import argparse
+import logging
+import logging.handlers
+import socket
+import sys
+
+from .api.http_api import make_server
+from .config import ENV_PATH, MODELS_PATH, ROOT, load_or_create
+from . import trace
+from .language.composer import MISSING_NOTICE, k12_composer
+from .language.gemini import GeminiWriter, load_settings
+from .language.templates import common_sentences
+from .recognition.classifier import MODELS, preflight, task_path
+from .recognition.hub import Hub
+from .recognition.rolling_decoder import SCANNERS
+from .recognition.landmarks import HandTracker
+from .speech.tts import AudioStore
+
+
+def setup_logging():
+    folder = ROOT / "logs"
+    folder.mkdir(exist_ok=True)
+    # File log có giới hạn dung lượng; không ghi ảnh, landmark hay token.
+    handlers = [logging.StreamHandler(sys.stdout),
+                logging.handlers.RotatingFileHandler(folder / "server.log", maxBytes=1000000, backupCount=3,
+                                                     encoding="utf-8")]
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
+    trace.enable(folder / "trace.jsonl")
+
+
+def local_addresses():
+    try:
+        return sorted(set(socket.gethostbyname_ex(socket.gethostname())[2]))
+    except OSError:
+        return []
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    config = load_or_create()
+    parser = argparse.ArgumentParser(prog="python -m server")
+    parser.add_argument("--host", default=config.get("host", "0.0.0.0"))
+    parser.add_argument("--port", type=int, default=config.get("port", 8000))
+    parser.add_argument("--no-tts", action="store_true", help="do not contact the online TTS service")
+    parser.add_argument("--no-gemini", action="store_true", help="read the recognised words without Gemini")
+    parser.add_argument("--model", default=config["model"], choices=sorted(MODELS))
+    parser.add_argument("--trust-web-network", action="append", default=config.get("web_trusted_networks", []),
+                        metavar="CIDR", help="devices in this network get the web token, e.g. 192.168.50.0/24")
+    parser.add_argument("--scanner", default=config.get("scanner", "v11"), choices=sorted(SCANNERS),
+                        help="rolling-window settings for K12 V11 (v11 = locked demo settings)")
+    parser.add_argument("--public-view", action="store_true", default=config.get("web_public_view", False),
+                        help="anyone on the network can view the web UI, preview and audio without a token")
+    args = parser.parse_args()
+    setup_logging()
+    log = logging.getLogger("server")
+
+    classifier, error = preflight(MODELS_PATH, args.model)
+    if classifier.rolling:
+        classifier.decoder_config = SCANNERS[args.scanner]
+        log.info("Scanner %s: %s", args.scanner, classifier.decoder_config)
+    log.info("preflight PASS: model=%s, SHA256, metadata, MediaPipe; max error %.3g", args.model, error)
+
+    task = task_path(MODELS_PATH)
+    writer, composer_factory, fixed = None, None, list(classifier.texts.values())
+    if classifier.composes:
+        settings = None if args.no_gemini else load_settings(ENV_PATH)
+        if settings:
+            writer = GeminiWriter(*settings)
+        # Cụm một từ được đọc dạng "Từ.", nên chuẩn bị sẵn đúng dạng đó.
+        fixed = [text + "." for text in fixed]
+        # Câu theo mẫu thường gặp được tạo tiếng trước; sau đó là cụm một từ bị thiếu ký hiệu.
+        fixed = common_sentences() + fixed + [text + " " + MISSING_NOTICE for text in fixed]
+
+        def composer_factory():
+            return k12_composer(writer, pause_s=config["phrase_pause_s"])
+
+    audio = AudioStore(fixed, ROOT / "audio" / "cache")
+    hub = Hub(classifier, lambda: HandTracker(task), config["sample_interval_ms"],
+              composer_factory=composer_factory,
+              speak=(lambda text: None) if args.no_tts else audio.request)
+    server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
+                         trusted_networks=args.trust_web_network, public_view=args.public_view)
+    hub.start()
+    if writer:
+        writer.start()
+    if not args.no_tts:
+        audio.start()
+    log.info("READY on %s:%d, sample_interval_ms=%d. Addresses of this laptop: %s",
+             args.host, args.port, config["sample_interval_ms"], ", ".join(local_addresses()) or "unknown")
+    log.info("Model %s: %d words/sentences. Gemini: %s. Experimental, not for emergency or medical use. "
+             "Press Ctrl+C to stop.", args.model, len(classifier.texts),
+             "ON (%s)" % settings[1] if writer else "OFF")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        audio.stop()
+        if writer:
+            writer.stop()
+        hub.stop()
+        log.info("stopped: processed=%d replaced_by_newer=%d", hub.processed, hub.replaced)
+
+
+if __name__ == "__main__":
+    main()

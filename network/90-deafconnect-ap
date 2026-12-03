@@ -1,0 +1,120 @@
+#!/bin/sh
+# Giữ WiFi "DeafConnect" (ap0) luôn bật và ĐÚNG kênh mà wlan0 đang dùng, không cần chạy lại gì.
+# Một card RTL8822CE chỉ có một bộ phát sóng: AP và STA phải cùng kênh.
+#   NetworkManager gọi khi wlan0 nối WiFi:      90-deafconnect-ap wlan0 up         -> đổi kênh DeafConnect theo wlan0
+#   Lúc khởi động (deafconnect-ap-boot):       90-deafconnect-ap deafconnect boot -> chưa có WiFi nguồn thì dùng kênh dự phòng
+#   Mỗi 30 giây (deafconnect-ap-watch.timer):  90-deafconnect-ap deafconnect watch
+#     - wlan0 có WiFi mà DeafConnect tắt hoặc sai kênh: sửa lại.
+#     - wlan0 mất WiFi và thấy một WiFi ĐÃ LƯU ở kênh khác: tạm tắt DeafConnect, cho wlan0 nối WiFi đó,
+#       rồi bật lại DeafConnect theo kênh mới (thất bại thì bật lại như cũ, 5 phút sau mới thử lại WiFi đó).
+#     - Không có WiFi nào: giữ DeafConnect (demo vẫn chạy, chỉ thiếu Gemini).
+# Log: journalctl -t deafconnect-ap
+IFACE="$1"; ACTION="$2"
+CON="${DEAFCONNECT_CON:-DeafConnect-AP}"
+FALLBACK_CHANNEL="${DEAFCONNECT_FALLBACK_CHANNEL:-6}"
+STATE="${DEAFCONNECT_STATE:-/run/deafconnect-ap.last}"
+RETRY_S="${DEAFCONNECT_RETRY_S:-300}"
+JOIN_WAIT_S="${DEAFCONNECT_JOIN_WAIT_S:-25}"
+say() { logger -t deafconnect-ap "$*"; }
+
+link_freq() { iw dev wlan0 link 2>/dev/null | awk '/freq:/ {print int($2); exit}'; }
+ap_active() { nmcli -g NAME connection show --active | grep -qx "$CON"; }
+
+# Đặt BAND/CHAN theo tần số $1 (MHz); rỗng thì dùng kênh dự phòng.
+band_chan() {
+    if [ -z "$1" ]; then
+        BAND=bg; CHAN=$FALLBACK_CHANNEL
+    elif [ "$1" -lt 3000 ]; then
+        BAND=bg; CHAN=$(( ($1 - 2407) / 5 ))
+    else
+        BAND=a; CHAN=$(( ($1 - 5000) / 5 ))
+        if [ "$CHAN" -ge 52 ] && [ "$CHAN" -le 144 ]; then
+            say "wlan0 ở kênh DFS $CHAN: thường không phát được. Cho WiFi nguồn dùng 2,4 GHz hoặc kênh 36-48, 149-165"
+        fi
+    fi
+}
+
+ensure_ap0() {
+    iw dev ap0 info >/dev/null 2>&1 && return 0
+    iw dev wlan0 interface add ap0 type __ap || { say "không tạo được ap0"; return 1; }
+}
+
+apply() {
+    nmcli connection modify "$CON" 802-11-wireless.band "$BAND" 802-11-wireless.channel "$CHAN"
+    if nmcli connection up "$CON" >/dev/null 2>&1; then
+        say "DeafConnect bật trên $BAND kênh $CHAN (${FREQ:-không có} MHz của wlan0)"
+    else
+        say "KHÔNG bật được DeafConnect trên $BAND kênh $CHAN"
+        return 1
+    fi
+}
+
+# Bật DeafConnect theo kênh hiện tại của wlan0 (kênh dự phòng nếu $1 = fallback và wlan0 chưa nối). Đã đúng thì thôi.
+follow() {
+    FREQ=$(link_freq)
+    if [ -z "$FREQ" ] && [ "$1" != "fallback" ]; then
+        say "wlan0 chưa nối WiFi, bỏ qua"
+        return 0
+    fi
+    [ -z "$FREQ" ] && say "wlan0 chưa có WiFi nguồn, dùng kênh dự phòng $FALLBACK_CHANNEL"
+    band_chan "$FREQ"
+    ensure_ap0 || return 1
+    CUR_BAND=$(nmcli -g 802-11-wireless.band connection show "$CON")
+    CUR_CHAN=$(nmcli -g 802-11-wireless.channel connection show "$CON")
+    if [ "$CUR_BAND" = "$BAND" ] && [ "$CUR_CHAN" = "$CHAN" ] && ap_active; then
+        return 0
+    fi
+    # NetworkManager chạy dispatcher theo hàng đợi: khi được nó gọi, bật AP ở nền để không giữ hàng đợi.
+    if [ "${DEAFCONNECT_FOREGROUND:-0}" = 1 ]; then apply; else apply </dev/null >/dev/null 2>&1 & fi
+}
+
+# Các WiFi ĐÃ LƯU (không tính DeafConnect, không tính cấu hình phát) đang thấy: "ssid<TAB>kênh<TAB>tên kết nối".
+known_visible() {
+    nmcli -t -f SSID,CHAN device wifi list ifname wlan0 2>/dev/null | while IFS=: read -r ssid chan; do
+        [ -n "$ssid" ] || continue
+        nmcli -t -f NAME,TYPE connection show | while IFS=: read -r name type; do
+            [ "$type" = "802-11-wireless" ] && [ "$name" != "$CON" ] || continue
+            [ "$(nmcli -g 802-11-wireless.ssid connection show "$name")" = "$ssid" ] || continue
+            [ "$(nmcli -g 802-11-wireless.mode connection show "$name")" = "ap" ] && continue
+            printf '%s\t%s\t%s\n' "$ssid" "$chan" "$name"
+        done
+    done
+}
+
+watch() {
+    if [ -n "$(link_freq)" ]; then
+        DEAFCONNECT_FOREGROUND=1 follow
+        return
+    fi
+    ap_chan=$(nmcli -g 802-11-wireless.channel connection show "$CON")
+    target=$(known_visible | awk -F'\t' -v c="$ap_chan" '$2 != c {print; exit}')
+    if [ -n "$target" ]; then
+        ssid=$(printf '%s' "$target" | cut -f1)
+        chan=$(printf '%s' "$target" | cut -f2)
+        name=$(printf '%s' "$target" | cut -f3)
+        now=$(date +%s)
+        if [ -f "$STATE" ] && [ "$(cut -d' ' -f2- "$STATE")" = "$ssid" ] \
+                && [ $((now - $(cut -d' ' -f1 "$STATE"))) -lt "$RETRY_S" ]; then
+            return 0  # vừa thử WiFi này không được: chờ rồi mới thử lại, tránh tắt DeafConnect liên tục
+        fi
+        echo "$now $ssid" > "$STATE"
+        say "thấy WiFi đã lưu \"$ssid\" ở kênh $chan (DeafConnect ở kênh $ap_chan): tạm tắt DeafConnect để wlan0 nối"
+        nmcli connection down "$CON" >/dev/null 2>&1
+        if nmcli --wait "$JOIN_WAIT_S" connection up "$name" ifname wlan0 >/dev/null 2>&1; then
+            say "wlan0 đã nối \"$ssid\""
+            DEAFCONNECT_FOREGROUND=1 follow
+        else
+            say "không nối được \"$ssid\": bật lại DeafConnect (kênh dự phòng nếu vẫn chưa có WiFi nguồn)"
+            DEAFCONNECT_FOREGROUND=1 follow fallback
+        fi
+        return
+    fi
+    ap_active || DEAFCONNECT_FOREGROUND=1 follow fallback
+}
+
+case "$IFACE:$ACTION" in
+    wlan0:up|wlan0:dhcp4-change) follow ;;
+    deafconnect:boot) DEAFCONNECT_FOREGROUND=1 follow fallback ;;
+    deafconnect:watch) watch ;;
+    *) exit 0 ;;
+esac

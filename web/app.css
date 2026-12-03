@@ -1,0 +1,123 @@
+/* Theo màn hình "Hội thoại" của app Android; màu lấy từ ProductActivity.java. */
+:root {
+  --bg: #f6f9f7;
+  --card: #ffffff;
+  --soft: #e7f6f2;
+  --line: #e8eeec;
+  --primary: #006368;
+  --ink: #1c3034;
+  --muted: #4c6062;
+  --amber: #814808;
+  --amber-bg: #fff3de;
+  --hand: #24c7b7;
+  /* Một đơn vị co giãn theo cả chiều rộng và chiều cao: điện thoại ~1px, màn hình 1920x1080 ~1,08px,
+     để cả trang (camera, ký hiệu, câu) vừa một màn hình. */
+  --u: clamp(0.85px, min(100vw / 420, 100vh / 1000), 1.6px);
+  font-family: "Google Sans", "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); }
+button { font: inherit; cursor: pointer; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+
+.phone {
+  width: min(100%, calc(560 * var(--u)));
+  min-height: 100vh; margin: 0 auto;
+  display: flex; flex-direction: column;
+  padding: calc(10 * var(--u)) calc(14 * var(--u)) 0;
+}
+
+/* Thanh trên: hai nút vuông bo góc màu nhạt, tiêu đề ở giữa (như nút ← và ⋮ của app). */
+.topbar { display: flex; align-items: center; gap: calc(14 * var(--u)); padding: calc(4 * var(--u)) 0 calc(14 * var(--u)); }
+.title { flex: 1; min-width: 0; }
+.title h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.title p { color: var(--muted); font-size: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn.ok { color: var(--primary); }
+.conn.bad { color: var(--amber); font-weight: 600; }
+.square {
+  flex: none; width: calc(56 * var(--u)); height: calc(56 * var(--u)); border: 0; border-radius: calc(16 * var(--u));
+  background: var(--soft); color: var(--primary); box-shadow: 0 1px 3px rgba(28, 48, 52, .18);
+  display: grid; place-items: center;
+}
+.square svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.square .off, .square[aria-pressed="false"] .on { display: none; }
+.square[aria-pressed="false"] .off { display: inline; }
+.square[aria-pressed="false"] { opacity: .6; }
+
+/* Thẻ trắng lớn chứa toàn bộ nội dung. */
+.card {
+  background: var(--card); border-radius: calc(22 * var(--u));
+  padding: calc(20 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
+  box-shadow: 0 1px 2px rgba(28, 48, 52, .06);
+}
+.label { margin: calc(16 * var(--u)) 0 calc(8 * var(--u)); color: var(--primary); font-size: calc(20 * var(--u)); font-weight: 700; }
+.label:first-child { margin-top: 0; }
+
+.camera {
+  position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 40vh;
+  border-radius: calc(14 * var(--u)); overflow: hidden; background: #dfe7e5;
+  display: grid; place-items: center;
+}
+.camera.portrait { aspect-ratio: 3 / 4; width: auto; margin: 0 auto; height: 40vh; max-height: 40vh; }
+.camera video, .camera img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  transform: scaleX(-1); background: #11181a;
+}
+.camera video:not(.on), .camera img:not(.on) { display: none; }
+.camera-empty { color: var(--muted); font-size: calc(17 * var(--u)); padding: 0 calc(16 * var(--u)); text-align: center; }
+
+.hands { margin-top: calc(12 * var(--u)); color: var(--muted); font-size: calc(19 * var(--u)); font-weight: 600; }
+.hands.seen { color: var(--primary); }
+.hands.seen::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em;
+  border-radius: 50%; background: var(--hand); vertical-align: .08em; }
+.hint { color: var(--muted); font-size: calc(15 * var(--u)); line-height: 1.4; margin-top: calc(4 * var(--u)); }
+
+.signs { font-size: calc(21 * var(--u)); font-weight: 600; line-height: 1.5; min-height: 1.5em; }
+.signs .item { animation: pop .25s ease-out; }
+.signs .sep { color: var(--muted); margin: 0 .35em; }
+.signs.pending { color: var(--amber); }
+@keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+
+.soft {
+  display: block; width: 100%; margin-top: calc(12 * var(--u)); padding: calc(14 * var(--u));
+  border: 0; border-radius: calc(16 * var(--u)); background: var(--soft); color: var(--primary);
+  font-size: calc(18 * var(--u)); box-shadow: 0 1px 3px rgba(28, 48, 52, .15);
+}
+.history { margin: calc(8 * var(--u)) 0 0; padding: 0; list-style: none; }
+.history li { display: flex; gap: calc(12 * var(--u)); align-items: baseline; padding: calc(8 * var(--u)) 0;
+  border-top: 1px solid var(--line); font-size: calc(17 * var(--u)); }
+.history time { color: var(--muted); font-size: calc(13 * var(--u)); font-variant-numeric: tabular-nums; }
+.history .tag { margin-left: auto; color: var(--amber); font-size: calc(13 * var(--u)); white-space: nowrap; }
+
+.warn { margin-top: calc(10 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u));
+  background: var(--amber-bg); color: var(--amber); font-weight: 600; font-size: calc(16 * var(--u)); }
+.tentative { margin-top: calc(18 * var(--u)); color: var(--amber); font-size: calc(26 * var(--u)); font-weight: 700; }
+
+.sentence { font-size: calc(44 * var(--u)); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin-top: calc(4 * var(--u)); }
+.sentence.empty { color: #b9c6c3; }
+.source { margin-top: calc(14 * var(--u)); color: var(--amber); font-size: calc(16 * var(--u)); }
+
+/* Nút chính màu xanh đậm, rộng hết khung (như "Dừng và xem câu"). */
+.bottom { margin-top: auto; padding: calc(14 * var(--u)) 0 calc(16 * var(--u)); background: var(--bg); position: sticky; bottom: 0; }
+.primary {
+  display: block; width: 100%; padding: calc(18 * var(--u)); border: 0; border-radius: calc(22 * var(--u));
+  background: var(--primary); color: #fff; font-size: calc(21 * var(--u)); font-weight: 500;
+  box-shadow: 0 2px 6px rgba(0, 99, 104, .3);
+}
+.disclaimer { margin-top: calc(8 * var(--u)); color: var(--muted); font-size: calc(12 * var(--u)); text-align: center; }
+
+.sound-hint {
+  position: fixed; left: 50%; bottom: calc(120 * var(--u)); transform: translateX(-50%);
+  padding: calc(14 * var(--u)) calc(24 * var(--u)); border: 0; border-radius: 999px; background: var(--amber-bg);
+  color: var(--amber); font-size: calc(18 * var(--u)); font-weight: 700; box-shadow: 0 4px 16px rgba(28, 48, 52, .2);
+}
+
+/* Màn hình nằm ngang (màn hình Jetson, laptop): vẫn một cột như điện thoại, camera thấp hơn để câu dịch không bị che. */
+@media (min-aspect-ratio: 1/1) {
+  .camera { max-height: 33vh; }
+  .sentence { font-size: calc(48 * var(--u)); }
+}

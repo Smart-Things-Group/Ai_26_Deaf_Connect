@@ -1,0 +1,234 @@
+"""Bộ quét cửa sổ liên tục của K12 V11. Model V11 chỉ được kiểm tra khi chạy cùng bộ này.
+
+Port của DeafConnect: AI_edge/vsl/k12_demo_replay.py, k12_demo_tie_rule.py và K12RollingRecognizer.java.
+Mọi hằng số phải khớp models/k12_v11/selection_lock.json (tests/test_rolling.py kiểm tra). Thời gian tính bằng giây.
+Luật tay (canonical, chấm hai chiều) nằm trong Classifier.probabilities().
+"""
+from collections import deque
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .classifier import UNKNOWN
+from .landmarks import HAND_SLICES, hand_present
+
+STEP_S = .15
+LENGTHS_S = (.4, .6, .8, 1.1, 1.5, 2.)
+MIN_SAMPLES = 3
+THRESHOLD = .7
+STABLE, SETTLE, RELEASE = 1, 5, 3
+# K12 là ký hiệu ghép: phần cuối giống K01/K10 nên không được hiện thêm thành từ riêng.
+COMPOUND = {"K12": ("K01", "K10")}
+COMPOUND_LENGTH_S, COMPOUND_P, COMPOUND_CLEAR = 1.1, .9, 2
+
+STALE_S = .5
+EARLY_S = .1 + 1e-9  # cửa sổ bắt đầu đúng 0,1 s trước mẫu đầu vẫn được giữ
+NEXT_SAMPLE_GAP_S, LOST_HAND_GAP_S = .25, .15
+TRAIN_ASPECT = 9 / 16
+EPS = 1e-6
+MODES = ("mean", "max", "second")
+
+
+@dataclass(frozen=True)
+class DecoderConfig:
+    """Cách gộp các cửa sổ thành nhãn. Mặc định = V11 đã khoá (selection_lock.json).
+
+    min_hand_fraction: bỏ cửa sổ có tỉ lệ mẫu thấy tay nhỏ hơn mức này (V11: chỉ cần 1 mẫu thấy tay).
+    max_length_s: bỏ cửa sổ dài hơn mức này (V11: dùng cả 6 cửa sổ tới 2 giây).
+    """
+    mode: str = "mean"
+    threshold: float = THRESHOLD
+    stable: int = STABLE
+    settle: int = SETTLE
+    release: int = RELEASE
+    min_hand_fraction: float = 0.0
+    max_length_s: float = LENGTHS_S[-1]
+    name: str = field(default="v11_locked", compare=False)
+
+    def __post_init__(self):
+        if self.mode not in MODES:
+            raise ValueError("unknown decoder mode %r" % self.mode)
+
+
+LOCKED = DecoderConfig()
+# Ứng viên THỬ (04-12-2026), CHƯA kiểm chứng độc lập: V11 + bỏ cửa sổ có dưới 80% mẫu thấy tay.
+# Rút ra sau khi xem kết quả chọn lại bộ quét (phương án A KHÔNG ĐẠT trần 5% khi đánh giá lồng nhau);
+# trên chính dữ liệu đó: đúng 225|228/299 (15|30 ảnh/s), UNKNOWN thành từ 10|9/210.
+# Chỉ bật để so trực tiếp khi ký thật. Xem docs/evidence/scanner_reselect_2026_12_04/result.md.
+V11_HANDS80 = DecoderConfig(min_hand_fraction=.8, name="v11_hands80_experimental")
+SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80}
+
+
+def to_training_view(values, width, height):
+    """Đổi tọa độ của khung camera sang khung 9:16 ở giữa, như video train. Tay không thấy vẫn là 0."""
+    out, k = values.copy(), (width / height) / TRAIN_ASPECT
+    for hand in HAND_SLICES:
+        if hand_present(values[hand]):
+            points = out[hand].reshape(21, 3)
+            points[:, 0] = (points[:, 0] - .5) * k + .5
+            points[:, 2] *= k
+            out[hand] = points.ravel()
+    return out
+
+
+def resample(samples):
+    """30 mốc đều nhau từ [(t, values, (thấy Left, thấy Right))]; khác k12_sampler: luôn nội suy, không bám ảnh."""
+    x = np.zeros((30, 126), np.float32)
+    target = np.linspace(samples[0][0], samples[-1][0], 30)
+    for side, hand in enumerate(HAND_SLICES):
+        ok = [i for i, sample in enumerate(samples) if sample[2][side]]
+        times = np.array([samples[i][0] for i in ok])
+        for row, (q, k) in enumerate(zip(target, np.searchsorted(times, target - 1e-9))):
+            if k < len(ok) and abs(times[k] - q) < EPS:
+                x[row, hand] = samples[ok[k]][1][hand]
+            elif 0 < k < len(ok):
+                gap = times[k] - times[k - 1]
+                limit = NEXT_SAMPLE_GAP_S if ok[k] == ok[k - 1] + 1 else LOST_HAND_GAP_S
+                if gap <= limit + EPS:
+                    w = (q - times[k - 1]) / gap
+                    x[row, hand] = (1 - w) * samples[ok[k - 1]][1][hand] + w * samples[ok[k]][1][hand]
+    return x
+
+
+@dataclass(eq=False)
+class Sign:
+    label: str
+    first_s: float  # bước đầu tiên có nhãn này
+    last_s: float   # bước gần nhất còn nhãn này; tăng tiếp nếu tay vẫn giữ ký hiệu
+    shown_s: float = 0.0
+
+
+class RollingDecoder:
+    """score(tensor) trả về xác suất. on_step(now, label hoặc None, xác suất) chỉ để chẩn đoán."""
+
+    def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED):
+        self._score, self._on_step, self.config = score, on_step, config
+        self._signs = [label for label in labels if label != UNKNOWN]
+        if tuple(labels) != tuple(self._signs) + (UNKNOWN,) or not set(COMPOUND) <= set(labels):
+            raise ValueError("unexpected label order for the rolling decoder")
+        self.reset()
+
+    def reset(self):
+        self._samples = deque()
+        self._first, self._tick = None, 0
+        self._run, self._last = 0, None
+        self._shown, self._away = None, 0
+        self._pending, self._wait = None, 0
+        self._blocked, self._clear = (), 0
+        self.clock = None  # thời điểm của bước gần nhất
+
+    @property
+    def pending(self):
+        return self._pending is not None
+
+    def _next_step(self):
+        return self._first + LENGTHS_S[0] + self._tick * STEP_S
+
+    def add(self, t, values):
+        """Thêm một mẫu. Mỗi bước chỉ chạy khi có mẫu muộn hơn, tức là đã nhận đủ dữ liệu của bước đó."""
+        if self._samples:
+            if t <= self._samples[-1][0]:
+                return []
+            if t - self._samples[-1][0] > STALE_S:
+                self.reset()
+        if self._first is None:
+            self._first = t
+        shown = []
+        while self._next_step() + EPS < t:
+            shown += self._step()
+        self._samples.append((t, values, tuple(hand_present(values[hand]) for hand in HAND_SLICES)))
+        while len(self._samples) > 1 and self._samples[0][0] < self._next_step() - LENGTHS_S[-1] - 1:
+            self._samples.popleft()
+        return shown
+
+    def finish(self):
+        """Chỉ dùng khi phát lại video. Server không gọi: hết ảnh không phải là kết thúc ký hợp lệ."""
+        shown = []
+        if self._samples:
+            end = self._samples[-1][0]
+            while self._next_step() < end + EPS:
+                shown += self._step()
+            if self._pending:
+                shown.append(self._show(end))
+        self.reset()
+        return shown
+
+    def _step(self):
+        now = self._next_step()
+        self._tick += 1
+        label, probability = self._label(self._window_scores(now))
+        self._on_step(now, label, probability)
+        self.clock = now
+        sign = self.decode(label, now)
+        return [sign] if sign else []
+
+    def _window_scores(self, now):
+        """[(độ dài, xác suất, tỉ lệ mẫu thấy tay)] của các cửa sổ được dùng ở bước này."""
+        config, scores = self.config, []
+        for length in LENGTHS_S:
+            if now - length < self._first - EARLY_S or length > config.max_length_s + EPS:
+                continue
+            window = [s for s in self._samples if now - length - EPS < s[0] <= now + EPS]
+            if len(window) < MIN_SAMPLES:
+                continue
+            hands = sum(1 for s in window if any(s[2])) / len(window)
+            if hands > 0 and hands + EPS >= config.min_hand_fraction:
+                scores.append((length, self._score(resample(window)), hands))
+        return scores
+
+    def _label(self, scores):
+        """Nhãn của một bước; None nếu không có ký hiệu nào đủ ngưỡng."""
+        if not scores:
+            return None, 0.0
+        for label in COMPOUND:
+            index = self._signs.index(label)
+            best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)
+            if best >= COMPOUND_P:
+                return label, best
+        table = np.array([p[:len(self._signs)] for _, p, _ in scores], dtype=np.float64)
+        if self.config.mode == "mean":
+            mean = table.mean(axis=0)
+        elif self.config.mode == "max":
+            mean = table.max(axis=0)
+        else:  # "second": giá trị lớn thứ hai, cần ít nhất 2 cửa sổ cùng đồng ý
+            mean = np.sort(table, axis=0)[-min(2, len(table))]
+        if not np.all(np.isfinite(mean)):
+            raise ValueError("invalid model probability")
+        best = int(mean.argmax())
+        return (self._signs[best] if mean[best] >= self.config.threshold else None), float(mean[best])
+
+    def decode(self, label, now):
+        """Nhận nhãn của một bước; trả về Sign khi một ký hiệu được hiện."""
+        if self._blocked:
+            self._clear = self._clear + 1 if label is None else 0
+            if self._clear >= COMPOUND_CLEAR:
+                self._blocked = ()
+            elif label in self._blocked:
+                label = None
+        self._run = 0 if label is None else self._run + 1 if label == self._last else 1
+        self._last = label
+        shown = self._shown.label if self._shown else None
+        if self._shown:
+            if label == shown:
+                self._away, self._shown.last_s = 0, now
+            else:
+                self._away += 1
+                if self._away >= self.config.release:
+                    self._shown = shown = None
+        pending = self._pending.label if self._pending else None
+        if pending and label == pending:
+            self._pending.last_s = now
+        if self._run >= self.config.stable and label != shown and label != pending:
+            # Ký hiệu mới hơn thay ký hiệu chưa hiện, để ký hiệu dài không bị hiện thành phần đầu của nó.
+            self._pending, self._wait = Sign(label, now, now), self.config.settle
+        elif self._pending:
+            self._wait -= 1
+        return self._show(now) if self._pending and self._wait <= 0 else None
+
+    def _show(self, now):
+        sign, self._pending = self._pending, None
+        sign.shown_s = now
+        self._shown, self._away = sign, 0
+        if sign.label in COMPOUND:
+            self._blocked, self._clear = COMPOUND[sign.label], 0
+        return sign

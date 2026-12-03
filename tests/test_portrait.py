@@ -1,0 +1,162 @@
+"""Phương án B (04-12-2026): client cắt khung dọc 3:4 từ webcam, server nhận 480x640 và đổi toạ độ theo đúng cỡ ảnh."""
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import cv2
+import numpy as np
+
+from server.recognition import rolling_recognizer as rr
+from server.recognition.landmarks import BadFrame, decode_rgb
+from server.recognition.rolling_decoder import TRAIN_ASPECT
+from tests.helpers import ScriptedTracker
+from tests.test_rolling import PositionClassifier, SIGN, script
+from yanshee_client.camera import CameraWorker, crop_portrait
+from yanshee_client.config import ConfigError, load_config
+
+
+def webcam_frame():
+    """Ảnh 1280x720: nền xám, một vạch trắng dọc đúng giữa, hai mép trái/phải đỏ (phải bị cắt bỏ)."""
+    image = np.full((720, 1280, 3), 90, np.uint8)
+    image[:, :300] = (0, 0, 255)
+    image[:, -300:] = (0, 0, 255)
+    image[:, 636:644] = 255
+    return image
+
+
+class CropTest(unittest.TestCase):
+    def test_center_portrait_crop_is_480x640_and_keeps_the_middle(self):
+        out = crop_portrait(webcam_frame())
+        self.assertEqual(out.shape, (640, 480, 3))
+        # Vạch giữa vẫn ở giữa; vùng 3:4 rộng 540 px nên hai dải đỏ 300 px ở mép không lọt vào.
+        middle = out[:, 237:243].mean()  # vạch 636..644 -> (636-370)*480/540 = 236..244
+        self.assertGreater(middle, 150)
+        self.assertLess(out[:, :20, 2].mean() - out[:, :20, 0].mean(), 5)
+
+    def test_landscape_640x480_also_works(self):
+        self.assertEqual(crop_portrait(np.zeros((480, 640, 3), np.uint8)).shape, (640, 480, 3))
+
+
+class FakeCapture:
+    def __init__(self, image, frames=3):
+        self.image, self.left, self.size = image, frames, {}
+
+    def isOpened(self):
+        return True
+
+    def set(self, prop, value):
+        self.size[prop] = value
+
+    def read(self):
+        if self.left <= 0:
+            return False, None
+        self.left -= 1
+        return True, self.image.copy()
+
+    def release(self):
+        pass
+
+
+class Slot:
+    def __init__(self):
+        self.frames = []
+
+    def put(self, frame):
+        self.frames.append(frame)
+
+
+class State:
+    def __init__(self):
+        self.fields = {}
+
+    def update(self, **fields):
+        self.fields.update(fields)
+
+    def camera_frame(self):
+        self.fields["camera"] = "ok"
+
+
+class CameraWorkerPortraitTest(unittest.TestCase):
+    def run_worker(self, image, frame="portrait"):
+        stop, slot, state, capture = threading.Event(), Slot(), State(), FakeCapture(image)
+        config = {"camera_index": 0, "frame": frame, "capture_width": 1280, "capture_height": 720}
+        worker = CameraWorker(config, slot, state, stop, opener=lambda index: capture, retry_s=0.01)
+        worker.start()
+        for _ in range(200):
+            if slot.frames or state.fields.get("camera") == "wrong_size":
+                break
+            stop.wait(0.01)
+        stop.set()
+        worker.join(2)
+        return slot, state, capture
+
+    def test_portrait_mode_asks_for_1280x720_and_sends_480x640(self):
+        slot, _, capture = self.run_worker(webcam_frame())
+        self.assertEqual((capture.size[3], capture.size[4]), (1280, 720))
+        self.assertTrue(slot.frames)
+        self.assertEqual(slot.frames[0].image.shape, (640, 480, 3))
+
+    def test_portrait_mode_rejects_an_already_portrait_camera_image(self):
+        slot, state, _ = self.run_worker(np.zeros((1280, 720, 3), np.uint8))
+        self.assertEqual((slot.frames, state.fields.get("camera")), ([], "wrong_size"))
+
+    def test_landscape_mode_is_unchanged(self):
+        slot, _, capture = self.run_worker(np.zeros((480, 640, 3), np.uint8), frame="landscape")
+        self.assertEqual((capture.size[3], capture.size[4]), (640, 480))
+        self.assertEqual(slot.frames[0].image.shape, (480, 640, 3))
+
+
+class ConfigTest(unittest.TestCase):
+    def load(self, **values):
+        base = {"server_url": "http://127.0.0.1:8090", "token": "t"}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.json"
+            path.write_text(json.dumps(dict(base, **values)), encoding="utf-8")
+            return load_config(str(path))
+
+    def test_frame_defaults_to_landscape_and_accepts_portrait(self):
+        self.assertEqual(self.load()["frame"], "landscape")
+        self.assertEqual(self.load(frame="portrait")["frame"], "portrait")
+        with self.assertRaises(ConfigError):
+            self.load(frame="square")
+
+
+class ServerPortraitTest(unittest.TestCase):
+    def jpeg(self, height, width):
+        return cv2.imencode(".jpg", np.zeros((height, width, 3), np.uint8))[1].tobytes()
+
+    def test_server_accepts_landscape_and_portrait_only(self):
+        self.assertEqual(decode_rgb(self.jpeg(480, 640)).shape, (480, 640, 3))
+        self.assertEqual(decode_rgb(self.jpeg(640, 480)).shape, (640, 480, 3))
+        with self.assertRaises(BadFrame):
+            decode_rgb(self.jpeg(500, 500))
+
+    def test_reframe_factor_follows_the_frame_actually_received(self):
+        for shape, factor in (((480, 640), (640 / 480) / TRAIN_ASPECT), ((640, 480), (480 / 640) / TRAIN_ASPECT)):
+            tracker = ScriptedTracker()
+            tracker.shape = shape
+            seen = []
+            real = rr.to_training_view
+            with mock.patch.object(rr, "to_training_view", lambda x, w, h: seen.append((w, h)) or real(x, w, h)):
+                recognizer = rr.RollingRecognizer(tracker, PositionClassifier(), lambda rejected: None)
+                for at, jpeg in script(*SIGN):
+                    recognizer.process(jpeg, at)
+            self.assertTrue(seen)
+            width, height = seen[0]
+            self.assertAlmostEqual((width / height) / TRAIN_ASPECT, factor)
+        self.assertAlmostEqual((480 / 640) / TRAIN_ASPECT, 4 / 3)  # như Android ảnh dọc 3:4
+
+
+class ScannerChoiceTest(unittest.TestCase):
+    def test_default_is_the_locked_v11_and_the_candidate_only_drops_hand_poor_windows(self):
+        from dataclasses import replace
+        from server.recognition.rolling_decoder import LOCKED, SCANNERS
+        self.assertIs(SCANNERS["v11"], LOCKED)
+        self.assertEqual(SCANNERS["v11_hands80"], replace(LOCKED, min_hand_fraction=.8))
+
+
+if __name__ == "__main__":
+    unittest.main()

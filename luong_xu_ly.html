@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luồng xử lý Deaf Connect trên Jetson</title>
+<style>
+/* VOICE work
+   IDEA sơ đồ tuyến: một ký hiệu đi qua các trạm, chọn trường hợp để xem tuyến của nó
+   PICTURE sơ đồ ba làn Robot / Laptop / Internet, làm nổi đoạn từ model tới output
+   COLOUR trắng, mực đậm, xanh ngọc cho tuyến đang chọn, vàng cho model
+   TYPE font hệ thống, để mở được khi không có mạng
+   LAYOUT sơ đồ bên trái, trường hợp và output bên phải; điện thoại: xếp dọc */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1517);--ink:light-dark(#12191c,#eef4f4);--soft:light-dark(#4b5a60,#a9b8bb);--line:light-dark(#bfcace,#435156);--lane:light-dark(#eef3f3,#172023);--node:light-dark(#fff,#1f2a2e);--on:light-dark(#00695f,#4fd6c2);--onbg:light-dark(#d5efeb,#0d3b37);--model:light-dark(#ffd84a,#6b5600);--stop:light-dark(#a3341f,#ff9d86)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,"DejaVu Sans",Arial,sans-serif}
+main{max-width:1320px;margin:auto;padding:32px max(3vw,16px) 64px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:26px;line-height:1.2;letter-spacing:-.01em;margin:56px 0 8px}
+h3{font-size:17px;margin:0 0 6px}
+p{max-width:72ch;margin:0 0 14px}
+.soft{color:var(--soft)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start;margin-top:22px}
+.side{position:sticky;top:16px}
+.cases{display:grid;gap:6px;margin-bottom:18px}
+button{font:inherit;text-align:left;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 12px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--on)}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+button[aria-pressed=true]{background:var(--onbg);border-color:var(--on);font-weight:600}
+.out{background:var(--lane);border-radius:6px;padding:16px}
+.out dl{margin:0}
+.out dt{font-size:14px;color:var(--soft)}
+.out dd{margin:0 0 12px;font-weight:600}
+.out p{margin:0;font-size:15px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px}
+.scroll{overflow-x:auto}
+.map{display:block;width:100%;min-width:900px;height:auto}
+.map text{font-size:18px;fill:var(--ink)}
+.map .sub,.map .lab{font-size:16px;fill:var(--soft)}
+.map .lab{paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.map .head{font-size:20px;font-weight:700}
+.lane{fill:var(--lane)}
+.node rect{fill:var(--node);stroke:var(--line);stroke-width:1.5}
+.node .name{font-weight:600}
+.node.model rect{fill:var(--model)}
+.node.model .sub{fill:var(--ink)}
+.node.model .name{font-size:22px}
+.node.end rect{stroke:var(--stop);stroke-dasharray:5 4}
+.edge{fill:none;stroke:var(--line);stroke-width:2;color:var(--line)}
+.node.on rect{stroke:var(--on);stroke-width:3.5}
+.node.on:not(.model) rect{fill:var(--onbg)}
+.node.end.on rect{stroke:var(--stop)}
+.edge.on{stroke:var(--on);stroke-width:4;marker-end:url(#tipOn)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:20px 0 28px;padding:0;list-style:none}
+.steps li{border-top:3px solid var(--ink);padding-top:10px;font-size:15px}
+.steps b{display:block;font-size:20px;line-height:1.25;margin-bottom:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.bar{display:grid;grid-template-columns:92px 1fr 52px;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bar span{height:20px;position:relative;background:var(--lane)}
+.bar i{display:block;height:100%;background:var(--soft)}
+.bar.top i{background:var(--on)}
+.bar span::after{content:"";position:absolute;left:60%;top:-4px;bottom:-4px;border-left:2px dashed var(--stop)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.time{display:block;width:100%;min-width:760px;height:auto}
+.time text{font-size:15px;fill:var(--ink)}
+.time .sub{font-size:14px;fill:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--soft)}
+code{font:14px/1.4 Consolas,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere}
+.warn{border:1px solid var(--stop);border-radius:6px;padding:12px 16px;max-width:none}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--line);margin-top:22px}
+.tabs button{background:transparent;border:0;border-bottom:4px solid transparent;border-radius:6px 6px 0 0;padding:10px 16px;margin-bottom:-2px}
+.tabs button[aria-selected=true]{border-bottom-color:var(--on);background:var(--onbg);font-weight:600}
+[hidden]{display:none!important}
+.map a{cursor:pointer}
+.map a .name{text-decoration:underline;text-underline-offset:4px}
+.map a:hover rect,.map a:focus-visible rect{stroke:var(--on);stroke-width:5}
+.map a:focus{outline:none}
+.chain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:20px 0 0;padding:0;list-style:none}
+.chain a{display:block;height:100%;padding:12px;border-radius:6px;background:var(--lane);color:var(--ink);text-decoration:none;font-size:14px}
+.chain a:hover{background:var(--onbg)}
+.chain a:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.chain b{display:block;font-size:16px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:center;margin-top:44px;padding-top:24px;border-top:1px solid var(--line);scroll-margin-top:12px}
+.stage h2{margin:0 0 8px}
+.stage ul{margin:0 0 14px;padding-left:20px}
+.stage li{margin-bottom:6px}
+.stage .wide{grid-column:1/-1}
+#buoc-5{align-items:start}
+.draw{display:block;width:100%;min-width:500px;height:auto}
+.draw text{font-size:16px;fill:var(--ink)}
+.draw .sub{font-size:15px;fill:var(--soft)}
+.draw.long{min-width:960px}
+.weak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(3,minmax(0,1fr))}.weak{grid-template-columns:minmax(0,1fr);gap:8px}}
+@media(max-width:600px){.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}.cases{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.pair,.steps,.cases{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l) ": ";color:var(--soft)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Từ camera đến chữ và tiếng trên Jetson</h1>
+<p>Jetson Orin Nano chạy toàn bộ: camera, nhận diện, ghép câu, website và phát WiFi. Thiết bị nào vào được mạng của Jetson chỉ cần mở trình duyệt, gõ <strong>http://192.168.50.1:8090</strong>. Jetson gọi Gemini qua Internet để ghép câu. Không có website riêng trên Internet và không cần cài app.</p>
+<p class="soft">Báo cáo sơ bộ ngày 03-12-2026, cập nhật 04-12 (khung dọc). Mọi phần đã kiểm tra trên laptop; trên Jetson mới chạy WiFi và trang thử. Đây là bản demo, <strong>không dùng cho cấp cứu hay khám chữa bệnh</strong>.</p>
+
+<div class="tabs" role="tablist" aria-label="Nội dung">
+<button type="button" role="tab" id="tab-bao-cao" aria-controls="bao-cao-panel" aria-selected="true">Báo cáo 03-12: Jetson</button>
+<button type="button" role="tab" id="tab-tong-quan" aria-controls="tong-quan-panel" aria-selected="false" tabindex="-1">Luồng nhận diện (bản robot)</button>
+<button type="button" role="tab" id="tab-chi-tiet" aria-controls="chi-tiet-panel" aria-selected="false" tabindex="-1">Chi tiết: từ camera đến lấy mẫu</button>
+</div>
+
+<div id="bao-cao-panel" role="tabpanel" aria-labelledby="tab-bao-cao">
+<h2 style="margin-top:28px">Mô hình hiện tại</h2>
+<figure>
+<div class="scroll" tabindex="0" role="region" aria-label="Sơ đồ kiến trúc Jetson, có thể cuộn ngang">
+<svg class="map" viewBox="0 0 1180 640" role="img" aria-label="Webcam cắm vào Jetson. Camera client gửi ảnh cho server nhận diện. Server phục vụ website nội bộ cổng 8090. Jetson phát WiFi DeafConnect IP 192.168.50.1 cho điện thoại và laptop mở trình duyệt. Jetson bắt WiFi khác để ra Internet gọi Gemini và edge-tts.">
+<defs><marker id="tipA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="lane" x="0" y="0" width="300" height="640" rx="6"/><text class="head" x="20" y="28">Thiết bị xem</text>
+<rect class="lane" x="330" y="0" width="560" height="640" rx="6"/><text class="head" x="350" y="28">Jetson Orin Nano 8GB</text>
+<rect class="lane" x="920" y="0" width="260" height="640" rx="6"/><text class="head" x="940" y="28">Internet</text>
+<path class="edge" d="M520 110V148" marker-end="url(#tipA)"/>
+<path class="edge" d="M520 210V253" marker-end="url(#tipA)"/><text class="lab" x="534" y="238">JPEG dọc 480×640, có token</text>
+<path class="edge" d="M520 347V388" marker-end="url(#tipA)"/>
+<path class="edge" d="M520 450V498" marker-end="url(#tipA)"/>
+<path class="edge" d="M670 420H703" marker-end="url(#tipA)"/>
+<path class="edge" d="M670 300H703" marker-end="url(#tipA)"/>
+<path class="edge" d="M875 285H938" marker-end="url(#tipA)"/><text class="lab" x="906" y="272" text-anchor="middle">câu</text>
+<path class="edge" d="M875 315H905V350H938" marker-end="url(#tipA)"/><text class="lab" x="906" y="372" text-anchor="middle">tiếng</text>
+<path class="edge" d="M370 530H330V480H272" marker-end="url(#tipA)"/><text class="lab" x="300" y="468" text-anchor="middle">WiFi</text>
+<path class="edge" d="M370 545H330V580H272" marker-end="url(#tipA)"/>
+<g class="node"><rect x="370" y="50" width="300" height="60" rx="6"/><text class="name" x="520" y="75" text-anchor="middle">Webcam HIK 720P</text><text class="sub" x="520" y="98" text-anchor="middle">Cắm USB vào Jetson</text></g>
+<g class="node"><rect x="370" y="150" width="300" height="60" rx="6"/><text class="name" x="520" y="175" text-anchor="middle">Camera client</text><text class="sub" x="520" y="198" text-anchor="middle">Cắt khung dọc 3:4 · 30 ảnh/giây</text></g>
+<g class="node model"><rect x="370" y="255" width="300" height="90" rx="6"/><text class="name" x="520" y="288" text-anchor="middle">Server nhận diện</text><text class="sub" x="520" y="312" text-anchor="middle">MediaPipe 0.10.18 → K12 V11</text><text class="sub" x="520" y="334" text-anchor="middle">→ ghép câu (mẫu / Gemini)</text></g>
+<g class="node"><rect x="370" y="390" width="300" height="60" rx="6"/><text class="name" x="520" y="415" text-anchor="middle">Website nội bộ :8090</text><text class="sub" x="520" y="438" text-anchor="middle">Giao diện như app Android</text></g>
+<g class="node"><rect x="370" y="500" width="300" height="70" rx="6"/><text class="name" x="520" y="528" text-anchor="middle">WiFi “DeafConnect” (ap0)</text><text class="sub" x="520" y="552" text-anchor="middle">IP cố định 192.168.50.1</text></g>
+<g class="node"><rect x="705" y="265" width="170" height="70" rx="6"/><text class="name" x="790" y="293" text-anchor="middle">wlan0</text><text class="sub" x="790" y="316" text-anchor="middle">bắt WiFi có mạng</text></g>
+<g class="node"><rect x="705" y="390" width="170" height="60" rx="6"/><text class="name" x="790" y="415" text-anchor="middle">Màn hình Jetson</text><text class="sub" x="790" y="438" text-anchor="middle">Firefox toàn màn</text></g>
+<g class="node"><rect x="30" y="450" width="240" height="60" rx="6"/><text class="name" x="150" y="475" text-anchor="middle">Điện thoại</text><text class="sub" x="150" y="498" text-anchor="middle">Trình duyệt, không cài app</text></g>
+<g class="node"><rect x="30" y="550" width="240" height="60" rx="6"/><text class="name" x="150" y="575" text-anchor="middle">Laptop / máy khác</text><text class="sub" x="150" y="598" text-anchor="middle">Cùng WiFi DeafConnect</text></g>
+<g class="node"><rect x="940" y="220" width="220" height="60" rx="6"/><text class="name" x="1050" y="245" text-anchor="middle">Google Gemini</text><text class="sub" x="1050" y="268" text-anchor="middle">Ghép câu từ các từ</text></g>
+<g class="node"><rect x="940" y="320" width="220" height="60" rx="6"/><text class="name" x="1050" y="345" text-anchor="middle">edge-tts</text><text class="sub" x="1050" y="368" text-anchor="middle">Giọng đọc tiếng Việt</text></g>
+</svg>
+</div>
+<figcaption>Ảnh camera chỉ đi trong Jetson, không ra WiFi hay Internet. WiFi chỉ chở chữ, câu, tiếng và hình xem trước. Mất Internet thì vẫn nhận diện, vẫn có câu mẫu và tiếng có sẵn; chỉ thiếu Gemini và tiếng của câu mới.</figcaption>
+</figure>
+
+<ol class="steps">
+<li><b>Ai vào mạng là xem được</b>Gõ http://192.168.50.1:8090. Không cần mã, không cần app. Gửi ảnh camera vẫn phải có mã.</li>
+<li><b>Một card WiFi làm hai việc</b><code>wlan0</code> bắt WiFi có Internet, <code>ap0</code> phát “DeafConnect”. Hai việc buộc chung một kênh; script tự đổi kênh theo.</li>
+<li><b>Cổng 8090</b>Cổng 8000 trên Jetson đang thuộc app “Trạm Kiosk Điểm Danh”, nên demo dùng 8090.</li>
+<li><b>MediaPipe 0.10.18</b>Bản 0.10.31 của laptop không cài được trên Jetson. Bản 0.10.18 lệch 6/854 lượt chấm, chủ dự án chấp nhận.</li>
+</ol>
+
+<h2>Hiện tại làm được gì</h2>
+<table>
+<thead><tr><th>Phần</th><th>Trạng thái</th><th>Bằng chứng</th></tr></thead>
+<tbody>
+<tr><td>Nhận diện 12 ký hiệu qua camera client</td><td><strong>Chạy trên laptop</strong></td><td>Client gửi 29–30 ảnh/s; clip “Khó thở”, “Giúp đỡ”, “Chảy máu” ra đúng câu. Clip đã dùng để train: chỉ chứng minh kết nối, không phải độ chính xác</td></tr>
+<tr><td>Giao diện web giống màn hình “Hội thoại” của app</td><td><strong>Chạy trên laptop</strong></td><td>Vừa một màn hình ở 412×915 và 1920×1080; ký hiệu, “Dự đoán tạm”, câu diễn đạt, lịch sử</td></tr>
+<tr><td>Xem từ máy khác trong mạng, không cần mã</td><td><strong>Chạy trên laptop</strong></td><td>Máy ngoài dải tin cậy: hiện đúng 2/2 câu, hình xem trước, tải 2 MP3; mở phiên camera bị chặn (401)</td></tr>
+<tr><td>Nhiều màn hình cùng xem</td><td><strong>Chạy trên laptop</strong></td><td>2 trình duyệt cùng lúc hiện cùng câu</td></tr>
+<tr><td>Câu mẫu, Gemini, tiếng MP3</td><td><strong>Chạy trên laptop</strong></td><td>Gemini bật; câu mẫu và tiếng phát trên trình duyệt của thiết bị xem</td></tr>
+<tr><td>Jetson phát WiFi “DeafConnect”</td><td><strong>Chạy trên Jetson</strong></td><td>AP+STA trên RTL8822CE, kênh 11, WPA2; điện thoại mở được trang thử ở 192.168.50.1</td></tr>
+<tr><td>Khung dọc cắt từ webcam (phương án B)</td><td><strong>Đạt trên mô phỏng</strong></td><td>Đúng 204|197/299 (15|30 ảnh/s) so với 184|171 khung ngang; nhận nhầm 7/210 (3,3%), trong trần 5%. Mặc định trong <code>start_demo.sh</code></td></tr>
+<tr><td>Chọn lại bộ quét (phương án A)</td><td><strong>Không đạt</strong></td><td>Lồng nhau theo người: đúng 237|230/299 nhưng nhận nhầm 17|18/210 (vượt 5%). Giữ V11; ứng viên thử <code>--scanner v11_hands80</code></td></tr>
+<tr><td>Bộ gói cho Jetson (MediaPipe 0.10.18, numpy 1.26)</td><td>Thử trên laptop</td><td>Kiểm tra model PASS; 261/262 test (1 test so từng bit lệch 6e-8, giữ nguyên)</td></tr>
+<tr><td>Cài server, WiFi tự đổi kênh, chạy demo trên Jetson</td><td>Có script, <strong>chưa chạy</strong></td><td><code>setup_jetson.sh</code>, <code>network/install_ap.sh</code> (logic thử 10 tình huống), <code>start_demo.sh</code></td></tr>
+<tr><td>Ký thật trước webcam, tốc độ trên Jetson, chạy 30 phút</td><td><strong>Chưa chạy</strong></td><td>Cần làm sau khi cài</td></tr>
+</tbody>
+</table>
+
+<h2>Rủi ro và giới hạn</h2>
+<div class="weak">
+<div><h3>Độ chính xác khi camera chạy liên tục</h3><p>Hai nguyên nhân: khung ngang làm người nhỏ (280 → 234/299) và cửa sổ của bộ quét chứa cả đoạn chưa ký. Khung dọc (phương án B) đã sửa phần đầu: 184 → 204/299 ở 15 ảnh/s, 171 → 197/299 ở 30 ảnh/s, nhận nhầm vẫn 3,3%. Chọn lại bộ quét (phương án A) tăng lên 237|230/299 nhưng nhận nhầm 8,1–8,6%, vượt trần 5%: không dùng, giữ V11. Ứng viên thử <code>v11_hands80</code> (225|228, nhận nhầm 4,3–4,8%) chưa kiểm chứng độc lập, chỉ bật khi so ký thật. Người ký nên để tay ngoài khung khi chưa ký và đứng giữa khung.</p></div>
+<div><h3>Loa HDMI chưa có tiếng</h3><p>Thử <code>Front_Center.wav</code> không nghe thấy (02-12). Tạm thời tiếng phát trên điện thoại hoặc laptop đang mở trang. Chủ dự án xử lý sau.</p></div>
+<div><h3>Mạng và máy</h3><p>WiFi phát phải theo kênh của WiFi nguồn. Tiến trình <code>python</code> khoảng 1 GB RAM được phép dừng. Laptop cắm cáp USB vào Jetson gây <code>ERR_NETWORK_CHANGED</code>: rút cáp khi demo bằng laptop.</p></div>
+</div>
+
+<h2>Bước tiếp theo trên Jetson</h2>
+<table>
+<thead><tr><th>Bước</th><th>Lệnh</th><th>Đạt khi</th></tr></thead>
+<tbody>
+<tr><td>1. Cài server</td><td><code>bash setup_jetson.sh</code></td><td>Kiểm tra model PASS; <code>python3</code> có <code>cv2</code></td></tr>
+<tr><td>2. Cài tự chạy (một lần)</td><td><code>sudo bash install_autostart.sh</code></td><td>WiFi DeafConnect, server, camera, màn hình tự chạy khi bật máy; đổi WiFi nguồn không cần chạy lại gì</td></tr>
+<tr><td>3. Thử</td><td>Khởi động lại Jetson</td><td>Màn hình Jetson và điện thoại cùng hiện câu</td></tr>
+<tr><td>4. Ký thật</td><td>Mỗi ký hiệu 5 lần, vài chuỗi 2–3 ký hiệu</td><td>Ghi đúng/sai từng lần, đo tốc độ xử lý</td></tr>
+</tbody>
+</table>
+<p class="soft">Chi tiết và lệnh đầy đủ: <a href="README.md">README.md</a>. Bằng chứng so MediaPipe: <a href="docs/evidence/mediapipe_parity_2026_12_02/">docs/evidence/mediapipe_parity_2026_12_02</a>.</p>
+</div>
+
+<div id="tong-quan-panel" role="tabpanel" aria-labelledby="tab-tong-quan" hidden>
+<p class="warn" style="margin-top:20px">Tab này mô tả bản robot Yanshee với model V9b. Trên Jetson: camera client chạy ngay trên Jetson thay cho robot, kết quả hiện trên trang web thay cho màn hình HDMI của robot, và V11 dùng bộ quét cửa sổ thay cho bước tách đoạn (bộ tách đoạn chỉ còn để cảnh báo thiếu ký hiệu). Ghép câu, Gemini và tiếng giữ nguyên.</p>
+<div class="work">
+<figure>
+<div class="scroll" tabindex="0" role="region" aria-label="Sơ đồ luồng xử lý, có thể cuộn ngang">
+<svg class="map" id="map" viewBox="0 0 1180 1290" role="group" aria-label="Ảnh đi từ robot sang laptop, qua MediaPipe, tách đoạn ký, model V9b và bước ghép cụm. Chữ và tiếng trở về robot. Gemini và edge-tts nằm trên Internet.">
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="tipOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--on)"/></marker>
+</defs>
+</svg>
+</div>
+<figcaption>Đường xanh là đường đi của trường hợp đang chọn. Khung nét đứt là điểm dừng: không tạo từ và không phát tiếng. Trạng thái xử lý cũng được gửi về robot cùng phản hồi của mỗi ảnh, nhưng không vẽ ở đây. <strong>Bấm vào ô có tên gạch chân để xem chi tiết.</strong></figcaption>
+</figure>
+
+<div class="side">
+<h3 id="caseTitle">Chọn một trường hợp</h3>
+<div class="cases" id="cases" role="group" aria-labelledby="caseTitle"></div>
+<div class="out" aria-live="polite">
+<dl><dt>Màn hình robot</dt><dd id="screen"></dd><dt>Loa robot</dt><dd id="speaker"></dd></dl>
+<p id="why"></p>
+</div>
+</div>
+</div>
+
+<h2>Model nhận cả đoạn ký và chọn một trong 13 nhãn</h2>
+<p>Model không chạy trên từng ảnh. Nó chạy <strong>một lần cho mỗi đoạn ký</strong> đã tách xong. 13 nhãn gồm 12 từ và UNKNOWN.</p>
+<ol class="steps">
+<li><b>30 × 126</b>Đoạn ký được lấy thành 30 mốc. Mỗi mốc có 126 số: 2 tay × 21 điểm × 3 tọa độ. Thiếu tay thì điền 0; chỉ nội suy khi khoảng trống không quá 150 ms.</li>
+<li><b>Luật tay + ONNX V9b</b>Lật tọa độ nếu tay Left giơ còn tay Right buông nghỉ. Nếu sau đó cả hai tay đều giơ, model chấm thêm bản lật gương. ONNX chạy trên CPU laptop; mỗi lần chấm cho ra 13 điểm số (logit). Nếu có tay ở ít hơn 5 trong 30 mốc thì không chạy model.</li>
+<li><b>Softmax</b>Đổi điểm số thành xác suất. Nếu đã chấm hai chiều, giữ chiều có xác suất ký hiệu cao hơn. Sau đó chọn nhãn cao nhất.</li>
+<li><b>Ngưỡng 0,6</b>Nếu nhãn cao nhất là một từ nhưng dưới 0,6, kết quả là UNKNOWN. Từ đạt ngưỡng vẫn bị bỏ nếu có kết quả sau hơn 1,5 giây kể từ khi server nhận ảnh cuối.</li>
+</ol>
+<div class="pair">
+<div><h3>Được nhận: "Nguy hiểm"</h3><div id="barsA"></div></div>
+<div><h3>Không được nhận: UNKNOWN cao nhất</h3><div id="barsB"></div></div>
+</div>
+<p class="soft" style="margin-top:14px">Hai kết quả thật từ robot lúc 18:05:37 và 18:04:21, <strong>bằng model V4 trước đây</strong>, mỗi ví dụ chỉ hiện 4 nhãn cao nhất. Vạch đứt là ngưỡng 0,6, chỉ áp dụng cho 12 từ. Không có ghi chép từng lần ký, nên hai ví dụ này không chứng minh model nhận đúng. Xác suất chỉ được ghi trong log trên laptop, không hiện trên robot.</p>
+
+<h2>Chữ hiện sau khoảng 0,5 giây, tiếng đến sau khoảng 2,5 giây</h2>
+<p>Ví dụ thật cho một từ, "Nguy hiểm", bằng model V4 và bộ tách đoạn trước đây. Phần lớn thời gian chờ tiếng là 2 giây chờ xem người ký có ký tiếp không.</p>
+<figure>
+<div class="scroll" tabindex="0" role="region" aria-label="Dòng thời gian, có thể cuộn ngang">
+<svg class="time" id="time" viewBox="0 0 1180 250" role="img" aria-label="Tính từ lúc tay dừng: chốt đoạn ở 0,30 giây, chữ hiện ở 0,48 giây, mở trình phát ở 2,55 giây, câu hiện ở 2,59 giây."></svg>
+</div>
+<figcaption>Đo bằng client trên laptop với webcam lúc 21:04:25, khi CPU ở mức 100%, không phải trên robot. Đoạn ký có thể gồm một phần trước khi tay chuyển động. "Mở trình phát" không có nghĩa là đã xác nhận nghe thấy tiếng. Cụm từ 2 từ trở lên còn cần thêm thời gian cho Gemini và tạo giọng đọc.</figcaption>
+</figure>
+
+<h2>Cách chốt cụm quyết định có gọi Gemini hay không</h2>
+<p>Cụm được chốt khi đã qua ít nhất 2 giây kể từ từ cuối và không có đoạn ký nào đang được theo dõi, hoặc ngay khi đủ 8 từ. Nếu luồng ảnh gián đoạn hoặc xử lý ảnh bị lỗi, cụm đang có từ được chốt ngay. Nếu phiên kết nối bị thay bằng phiên mới, từ và câu đang chờ của phiên cũ bị bỏ.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Cụm</th><th>Nội dung câu</th><th>Gọi Gemini</th><th>Nguồn (<code>source</code>)</th></tr></thead>
+<tbody>
+<tr><td data-l="Cụm">Khớp mẫu, không phát hiện chỗ thiếu hay gián đoạn</td><td data-l="Câu">Câu mẫu kèm các từ gốc, ví dụ "Tôi bị ốm."; không thêm "Tôi" nếu không ký</td><td data-l="Gemini">Không</td><td data-l="Nguồn"><code>template</code></td></tr>
+<tr><td data-l="Cụm">1 từ không có mẫu, hoặc 1 từ bị thiếu hay gián đoạn</td><td data-l="Câu">Chính từ đó; nếu phát hiện chỗ thiếu hoặc bị gián đoạn thì báo "Chưa nhận đủ"</td><td data-l="Gemini">Không</td><td data-l="Nguồn"><code>word</code></td></tr>
+<tr><td data-l="Cụm">2–8 từ không khớp mẫu, câu Gemini hợp lệ</td><td data-l="Câu">Câu của Gemini, luôn hiện kèm các từ gốc</td><td data-l="Gemini">Có</td><td data-l="Nguồn"><code>gemini</code></td></tr>
+<tr><td data-l="Cụm">2–8 từ, phát hiện có thể thiếu ký hiệu</td><td data-l="Câu">Các từ gốc, báo "Chưa nhận đủ"</td><td data-l="Gemini">Không</td><td data-l="Nguồn"><code>words</code>, <code>incomplete</code></td></tr>
+<tr><td data-l="Cụm">2–8 từ không khớp mẫu, không dùng được câu Gemini</td><td data-l="Câu">Các từ gốc</td><td data-l="Gemini">Có thử; bỏ qua khi Gemini tắt, đang bận hoặc tạm ngừng</td><td data-l="Nguồn"><code>words</code></td></tr>
+<tr><td data-l="Cụm">Từ 2 từ trở lên, bị gián đoạn</td><td data-l="Câu">Các từ gốc, báo có thể thiếu từ</td><td data-l="Gemini">Không</td><td data-l="Nguồn"><code>interrupted</code></td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin-top:16px">Một cụm bị đánh dấu thiếu khi một đoạn UNKNOWN, ít dữ liệu tay hoặc bị hủy có ít nhất 0,35 giây bằng chứng đang ký, hoặc khi kết quả model đến quá muộn. <strong>Ký hiệu không tạo ra đoạn nào thì không thể phát hiện.</strong> Không dùng câu của Gemini nếu hoàn thành sau hạn 6 giây, có lỗi, Gemini báo câu chưa hoàn chỉnh, câu dài hơn 200 ký tự hoặc không hợp lệ, có từ phủ định hoặc đại từ chỉ người trong danh sách chặn, thiếu từ, sai thứ tự, hay biến "Bác sĩ" thành người bị bệnh hoặc cần giúp. Các kiểm tra này <strong>không bảo đảm câu đúng nghĩa</strong>. Khi gặp lỗi 401, 403 hoặc 429, server ngừng gọi Gemini trong 60 giây.</p>
+
+<h2>Mỗi bước nằm ở đâu trong code</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Bước</th><th>File</th><th>Quy tắc chính</th></tr></thead>
+<tbody>
+<tr><td data-l="Bước">Chụp, nén, gửi ảnh</td><td data-l="File"><code>yanshee_client/camera.py</code>, <code>net.py</code></td><td data-l="Quy tắc">640×480, tối đa 30 ảnh/giây, bỏ ảnh cũ hơn 0,5 giây</td></tr>
+<tr><td data-l="Bước">Nhận ảnh</td><td data-l="File"><code>server/api/http_api.py</code>, <code>recognition/hub.py</code></td><td data-l="Quy tắc">Kiểm tra token; chỉ giữ ảnh mới nhất đang chờ; bỏ ảnh trùng, ảnh cũ hoặc ảnh cách ảnh trước dưới 25 ms</td></tr>
+<tr><td data-l="Bước">Tìm bàn tay</td><td data-l="File"><code>server/recognition/landmarks.py</code></td><td data-l="Quy tắc">MediaPipe, tối đa 2 tay, không lật ảnh</td></tr>
+<tr><td data-l="Bước">Tách đoạn ký</td><td data-l="File"><code>server/recognition/horizon_segmenter.py</code>, <code>recognizer.py</code></td><td data-l="Quy tắc">Đo chuyển động trong 100 ms và đứng yên trong 50 ms, không phụ thuộc FPS. Cần ít nhất 2 ảnh chuyển động liên tiếp, tay rời chỗ cũ và tiếp tục di chuyển. Thường kết thúc khi tay gần như đứng yên ít nhất 250 ms. Có thể kết thúc sớm hơn nếu tay yên ít nhất 120 ms rồi chuyển động rõ trở lại. Đoạn phải dài ít nhất 350 ms và có ít nhất 3 ảnh thấy tay</td></tr>
+<tr><td data-l="Bước">Lấy mẫu và nhận diện</td><td data-l="File"><code>server/recognition/k12_sampler.py</code>, <code>hand_policy.py</code>, <code>classifier.py</code></td><td data-l="Quy tắc">30 × 126 → luật tay → ONNX → softmax → ngưỡng 0,6. Khi khởi động, server kiểm tra hash của model</td></tr>
+<tr><td data-l="Bước">Ghép cụm và viết câu</td><td data-l="File"><code>server/language/composer.py</code>, <code>templates.py</code>, <code>gemini.py</code></td><td data-l="Quy tắc">Chờ 2 giây, tối đa 8 từ; không chặn luồng nhận diện</td></tr>
+<tr><td data-l="Bước">Tạo tiếng</td><td data-l="File"><code>server/speech/tts.py</code></td><td data-l="Quy tắc">Câu một từ có MP3 lưu sẵn trên đĩa, hoặc được tạo nếu thiếu. Câu mới thử tối đa 2 lần và chỉ lưu trong bộ nhớ</td></tr>
+<tr><td data-l="Bước">Hiện chữ và phát tiếng</td><td data-l="File"><code>yanshee_client/state.py</code>, <code>ui.py</code>, <code>audio.py</code></td><td data-l="Quy tắc">Mỗi sự kiện chỉ xử lý một lần. Nếu MP3 chưa sẵn sàng, thử lại sau mỗi 0,5 giây. Không bắt đầu phát khi sự kiện đã quá 8 giây. Lỗi âm thanh không làm mất chữ</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Dữ liệu được gửi đi đâu</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Nơi nhận</th><th>Dữ liệu</th><th>Không gửi</th></tr></thead>
+<tbody>
+<tr><td data-l="Nơi nhận">Laptop, qua mạng nội bộ (HTTP)</td><td data-l="Dữ liệu">Ảnh JPEG, thông tin phiên và mã truy cập. Kết nối HTTP này không mã hóa</td><td data-l="Không gửi">Không áp dụng</td></tr>
+<tr><td data-l="Nơi nhận">Google Gemini</td><td data-l="Dữ liệu">Mã và chữ của các từ trong cụm từ 2 từ trở lên</td><td data-l="Không gửi">Ảnh, tọa độ tay, âm thanh</td></tr>
+<tr><td data-l="Nơi nhận">Microsoft, qua edge-tts</td><td data-l="Dữ liệu">Nội dung cần tạo giọng đọc khi chưa có MP3</td><td data-l="Không gửi">Ảnh, tọa độ tay</td></tr>
+</tbody>
+</table>
+</div>
+<p class="warn" style="margin-top:24px"><strong>Bản thử nghiệm, có thể nhận sai. Không dùng cho cấp cứu hay khám chữa bệnh.</strong> Ngày 30-11-2026, Gemini đã được gọi trong phiên dùng robot, nhưng chỉ với các cụm lặp một từ. Giờ những cụm đó không còn cần Gemini. Mẫu câu mới chưa được thử trên robot. Việc tách hai ký hiệu liên tiếp vẫn còn yếu.</p>
+</div>
+
+<div id="chi-tiet-panel" role="tabpanel" aria-labelledby="tab-chi-tiet" hidden>
+<h2 style="margin-top:28px">Nhiều ảnh trở thành một bảng 30 × 126 số</h2>
+<p>Sáu bước này tìm bàn tay và cắt ra đoạn có ký hiệu. Đến cuối bước 6, hệ thống <strong>vẫn chưa biết bạn ký từ gì</strong>.</p>
+<ol class="chain">
+<li><a href="#buoc-1"><b>1. Camera</b>Ảnh 640×480</a></li>
+<li><a href="#buoc-2"><b>2. Nén và gửi</b>Ảnh JPEG</a></li>
+<li><a href="#buoc-3"><b>3. Nhận ảnh</b>Một ảnh đang chờ</a></li>
+<li><a href="#buoc-4"><b>4. MediaPipe</b>126 số mỗi ảnh</a></li>
+<li><a href="#buoc-5"><b>5. Tách đoạn</b>Các ảnh của một đoạn ký</a></li>
+<li><a href="#buoc-6"><b>6. Lấy mẫu</b>30 × 126 số</a></li>
+</ol>
+
+<section class="stage" id="buoc-1">
+<div>
+<h2>1. Camera chỉ giữ ảnh mới nhất</h2>
+<p>Trên robot, một luồng riêng đọc ảnh liên tục. Mỗi ảnh có <strong>số thứ tự</strong> và <strong>thời điểm ngay sau khi đọc xong</strong>, theo đồng hồ robot.</p>
+<p>Nếu ảnh trong ô chờ chưa được lấy, ảnh mới sẽ thay nó. Ảnh không bị dồn lại, nhưng khi máy chậm thì một số ảnh bị bỏ.</p>
+</div>
+<figure><div class="scroll"><svg class="draw" id="d1" viewBox="0 0 600 190" role="img" aria-label="Ảnh 1, 2 và 3 lần lượt bị thay. Ảnh 4 nằm trong ô chờ và được lấy đi nén."></svg></div>
+<figcaption>Minh họa: ba ảnh đến khi chưa có ảnh nào được lấy, nên chỉ ảnh 4 được dùng.</figcaption></figure>
+</section>
+
+<section class="stage" id="buoc-2">
+<div>
+<h2>2. Vừa gửi ảnh này, vừa nén ảnh tiếp theo</h2>
+<ul>
+<li>Khi bắt đầu gửi một ảnh, luồng gửi yêu cầu luồng nén chuẩn bị <strong>đúng một ảnh tiếp theo</strong>. Luồng nén lấy ảnh mới nhất, hoặc chờ camera có ảnh mới.</li>
+<li>Ảnh được nén JPEG ở chất lượng 80. Client gửi tối đa 30 ảnh/giây.</li>
+<li>Ngay trước khi gửi, ảnh đã quá <strong>0,5 giây</strong> bị bỏ.</li>
+<li>Mỗi ảnh được gửi kèm số thứ tự, thời điểm chụp, tuổi ảnh và token.</li>
+</ul>
+</div>
+<figure><div class="scroll"><svg class="draw" id="d2" viewBox="0 0 600 210" role="img" aria-label="Khi luồng gửi đang gửi ảnh A, luồng nén chuẩn bị ảnh B. Khi gửi B, luồng nén chuẩn bị C."></svg></div>
+<figcaption>Độ dài các khối chỉ để minh họa. Cách này đã chạy trên robot: khoảng 25–30 ảnh/giây trong ảnh chụp METRICS ngày 30-11-2026.</figcaption></figure>
+</section>
+
+<section class="stage" id="buoc-3">
+<div>
+<h2>3. Server trả lời ngay, không chờ MediaPipe</h2>
+<p>Ảnh hợp lệ được đặt vào ô chờ <strong>chỉ chứa một ảnh</strong>. Nếu ảnh trong ô chưa được xử lý, ảnh mới sẽ thay nó. Luồng nhận diện lấy ảnh từ ô này.</p>
+<p>Phản hồi chỉ chứa trạng thái và kết quả <strong>đã có lúc đó</strong>. Vì vậy, kết quả của ảnh vừa gửi thường về cùng một phản hồi sau.</p>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Trường hợp</th><th>Server làm gì</th></tr></thead>
+<tbody>
+<tr><td>Sai token</td><td>Từ chối yêu cầu (401)</td></tr>
+<tr><td>Tuổi ảnh cộng thời gian đọc dữ liệu ảnh quá 0,5 giây</td><td>Bỏ ảnh</td></tr>
+<tr><td>Số thứ tự hoặc thời điểm chụp không mới hơn ảnh trước</td><td>Bỏ ảnh</td></tr>
+<tr><td>Chụp cách ảnh gần nhất đã vào ô chờ dưới 25 ms</td><td>Bỏ ảnh</td></tr>
+<tr><td><strong>Hợp lệ</strong></td><td><strong>Đặt vào ô chờ</strong></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="stage" id="buoc-4">
+<div>
+<h2>4. MediaPipe đổi mỗi ảnh thành 126 số</h2>
+<p>Server giải mã JPEG sang RGB, <strong>không lật ảnh</strong>. MediaPipe chạy ở chế độ video và tìm tối đa hai tay. Mỗi tay có 21 điểm.</p>
+<ul>
+<li><code>x</code>, <code>y</code>: vị trí theo chiều rộng và chiều cao ảnh. <code>z</code>: độ sâu tương đối so với cổ tay.</li>
+<li>Không có dữ liệu của tay nào thì 63 số của tay đó bằng 0.</li>
+<li>Left và Right là nhãn của MediaPipe, có thể không khớp với tay trái hoặc tay phải thật.</li>
+<li>Nếu cả hai tay bị gán cùng một nhãn, chỉ tay có điểm cao hơn được giữ. Vì vậy, <strong>một tay có thể bị mất dữ liệu</strong>.</li>
+</ul>
+<p>Từ bước này, việc tách đoạn và nhận diện chỉ dùng các con số, không dùng ảnh.</p>
+</div>
+<figure><div class="scroll"><svg class="draw" id="d4" viewBox="0 0 600 370" role="img" aria-label="Mỗi tay có 21 điểm, mỗi điểm 3 số. 63 số của Left đứng trước 63 số của Right. Nếu chỉ thấy Right, 63 số của Left bằng 0."></svg></div>
+<figcaption>Hình bàn tay chỉ minh họa 21 điểm, không phải dữ liệu đo.</figcaption></figure>
+</section>
+
+<section class="stage" id="buoc-5">
+<div class="wide">
+<h2>5. Tay chuyển động thì bắt đầu đoạn, tay đứng yên thì chốt đoạn</h2>
+<p>Hệ thống so tư thế tay hiện tại với tư thế <strong>100 ms trước</strong> để tính số đo chuyển động (RMS). Khoảng thời gian này cố định nên kết quả ít phụ thuộc FPS. Tay chỉ được coi là yên khi <strong>trong cả 50 ms gần nhất</strong> không lệch quá 0,007.</p>
+</div>
+<figure class="wide"><div class="scroll" tabindex="0" role="region" aria-label="Biểu đồ chuyển động, có thể cuộn ngang"><svg class="draw long" id="d5" viewBox="0 0 1180 450" role="img" aria-label="Ví dụ minh họa: bắt đầu theo dõi ở 450 ms, lần dừng ngắn ở 800 ms không chốt đoạn, hệ thống thấy tay yên ở 1200 ms và chốt đoạn ở 1450 ms. Phần đưa vào model là từ 300 đến 1300 ms."></svg></div>
+<figcaption>Số đo chuyển động trong hình là minh họa, 50 ms mỗi ảnh, không phải dữ liệu của người ký. Chấm rỗng là ảnh được coi là đứng yên. Số đo 100 ms có thể còn cao ngay khi tay vừa dừng, vì tư thế cũ là lúc tay còn chuyển động. Các số đo và mốc được tạo bằng <code>horizon_segmenter.py</code>.</figcaption></figure>
+<div>
+<h3>Bắt đầu đoạn</h3>
+<p>Cần ít nhất <strong>2 ảnh chuyển động liên tiếp</strong>. Tay phải rời tư thế cũ và còn tiếp tục di chuyển, nên một ảnh bị giật hoặc tay nhảy một lần rồi đứng yên không mở đoạn. Đoạn bắt đầu ở một ảnh thật khoảng <strong>100 ms trước ảnh chuyển động đầu tiên</strong>.</p>
+</div>
+<div>
+<h3>Chốt đoạn</h3>
+<ul>
+<li><strong>Thường gặp:</strong> tay đứng yên ít nhất 250 ms và ít nhất 2 ảnh. Thời gian tính từ ảnh yên đầu tiên. Nếu tay động trước khi đủ, hệ thống thường đếm lại từ đầu.</li>
+<li><strong>Ký nối tiếp:</strong> tay đứng yên ít nhất 120 ms và ít nhất 2 ảnh, rồi lại có đủ bằng chứng chuyển động như khi bắt đầu đoạn. Phần chuyển động mới được chuyển sang đoạn tiếp theo.</li>
+</ul>
+<p>Mốc tay dừng được lùi tối đa 50 ms so với ảnh yên đầu tiên. Cả hai cách chỉ giữ tối đa <strong>150 ms</strong> sau mốc này.</p>
+</div>
+<div>
+<h3>Cách hiểu số đo chuyển động</h3>
+<div class="scroll"><table>
+<thead><tr><th>Mức</th><th>Ý nghĩa</th></tr></thead>
+<tbody>
+<tr><td>Trong 50 ms không lệch quá 0,007</td><td>Đứng yên (xét trước)</td></tr>
+<tr><td>So với 100 ms trước, từ 0,014</td><td>Đang chuyển động</td></tr>
+<tr><td>Không thuộc hai mức trên</td><td>Lưng chừng: chưa đủ để bắt đầu. Nếu đang theo dõi, tay chưa được coi là dừng</td></tr>
+<tr><td>Vừa mất tay hoặc chưa đủ lịch sử, và không có tay nào chuyển động rõ</td><td>Không đủ bằng chứng: không mở đoạn và không tính là nghỉ</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3>Đoạn bị hủy khi</h3>
+<ul>
+<li>không thấy tay từ <strong>0,75 giây</strong>;</li>
+<li>luồng ảnh gián đoạn quá <strong>0,5 giây</strong>;</li>
+<li>đoạn kéo dài quá <strong>8 giây</strong>;</li>
+<li>phần đưa vào model ngắn hơn <strong>0,35 giây</strong> hoặc có dưới 3 ảnh thấy tay.</li>
+</ul>
+<p>Sau khi hủy, phải thấy tay <strong>đứng yên ở ít nhất một ảnh</strong> rồi mới có thể bắt đầu đoạn mới. Mất tay hay mất mạng <strong>không bao giờ</strong> được coi là đã ký xong.</p>
+</div>
+</section>
+
+<section class="stage" id="buoc-6">
+<div>
+<h2>6. Mọi đoạn đều được đổi thành 30 mốc</h2>
+<p>Đoạn có thể dài hay ngắn, nhưng model luôn cần 30 mốc. Hệ thống chia đều thời gian từ ảnh đầu đến ảnh cuối của đoạn.</p>
+<ul>
+<li><strong>Từ 30 ảnh:</strong> mỗi mốc chuyển sang thời điểm của ảnh gần nhất. Một ảnh có thể được dùng lại.</li>
+<li><strong>Dưới 30 ảnh:</strong> giữ nguyên 30 mốc chia đều. Mốc trùng với ảnh thật thì dùng dữ liệu của ảnh đó, còn lại thì nội suy.</li>
+<li><strong>Trong cả hai trường hợp,</strong> từng tay được xử lý riêng. Nếu thiếu dữ liệu của một tay, hệ thống chỉ nội suy khi hai lần thấy tay đó ở trước và sau cách nhau <strong>tối đa 150 ms</strong>. Nếu không, dữ liệu tay đó bằng 0.</li>
+<li>Nếu có dưới 5 mốc thấy tay, model không chạy.</li>
+</ul>
+<p><strong>30 × 126 = 3.780 số cho model.</strong> Bảng này không ghi đoạn dài bao nhiêu giây, nên model không trực tiếp biết bạn ký nhanh hay chậm.</p>
+</div>
+<figure><div class="scroll"><svg class="draw" id="d6" viewBox="0 0 600 300" role="img" aria-label="Ảnh ở 0 và 80 ms có x bằng 0,40 và 0,50, nên mốc 40 ms là 0,45. Ảnh ở 80 và 280 ms cách nhau 200 ms, nên mốc 180 ms có dữ liệu bằng 0."></svg></div>
+<figcaption>Ví dụ minh họa cho tọa độ <code>x</code> của một điểm, khi đoạn có dưới 30 ảnh. Hình chỉ vẽ hai trong 30 mốc.</figcaption></figure>
+</section>
+
+<h2>Ví dụ thật: "Nguy hiểm" lúc 21:04:25</h2>
+<p>Đo bằng client trên laptop với webcam, model V4 và bộ tách đoạn trước đây, khi CPU ở mức 100%, không phải trên robot. Ảnh được xử lý thưa hơn lúc chạy robot. Thời gian tính từ ảnh đầu của đoạn.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Thời gian</th><th>Việc xảy ra</th></tr></thead>
+<tbody>
+<tr><td data-l="Thời gian">0 giây</td><td data-l="Việc xảy ra">Ảnh đầu của đoạn, có thể trước khi tay bắt đầu chuyển động</td></tr>
+<tr><td data-l="Thời gian">1,33 giây</td><td data-l="Việc xảy ra">Ảnh đầu tiên của lần đứng yên dùng để chốt đoạn</td></tr>
+<tr><td data-l="Thời gian">Tối đa 1,48 giây</td><td data-l="Việc xảy ra">Hết phần đưa vào model, gồm <strong>16 ảnh</strong></td></tr>
+<tr><td data-l="Thời gian">1,63 giây</td><td data-l="Việc xảy ra">Đủ điều kiện chốt đoạn, <strong>297 ms</strong> sau ảnh đứng yên đầu tiên</td></tr>
+<tr><td data-l="Thời gian">Ngay sau đó</td><td data-l="Việc xảy ra">Đổi 16 ảnh thành 30 mốc rồi chạy model</td></tr>
+</tbody></table></div>
+
+<h2>Ba chỗ dễ làm nhận diện sai</h2>
+<div class="weak">
+<div><h3>Cắt sai đoạn</h3><p>Đoạn thừa hoặc thiếu có thể khiến model nhận sai. Trên 179 clip <strong>train</strong>, V9b đúng cả 179 khi dùng mốc mới đã duyệt. Khi tự cắt ở khoảng 33 ms/ảnh, chỉ 18 clip ra đúng từ và không kèm từ sai. <strong>Đây không phải độ chính xác thực tế.</strong></p></div>
+<div><h3>Thiếu ký hiệu mà không biết</h3><p>Nếu một ký hiệu không tạo ra đoạn nào, hệ thống không thể đánh dấu cụm bị thiếu. Trong chuỗi ghép thử ở 20 và 30 FPS, khoảng 60–73% ký hiệu bị mất thuộc trường hợp này. Chuỗi ghép không phải người ký thật.</p></div>
+<div><h3>Mất một tay</h3><p>Dữ liệu của tay bị mất bằng 0 nếu không nội suy được. Model có thể không nhận ra hoặc nhận nhầm. Chưa xác nhận được đây có phải nguyên nhân gây lỗi trên robot hay không.</p></div>
+</div>
+</div>
+</main>
+
+<script>
+{
+// [id, tâm x, tâm y, rộng, cao, tên, mô tả, loại]
+const N=[
+["cam",130,70,220,60,"Camera","Ảnh 640×480"],
+["enc",130,170,220,60,"Nén JPEG","Chuẩn bị sẵn tối đa 1 ảnh"],
+["slot",440,170,240,60,"Nhận ảnh","Chỉ giữ ảnh mới nhất"],
+["mp",440,270,240,60,"MediaPipe","Tìm 21 điểm mỗi tay"],
+["seg",440,370,240,60,"Tách đoạn ký","Chờ tay dừng ≥ 250 ms"],
+["cancel",750,370,220,60,"Hủy đoạn","Mất tay, quá 8 giây…","end"],
+["samp",440,470,240,60,"Lấy mẫu","30 mốc × 126 số"],
+["few",750,470,220,60,"Không đủ dữ liệu tay","Không chạy model","end"],
+["model",440,590,240,110,"Model K12 V9b","Luật tay, ONNX → 13 điểm số","model"],
+["thr",440,710,240,60,"Chọn nhãn","Softmax, ngưỡng 0,6"],
+["unk",750,710,220,60,"UNKNOWN","Báo chưa nhận ra ký hiệu","end"],
+["word",440,810,240,60,"Chốt một từ","Không phát tiếng ở bước này"],
+["draft",130,810,220,60,"Hiện từ tạm thời","Màn hình HDMI"],
+["comp",440,910,240,60,"Ghép cụm","Chờ 2 giây, tối đa 8 từ"],
+["gem",1050,910,220,60,"Google Gemini","Viết câu từ các từ"],
+["check",750,1010,220,60,"Kiểm tra câu","Nội dung và hạn 6 giây"],
+["raw",750,1110,220,60,"Giữ nguyên các từ","Không dùng câu Gemini"],
+["sent",440,1110,240,60,"Chốt câu","Gửi chữ, yêu cầu tiếng"],
+["show",130,1110,220,60,"Hiện câu","Màn hình HDMI"],
+["audio",440,1230,240,60,"MP3 trên laptop","Dùng bản có sẵn hoặc tạo mới"],
+["tts",1050,1230,220,60,"edge-tts","Tạo giọng đọc tiếng Việt"],
+["spk",130,1230,220,60,"Phát qua loa","Robot tải MP3 rồi phát"]];
+// [từ, đến, đường, nhãn, x, y, căn chữ]
+const E=[
+["cam","enc","M130 100V138"],
+["enc","slot","M240 170H318","HTTP",279,160,"middle"],
+["slot","mp","M440 200V238"],
+["mp","seg","M440 300V338","126 số cho mỗi ảnh",454,325],
+["seg","cancel","M560 370H638","hủy",599,360,"middle"],
+["seg","samp","M440 400V438","một đoạn ký",454,425],
+["samp","few","M560 470H638","< 5 mốc",599,460,"middle"],
+["samp","model","M440 500V533"],
+["model","thr","M440 645V678","13 điểm số",454,667],
+["thr","unk","M560 710H638","không",599,700,"middle"],
+["thr","word","M440 740V778","đạt",454,765],
+["word","draft","M320 810H242","ngay",281,800,"middle"],
+["word","comp","M440 840V878"],
+["comp","gem","M560 910H938","không khớp mẫu, từ 2 từ",749,900,"middle"],
+["gem","check","M1050 940V1010H862","câu trả lời",955,1000,"middle"],
+["check","sent","M640 1010H520V1078","đạt",580,1000,"middle"],
+["check","raw","M750 1040V1078","không đạt / quá giờ",764,1065],
+["raw","sent","M640 1110H562"],
+["comp","sent","M440 940V1078","mẫu / 1 từ / thiếu",428,1015,"end"],
+["sent","show","M320 1110H242","chữ",281,1100,"middle"],
+["sent","audio","M440 1140V1198"],
+["audio","tts","M560 1220H938","chữ, nếu chưa có MP3",749,1210,"middle"],
+["tts","audio","M940 1242H562","MP3",749,1264,"middle"],
+["audio","spk","M320 1230H242","MP3",281,1220,"middle"]];
+const svg=document.getElementById("map");
+let out="";
+for(const [x,w,t] of [[0,260,"Robot Yanshee"],[290,600,"Laptop"],[920,260,"Internet"]])
+  out+=`<rect class="lane" x="${x}" y="0" width="${w}" height="1290" rx="6"/><text class="head" x="${x+20}" y="28">${t}</text>`;
+for(const [a,b,d] of E) out+=`<path class="edge" data-e="${a}-${b}" d="${d}" marker-end="url(#tip)"/>`;
+for(const [,,,t,x,y,k] of E) if(t) out+=`<text class="lab" x="${x}" y="${y}" text-anchor="${k||"start"}">${t.replace("<","&lt;")}</text>`;
+const STEP={cam:1,enc:2,slot:3,mp:4,seg:5,samp:6};
+for(const [id,x,y,w,h,name,sub,kind] of N){
+  const k=STEP[id];
+  out+=(k?`<a href="#buoc-${k}" aria-label="${name}: xem chi tiết bước ${k}">`:"")+`<g class="node ${kind||""}" data-n="${id}"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="6"/><text class="name" x="${x}" y="${y-5}" text-anchor="middle">${name}</text><text class="sub" x="${x}" y="${y+18}" text-anchor="middle">${sub}</text></g>`+(k?"</a>":"");
+}
+svg.insertAdjacentHTML("beforeend",out);
+
+const first=["cam-enc","enc-slot","slot-mp","mp-seg"];
+const toThr=[...first,"seg-samp","samp-model","model-thr"];
+const toComp=[...toThr,"thr-word","word-draft","word-comp"];
+const newAudio=["sent-show","sent-audio","audio-tts","tts-audio","audio-spk"];
+const CASES=[
+["Khớp mẫu câu",[...toComp,"comp-sent","sent-show","sent-audio","audio-spk"],"Tôi bị ốm. — kèm: Tôi · Ốm đau","Đọc “Tôi bị ốm.”","Câu mẫu trên laptop, không gọi Gemini. Nếu chỉ ký “Ốm đau”, câu là “Bị ốm.”: hệ thống không tự thêm “Tôi”. Sơ đồ giả sử MP3 đã có trên laptop. Các mẫu chưa được người biết ngôn ngữ ký hiệu duyệt."],
+["Một từ không có mẫu",[...toComp,"comp-sent","sent-show","sent-audio","audio-spk"],"Nguy hiểm.","Đọc “Nguy hiểm.”","Không gọi Gemini. Sơ đồ này giả sử MP3 của từ đã có trên laptop; nếu chưa có, laptop tạo bằng edge-tts. Từ hiện trước, câu và tiếng đến sau."],
+["Nhiều từ, dùng câu của Gemini",[...toComp,"comp-gem","gem-check","check-sent",...newAudio],"Tôi đau mắt bác sĩ — kèm: Đau mắt · Tôi · Bác sĩ","Đọc câu của Gemini","Cụm này không khớp mẫu. Ba từ và câu này là kết quả thật khi thử riêng Gemini trên laptop, trước khi thêm các kiểm tra mới, không qua camera hay robot. Câu còn gượng và chưa được người biết ngôn ngữ ký hiệu đánh giá. Sơ đồ giả sử laptop chưa có MP3 của câu."],
+["Nhiều từ, không dùng được câu của Gemini",[...toComp,"comp-gem","gem-check","check-raw","raw-sent",...newAudio],"Nguy hiểm. Cấp cứu.","Đọc lần lượt các từ","Ví dụ minh họa. Gemini bị lỗi, trả lời quá 6 giây hoặc câu không qua kiểm tra; nếu quá giờ, server không chờ câu trả lời nữa. Nếu Gemini tắt, đang bận hoặc tạm ngừng, server bỏ qua Gemini và giữ nguyên các từ."],
+["Model không nhận ra",[...toThr,"thr-unk"],"Chưa nhận ra ký hiệu · hãy thử lại","Không phát tiếng","UNKNOWN không được thêm vào cụm. Các từ đã nhận vẫn được giữ. Nếu đoạn có ít nhất 0,35 giây bằng chứng đang ký, cụm bị đánh dấu “Chưa nhận đủ” và không gửi cho Gemini."],
+["Không tách được đoạn ký",[...first,"seg-cancel"],"Một hướng dẫn, ví dụ: Mất dấu tay · giữ tay trong khung, dừng một nhịp rồi ký lại","Không phát tiếng","Đoạn bị hủy khi mất tay từ 0,75 giây, quá 8 giây, hai ảnh cách nhau quá 0,5 giây, hoặc đoạn quá ngắn hay không đủ ảnh thấy tay. Nếu có đủ bằng chứng đang ký, cụm bị đánh dấu thiếu; hạ tay sau khi ký thường không bị tính. Nếu luồng ảnh bị gián đoạn khi đã có từ trong cụm, cụm đó cũng được chốt."],
+["Nhiều từ, rồi bị gián đoạn",[...toComp,"comp-sent",...newAudio],"Nguy hiểm. Cấp cứu. — Bị gián đoạn, có thể thiếu từ","Đọc các từ đã nhận","Ví dụ minh họa: luồng ảnh gián đoạn nhưng phiên vẫn còn. Không gọi Gemini, để tránh AI đoán phần bị thiếu. Nếu robot mở phiên mới, cụm cũ bị bỏ."]];
+const $=id=>document.getElementById(id);
+function choose(k){
+  const [,edges,screen,speaker,why]=CASES[k], on=new Set(edges.flatMap(e=>e.split("-")));
+  svg.querySelectorAll("[data-e]").forEach(e=>e.classList.toggle("on",edges.includes(e.dataset.e)));
+  svg.querySelectorAll("[data-n]").forEach(n=>n.classList.toggle("on",on.has(n.dataset.n)));
+  $("cases").querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===k)));
+  $("screen").textContent=screen;$("speaker").textContent=speaker;$("why").textContent=why;
+}
+CASES.forEach(([name],k)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.onclick=()=>choose(k);$("cases").append(b)});
+choose(0);
+
+const bars=rows=>rows.map(([name,p],i)=>`<div class="bar${i?"":" top"}">${name}<span><i style="width:${p*100}%"></i></span><em>${p.toFixed(2).replace(".",",")}</em></div>`).join("");
+$("barsA").innerHTML=bars([["Nguy hiểm",.7897],["Giúp đỡ",.1986],["UNKNOWN",.0078],["Ốm đau",.0015]]);
+$("barsB").innerHTML=bars([["UNKNOWN",.3802],["Giúp đỡ",.3775],["Nguy hiểm",.2312],["Chữ viết",.0071]]);
+
+// Mili giây tính từ lúc tay dừng (server.log và latency.csv, "Nguy hiểm", 21:04:25)
+const X=ms=>30+(ms+1400)/4300*1120, y=125;
+let t=`<line x1="${X(-1400)}" x2="${X(2900)}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="2"/>`;
+t+=`<rect x="${X(-1328)}" y="${y-18}" width="${X(0)-X(-1328)}" height="36" fill="var(--model)"/><text x="${X(-664)}" y="${y+5}" text-anchor="middle">Đoạn ký 1,33 giây</text>`;
+t+=`<rect x="${X(0)}" y="${y-18}" width="${X(297)-X(0)}" height="36" fill="var(--on)"/>`;
+t+=`<rect x="${X(484)}" y="${y-18}" width="${X(2547)-X(484)}" height="36" fill="var(--onbg)"/><text x="${X(1515)}" y="${y+5}" text-anchor="middle">Chờ từ tiếp theo, rồi chuẩn bị phát tiếng</text>`;
+for(const [ms,name,value,up,anchor] of [[0,"Tay dừng","0 giây",1,"end"],[297,"Chốt đoạn","0,30 giây",0,"middle"],[484,"Chữ hiện","0,48 giây",1,"start"],[2547,"Mở trình phát","2,55 giây",1,"middle"],[2594,"Câu hiện","2,59 giây",0,"middle"]]){
+  const x=X(ms), y2=up?y-48:y+48, ty=up?y-76:y+68;
+  t+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${y2}" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${ty}" text-anchor="${anchor}" font-weight="600">${name}</text><text class="sub" x="${x}" y="${ty+20}" text-anchor="${anchor}">${value}</text>`;
+}
+$("time").innerHTML=t;
+
+// ---- Hình trong tab chi tiết ----
+const T=(x,y,v,a="middle",c="",w="")=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}"${w?` font-weight="${w}"`:""}>${v}</text>`;
+const R=(x,y,w,h,fill,more="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${fill}" ${more}/>`;
+const L=(x1,y1,x2,y2,c="var(--ink)",more="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2" ${more}/>`;
+const TIP=id=>`<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--on)"/></marker></defs>`;
+
+// 1. Ô chờ của camera
+let d=TIP("t1");
+[1,2,3].forEach((n,i)=>{d+=R(10+i*105,60,88,66,"none",'stroke="var(--line)" stroke-width="2" stroke-dasharray="5 4"')+T(54+i*105,90,"Ảnh "+n,"middle","sub")+T(54+i*105,112,"bị thay","middle","sub")});
+d+=R(335,46,110,94,"var(--onbg)",'stroke="var(--on)" stroke-width="3"')+T(390,90,"Ảnh 4","middle","",600)+T(390,112,"mới nhất","middle","sub")+T(390,30,"Ô chờ","middle","",600);
+d+=L(449,93,508,93,"var(--on)",'marker-end="url(#t1)"')+T(552,90,"Lấy đi","middle","",600)+T(552,112,"để nén","middle","sub");
+d+=L(10,164,445,164,"var(--line)")+T(10,184,"cũ","start","sub")+T(445,184,"mới","end","sub");
+$("d1").innerHTML=d;
+
+// 2. Gửi và nén song song
+d=T(0,62,"Luồng gửi","start","",600)+T(0,134,"Luồng nén","start","",600);
+d+=R(100,109,74,40,"var(--model)")+T(137,134,"Nén A");
+["A","B","C"].forEach((n,i)=>{const x=178+i*140, next="BCD"[i];
+  d+=L(x,20,x,166,"var(--line)",'stroke-dasharray="4 4"')+R(x,37,134,40,"var(--onbg)",'stroke="var(--on)"')+T(x+67,62,"Gửi, chờ "+n)+R(x,109,84,40,"var(--model)")+T(x+42,134,"Nén "+next)});
+d+=T(178,192,"Mỗi lần bắt đầu gửi, luồng nén chuẩn bị ảnh tiếp theo","start","sub");
+$("d2").innerHTML=d;
+
+// 4. 21 điểm mỗi tay
+const H=[[50,95],[33,85],[22,70],[14,58],[7,47],[36,52],[33,35],[31,24],[30,14],[49,49],[49,30],[49,18],[49,7],[61,52],[63,35],[64,24],[65,14],[72,58],[77,45],[80,36],[83,27]];
+const C=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const hand=(x0,flip)=>{const P=H.map(([x,y])=>[x0+(flip?100-x:x)*1.5,10+y*1.5]);
+  return C.map(([a,b])=>L(...P[a],...P[b],"var(--soft)")).join("")+P.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="var(--on)"/>`).join("")};
+d=hand(75,false)+hand(375,true)+T(150,184,"21 × (x, y, z) = 63 số")+T(450,184,"21 × (x, y, z) = 63 số");
+d+=T(0,222,"Có cả hai tay: 126 số","start","",600)+R(0,232,298,42,"var(--onbg)",'stroke="var(--on)"')+R(302,232,298,42,"var(--onbg)",'stroke="var(--on)"')+T(149,258,"Left: số 1–63")+T(451,258,"Right: số 64–126");
+d+=T(0,308,"Chỉ có Right: vẫn là 126 số","start","",600)+R(1,318,297,42,"none",'stroke="var(--stop)" stroke-width="2" stroke-dasharray="5 4"')+R(302,318,298,42,"var(--onbg)",'stroke="var(--on)"')+T(149,344,"Left: 63 số 0")+T(451,344,"Right: số 64–126");
+$("d4").innerHTML=d;
+
+// 5. Số đo so với 100 ms trước (đơn vị 0,001; 50 ms mỗi ảnh) và trạng thái, tạo bằng HorizonSegmenter từ quỹ đạo minh họa
+const V=[0,0,0,0,0,0,0,4.3,14.4,24.5,30.3,28.9,23.1,18.8,20.2,20.2,8.7,0,10.1,24.5,30.3,28.9,23.1,18.8,14.4,8.7,2.9,0,0,0,0,0];
+const YES=i=>(i>0&&i<8)||i===16||i===17||i>=24; // các ảnh được coi là đứng yên
+const PX=ms=>70+ms*.6, PY=v=>310-v*6.6;
+d=R(PX(300),62,PX(1300)-PX(300),248,"var(--model)",'fill-opacity=".28"')+R(PX(1300),62,PX(1450)-PX(1300),248,"var(--onbg)");
+for(const [v,label,note] of [[14,"0,014","chuyển động"],[7,"0,007","mức yên"]])
+  d+=L(70,PY(v),1000,PY(v),"var(--stop)",'stroke-dasharray="6 5"')+T(1010,PY(v)+5,`${label}: ${note}`,"start");
+d+=L(70,310,1000,310)+T(0,50,"Mức chuyển động","start","sub");
+for(const ms of [0,500,1000,1500]) d+=L(PX(ms),310,PX(ms),316)+T(PX(ms),335,ms,"middle","sub");
+d+=T(1010,335,"ms","start","sub");
+for(const [ms,label,a] of [[450,"Bắt đầu theo dõi","middle"],[800,"Dừng ngắn: đếm lại","middle"],[1200,"Thấy tay yên","end"],[1450,"Chốt đoạn","start"]])
+  d+=L(PX(ms),32,PX(ms),PY(V[ms/50])-9,"var(--ink)",'stroke-dasharray="3 4"')+T(PX(ms),24,label,a,"",600);
+d+=`<polyline points="${V.map((v,i)=>PX(i*50)+","+PY(v)).join(" ")}" fill="none" stroke="var(--on)" stroke-width="3"/>`;
+V.forEach((v,i)=>{const key=[450,800,1200,1450].includes(i*50);d+=`<circle cx="${PX(i*50)}" cy="${PY(v)}" r="${key?7:5}" fill="${YES(i)?"var(--bg)":key?"var(--ink)":"var(--on)"}" stroke="${key?"var(--ink)":"var(--on)"}" stroke-width="2.5"/>`});
+for(const [a,b,label,fill] of [[300,450,"phần đầu","var(--model)"],[450,1150,"theo dõi ký hiệu","var(--model)"],[1150,1300,"giữ lại","var(--model)"],[1300,1450,"","var(--onbg)"]])
+  d+=R(PX(a)+1,352,PX(b)-PX(a)-2,36,fill)+T((PX(a)+PX(b))/2,376,label);
+d+=T(PX(1450)+10,376,"chỉ để xác nhận tay đã dừng","start","sub");
+d+=L(PX(300),408,PX(1300),408)+L(PX(300),400,PX(300),416)+L(PX(1300),400,PX(1300),416)+T((PX(300)+PX(1300))/2,436,"Đưa vào model: 21 ảnh, dài 1 giây","middle","",600);
+$("d5").innerHTML=d;
+
+// 6. Nội suy và khoảng trống quá 150 ms
+const QX=ms=>76+ms*1.68;
+d=T(4,20,"Ảnh thấy tay","start","",600)+L(QX(0),92,QX(80),92,"var(--on)")+L(QX(80),92,QX(280),92,"var(--stop)",'stroke-dasharray="6 5"');
+for(const [ms,v] of [[0,"0,40"],[80,"0,50"],[280,"0,60"]])
+  d+=`<circle cx="${QX(ms)}" cy="92" r="9" fill="var(--on)"/>`+T(QX(ms),70,"x = "+v)+T(QX(ms),122,ms+" ms","middle","sub");
+d+=T(QX(180),80,"cách nhau 200 ms","middle","sub");
+d+=T(4,172,"Mốc cho model","start","",600);
+for(const [ms,v,note,c,fill] of [[40,"x = 0,45","cách nhau 80 ms: nội suy","var(--on)","var(--onbg)"],[180,"x = 0","quá 150 ms: điền 0","var(--stop)","none"]])
+  d+=L(QX(ms),96,QX(ms),188,c,'stroke-dasharray="3 4"')+R(QX(ms)-48,190,96,42,fill,`stroke="${c}" stroke-width="2"`)+T(QX(ms),216,v,"middle","",600)+T(QX(ms),256,"mốc "+ms+" ms","middle","sub")+T(QX(ms),280,note,"middle","sub");
+$("d6").innerHTML=d;
+
+// ---- Chuyển tab; #buoc-1 … #buoc-6 mở thẳng mục chi tiết ----
+const TABS=["bao-cao","tong-quan","chi-tiet"];
+function route(){
+  const hash=location.hash.slice(1), step=/^buoc-[1-6]$/.test(hash), current=step||hash==="chi-tiet"?"chi-tiet":hash==="tong-quan"?"tong-quan":"bao-cao";
+  for(const id of TABS){
+    const active=id===current;
+    $(id+"-panel").hidden=!active;
+    $("tab-"+id).setAttribute("aria-selected",String(active));
+    $("tab-"+id).tabIndex=active?0:-1;
+  }
+  if(step) $(hash).scrollIntoView();
+}
+TABS.forEach((id,i)=>{
+  $("tab-"+id).onclick=()=>{location.hash=id};
+  $("tab-"+id).onkeydown=e=>{
+    const next={ArrowLeft:(i+TABS.length-1)%TABS.length,ArrowRight:(i+1)%TABS.length,Home:0,End:TABS.length-1}[e.key];
+    if(next===undefined) return;
+    e.preventDefault();location.hash=TABS[next];$("tab-"+TABS[next]).focus();
+  };
+});
+// Bấm lại đúng mục đang mở không tạo hashchange, nên tự cuộn.
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#buoc-"]');if(a&&a.getAttribute("href")===location.hash){e.preventDefault();route()}});
+addEventListener("hashchange",route);
+route();
+}
+</script>
+</body>
+</html>

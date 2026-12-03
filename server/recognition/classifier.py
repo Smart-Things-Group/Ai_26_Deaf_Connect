@@ -1,0 +1,205 @@
+"""Các model đã khóa hash: kiểm tra file, chạy ONNX và áp dụng đúng luật quyết định của từng model."""
+import hashlib
+import json
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+from . import k12_sampler, resampler
+from .hand_policy import canonical, mirror, two_handed
+
+log = logging.getLogger(__name__)
+TASK_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+MEDIAPIPE_VERSION = "0.10.31"
+# Bản khác được chủ dự án chấp nhận kèm mức lệch đã đo. 0.10.31 không có gói ARM64 cho Jetson.
+# Xem docs/evidence/mediapipe_parity_2026_12_02 và quyết định 03-12-2026 trong docs/project/decisions.md.
+ACCEPTED_MEDIAPIPE = {
+    MEDIAPIPE_VERSION: "bản khoá gốc",
+    "0.10.18": "Jetson ARM64; lệch 6/854 lượt chấm so với 0.10.31 (KHÔNG ĐẠT tiêu chí 0 lệch, chủ dự án chấp nhận 03-12-2026)",
+}
+UNKNOWN = "UNKNOWN"
+MIN_TRACKED_ROWS = 5  # Android và K12 đều bỏ qua vùng có ít hơn 5 mẫu thấy tay
+
+
+class HandoffError(RuntimeError):
+    """File model không đúng bản đã khóa; server không được khởi động."""
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    onnx: str
+    onnx_sha256: str
+    metadata: str
+    metadata_sha256: str  # khóa cả nhãn, nghĩa và ngưỡng
+    parity: str
+    tolerance: float
+    composes: bool  # True: nhãn là từ, cần ghép thành câu
+    resample: Callable
+    hand_rules: bool = False  # True: model bắt buộc có canonical() và chấm hai chiều ngoài ONNX
+    rolling: bool = False     # True: model phải chạy cùng bộ quét cửa sổ (rolling_decoder.py)
+
+
+MODELS = {
+    "k12_v11": ModelSpec(
+        "k12_demo_v11.onnx", "e4c9151a49674be52f6ea2149052ac21ed5a293a6d0fb5032d5e5c3b2a8b4b16",
+        "candidate_metadata.json", "4591b82ea6417435cb64e366b80ac670bc11242c7d21ce618fe4b0b7a0fa6603",
+        "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True, rolling=True),
+    "k12_v9b": ModelSpec(
+        "k12_v9b_all_five.onnx", "460c376345daa710a1c488b9818a544aa078fd7d772f40dfe017ac2f4831e65d",
+        "candidate_metadata.json", "9206f28ed92cae0fabee7c735cce47c987cba10f32c821da3fa33ea2cd7f43b8",
+        "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True),
+    "k12_v4": ModelSpec(
+        "k12_candidate_v4.onnx", "1ee5907ccbc5ad778d04482769020600764e789f0f07fc7eae93ccdbfab2a378",
+        "candidate_metadata.json", "752e9567474a55ce1ff8bf2cddca16476105cc44f658a7202ec0484d97eb70b7",
+        "parity.npz", 1e-5, True, k12_sampler.resample),
+    "k12_v2": ModelSpec(
+        "k12_candidate_v2.onnx", "a165011a1163cfb62d37dae8dd097a1eb4b26352851bef469a3ac47937dba738",
+        "candidate_metadata.json", "27d57b133843cdc0e8f382db24a0d004e4de297bdd534927a29a4403d7e264e3",
+        "parity.npz", 1e-5, True, k12_sampler.resample),
+    "k12_v3": ModelSpec(
+        "k12_candidate_v3.onnx", "cc70401d1811360237ff9d775e101318351d173b217430acc0ea9dcdd626326d",
+        "candidate_metadata.json", "e5df238b12679d03e54dba4f8d1195c4a557346196a4ce8b53dfd77e78da234a",
+        "parity.npz", 1e-5, True, k12_sampler.resample),
+    "sign_candidate": ModelSpec(
+        "vsl_g01_g02_unknown.onnx", "740ef7ffccfbd89a531fcd8658ebcb77adda8df52b08d57ec6d84ad5bfe83c1b",
+        "vsl_g01_g02_unknown_metadata.json", "5364c6dc05b201a8c48883b0314da86c298b724cb578306492e6bfd2395b79c9",
+        "sign_candidate_vectors.json", 1e-6, False, resampler.resample),
+}
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def task_path(models):
+    return Path(models) / "mediapipe" / "hand_landmarker_float16_v1.task"
+
+
+def softmax(logits):
+    logits = np.asarray(logits, np.float32)
+    exp = np.exp(logits - logits.max())
+    return exp / exp.sum()
+
+
+def choose(probabilities):
+    """Argmax; hòa thì lấy chỉ số nhỏ hơn (như VslClassDecision.choose)."""
+    if not len(probabilities) or not np.all(np.isfinite(probabilities)) or np.any(probabilities < 0):
+        raise ValueError("invalid model probability")
+    return int(np.argmax(probabilities))
+
+
+def decide(probabilities, labels, threshold):
+    """Argmax; ký hiệu có xác suất dưới ngưỡng đã khóa trở thành UNKNOWN."""
+    best = choose(probabilities)
+    if labels[best] != UNKNOWN and probabilities[best] < threshold:
+        return UNKNOWN
+    return labels[best]
+
+
+@dataclass
+class Prediction:
+    label: str
+    probabilities: list  # chỉ ghi log chẩn đoán trên laptop, không gửi cho robot
+    top: str = ""  # nhãn cao nhất trước khi áp dụng ngưỡng, cũng chỉ để chẩn đoán
+
+
+class Classifier:
+    def __init__(self, folder, spec):
+        import onnxruntime as ort
+
+        self._folder, self._spec = Path(folder), spec
+        model = (self._folder / spec.onnx).read_bytes()
+        metadata = (self._folder / spec.metadata).read_bytes()
+        if (hashlib.sha256(model).hexdigest() != spec.onnx_sha256
+                or hashlib.sha256(metadata).hexdigest() != spec.metadata_sha256):
+            raise HandoffError("%s: model or metadata SHA256 does not match the locked version" % self._folder.name)
+        meta = json.loads(metadata.decode("utf-8"))
+        self.labels = tuple(meta["labels"])
+        self.composes = spec.composes
+        self.rolling = spec.rolling
+        self.resample = spec.resample
+        meanings = meta["meanings"] if spec.composes else meta["label_text"]
+        self.texts = {label: meanings[label] for label in self.labels if label != UNKNOWN}
+        self.hand_rules = spec.hand_rules
+        if spec.hand_rules:
+            self.threshold = meta["selected"]["threshold"]
+            if meta["selected"]["two_pass"] is not True:
+                raise HandoffError("%s: expected the two-pass rule" % self._folder.name)
+        elif spec.composes:
+            self.threshold = meta["decision"]["threshold"]
+        else:
+            self.threshold = meta["rejection_threshold_on_max_known_probability"]
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 2
+        self._session = ort.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
+        if self._session.get_outputs()[0].shape[-1] != len(self.labels):
+            raise HandoffError("model output size does not match its labels")
+
+    def logits(self, tensor):
+        batch = np.asarray(tensor, np.float32).reshape(1, 30, 126)
+        return self._session.run(["logits"], {"input": batch})[0][0]
+
+    def probabilities(self, tensor):
+        if not self.hand_rules:
+            return softmax(self.logits(tensor))
+        x = canonical(np.asarray(tensor, np.float32))
+        result = softmax(self.logits(x))
+        if two_handed(x):
+            # Ký hiệu hai tay: giữ chiều có xác suất cao nhất của một ký hiệu (không tính UNKNOWN) lớn hơn.
+            other, signs = softmax(self.logits(mirror(x))), [label != UNKNOWN for label in self.labels]
+            if other[signs].max() > result[signs].max():
+                return other
+        return result
+
+    def predict(self, rows, tensor):
+        """None khi quá ít mẫu có tay (khác với UNKNOWN do model trả về)."""
+        tracked = {int(row) for row, values in zip(rows, tensor) if np.any(values != 0)}
+        if len(tracked) < MIN_TRACKED_ROWS:
+            return None
+        probabilities = self.probabilities(tensor)
+        return Prediction(decide(probabilities, self.labels, self.threshold), probabilities.tolist(),
+                          self.labels[choose(probabilities)])
+
+    def check_parity(self):
+        """So xác suất với đầu ra tham chiếu (PyTorch với K12); trả về sai số lớn nhất."""
+        path = self._folder / self._spec.parity
+        if path.suffix == ".npz":
+            with np.load(path) as data:
+                cases = list(zip(data["x"], data["probabilities"]))
+        else:
+            records = json.loads(path.read_text(encoding="utf-8"))["records"]
+            cases = [(r["input"], np.array(r["probabilities"])) for r in records]
+        if not cases:
+            raise HandoffError("parity fixture is empty")
+        error = max(float(np.max(np.abs(self.probabilities(x) - expected))) for x, expected in cases)
+        if not error <= self._spec.tolerance:
+            raise HandoffError("%s: parity failed, max error %g" % (self._folder.name, error))
+        return error
+
+
+def load_classifier(models, name):
+    if name not in MODELS:
+        raise HandoffError("unknown model %r; choose one of: %s" % (name, ", ".join(sorted(MODELS))))
+    return Classifier(Path(models) / name, MODELS[name])
+
+
+def preflight(models, name):
+    """Chạy mọi kiểm tra bắt buộc trước khi mở cổng nhận camera thật."""
+    import mediapipe as mp
+
+    from .landmarks import HandTracker
+
+    if mp.__version__ not in ACCEPTED_MEDIAPIPE:
+        raise HandoffError("MediaPipe %s, expected one of %s" % (mp.__version__, ", ".join(ACCEPTED_MEDIAPIPE)))
+    if mp.__version__ != MEDIAPIPE_VERSION:
+        log.warning("MediaPipe %s: %s", mp.__version__, ACCEPTED_MEDIAPIPE[mp.__version__])
+    task = task_path(models)
+    if sha256(task) != TASK_SHA256:
+        raise HandoffError("hand_landmarker task SHA256 mismatch")
+    classifier = load_classifier(models, name)
+    error = classifier.check_parity()
+    HandTracker(task).close()
+    return classifier, error

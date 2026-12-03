@@ -1,0 +1,29 @@
+{
+  "python": {
+    "mediapipe": "0.10.31",
+    "api": "mediapipe.tasks.vision.HandLandmarker",
+    "source": "3_preprocessing/python/pilot_g01_g02.py extract_video"
+  },
+  "android": {
+    "mediapipe": "com.google.mediapipe:tasks-vision:0.10.32",
+    "onnxruntime": "com.microsoft.onnxruntime:onnxruntime-android:1.31.1",
+    "running_mode": "VIDEO",
+    "source": "4_landmark_config/VslCameraCapture.java"
+  },
+  "task_model": {
+    "file": "hand_landmarker_float16_v1.task",
+    "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+  },
+  "options": {
+    "num_hands": 2,
+    "min_hand_detection_confidence": 0.5,
+    "min_hand_presence_confidence": 0.5,
+    "min_tracking_confidence": 0.5
+  },
+  "orientation": "Training video: OpenCV CAP_PROP_ORIENTATION_AUTO=1 applies rotation metadata, NO mirror flip. Android: JPEG rotated upright, front camera kept unmirrored (log field frontUnmirrored).",
+  "handedness": "MediaPipe handedness categoryName as reported on the unmirrored image. \"left\" -> features[0:63], \"right\" -> features[63:126]. If two hands share a label, keep the higher score. Missing hand -> 63 zeros.",
+  "feature_layout": "per frame 126 float = [left 21 points x (x,y,z), right 21 points x (x,y,z)]; raw normalized MediaPipe image coordinates, no extra wrist/scale normalization at inference",
+  "sequence": "30 frames -> tensor [1,30,126]. Exact sampling (whole clip vs SIGN region, interpolation of short gaps, zero for long gaps) differs per model: see README.",
+  "measured_parity": "21-11-2026: Python 0.10.31 vs Android 0.10.32 on the same 358 images: hand presence 100%/99.72%, shared landmark RMSE 0.000639, ONNX labels 135/135 identical (see DeafConnect docs/project/plan.md)."
+}

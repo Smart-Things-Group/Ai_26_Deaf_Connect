@@ -1,0 +1,96 @@
+{
+  "status": "RESEARCH_CANDIDATE_NOT_FOR_RELEASE",
+  "train": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "U-A",
+    "U-B",
+    "U-C"
+  ],
+  "independent_test": null,
+  "selected": {
+    "arm": "phase_geometry",
+    "two_pass": true,
+    "threshold": 0.6
+  },
+  "input": {
+    "name": "input",
+    "shape": [
+      1,
+      30,
+      126
+    ],
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      1,
+      13
+    ]
+  },
+  "labels": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K08",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "UNKNOWN"
+  ],
+  "meanings": {
+    "K01": "Tôi",
+    "K02": "Giúp đỡ",
+    "K03": "Cấp cứu",
+    "K04": "Nguy hiểm",
+    "K07": "Bác sĩ",
+    "K06": "Chảy máu",
+    "K05": "Gọi điện",
+    "K08": "Chữ viết",
+    "K09": "Đau mắt",
+    "K10": "Đau bụng",
+    "K11": "Ốm đau",
+    "K12": "Khó thở"
+  },
+  "label_status": "PROVISIONAL",
+  "preprocessing": "30 uniform SIGN timestamps; snap to observed frames if >=30; anatomical left63 then right63; raw normalized image xyz; missing zero; interpolate same hand <=150ms only",
+  "canonical_right_hand": "v5 canonical() REQUIRED outside ONNX, all inputs",
+  "two_pass_rule": "If selected and v6.two_handed(input), also mirror and score; keep orientation with higher maximum sign probability. Outside ONNX.",
+  "decision": "softmax, optional two-pass, argmax; sign below selected threshold -> UNKNOWN",
+  "review_snapshot_sha256": "1672b40aa5d199a65cb14ec04266ff5d3960773120cb3e4fb0b2aebcf749c2ce",
+  "onnx_sha256": "460c376345daa710a1c488b9818a544aa078fd7d772f40dfe017ac2f4831e65d",
+  "checkpoint_sha256": "03b3cb54f10d7785d88c9951d8e0077c64b6bc046612206e8e9ebbe1e5b8cee4",
+  "torch_onnx_parity": {
+    "tensors": 1443,
+    "max_abs_logit_error": 8.58306884765625e-06,
+    "label_agreement": 1.0,
+    "camera_parity": "NOT_RUN"
+  },
+  "limitations": "Final model has seen all five people and all UNKNOWN sources. OOF is development evidence, not independent test. SIGN segmentation/Android parity/live continuous recognition NOT_RUN.",
+  "onnx_file": "k12_v9b_all_five.onnx",
+  "training_loss": "inverse-frequency per label, UNKNOWN multiplied by12: total12-sign loss budget50%, UNKNOWN50%; aligns with selection score",
+  "batchnorm_calibration": "TRAIN ONLY; learned weights unchanged",
+  "seeds_evaluated": [
+    41
+  ],
+  "seed_variance": "NOT_RUN",
+  "version": "v9b bounded-clock fix",
+  "reference_cli": "AI_edge/vsl/infer_k12_candidate.py",
+  "reference_policy_parity": {
+    "status": "PASS",
+    "tensors": 1443,
+    "decision_agreement": 1.0,
+    "max_abs_probability_error": 2.384185791015625e-07,
+    "mismatches": [],
+    "scope": "Fixed-tensor canonical+optional mirrored orientation+softmax+threshold. NOT camera-to-SIGN parity or real signing."
+  }
+}

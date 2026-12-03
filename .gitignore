@@ -1,0 +1,11 @@
+# Môi trường, log, file sinh ra khi chạy
+.venv/
+logs/
+dist/
+__pycache__/
+*.pyc
+# Bí mật: tạo trên từng máy (xem server/.env.example; config.local.json tự tạo khi chạy lần đầu)
+server/.env
+server/config.local.json
+# App APK thử trước đây, không dùng cho demo
+android_webview/

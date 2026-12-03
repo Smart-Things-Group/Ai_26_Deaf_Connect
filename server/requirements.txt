@@ -1,0 +1,6 @@
+# Laptop, Python 3.12 (.venv). Robot không cần file này.
+mediapipe==0.10.31
+onnxruntime==1.32.0
+numpy==2.5.5
+opencv-python-headless==4.14.0.94
+edge-tts==7.3.1

@@ -1,0 +1,260 @@
+{
+  "status": "LOCKED_DEMO_ONLY",
+  "selected": {
+    "arm": "loose",
+    "augmentation": "phase_geometry",
+    "two_pass": true,
+    "threshold": 0.7
+  },
+  "decoder": {
+    "mode": "mean",
+    "threshold": 0.7,
+    "stable_ticks": 1,
+    "settle_ticks": 5,
+    "release_ticks": 3,
+    "compound": {
+      "enabled": true,
+      "parts": {
+        "K12": [
+          "K01",
+          "K10"
+        ]
+      },
+      "min_length_s": 1.1,
+      "min_probability": 0.9,
+      "clear_ticks": 2
+    },
+    "step_s": 0.15,
+    "lengths_s": [
+      0.4,
+      0.6,
+      0.8,
+      1.1,
+      1.5,
+      2.0
+    ],
+    "min_frames": 3
+  },
+  "result": {
+    "score": 0.9502918956043956,
+    "macro_exact": 0.936298076923077,
+    "unknown_clip_false_rate": 0.03571428571428571,
+    "all_signs_present": true,
+    "total": {
+      "7": {
+        "n": 299,
+        "exact": 280,
+        "contains": 281,
+        "none": 8,
+        "wrong_outputs": 11
+      },
+      "10": {
+        "n": 299,
+        "exact": 280,
+        "contains": 280,
+        "none": 10,
+        "wrong_outputs": 9
+      }
+    },
+    "unknown": {
+      "7": [
+        8,
+        210
+      ],
+      "10": [
+        7,
+        210
+      ]
+    },
+    "per_sign": {
+      "7": {
+        "K01": {
+          "n": 25,
+          "exact": 20,
+          "contains": 21,
+          "none": 0,
+          "wrong_outputs": 5,
+          "as_K10": 5
+        },
+        "K02": {
+          "n": 24,
+          "exact": 23,
+          "contains": 23,
+          "none": 0,
+          "wrong_outputs": 1,
+          "as_K04": 1
+        },
+        "K03": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        },
+        "K04": {
+          "n": 26,
+          "exact": 24,
+          "contains": 24,
+          "none": 0,
+          "wrong_outputs": 2,
+          "as_K11": 2
+        },
+        "K05": {
+          "n": 25,
+          "exact": 23,
+          "contains": 23,
+          "none": 1,
+          "wrong_outputs": 1,
+          "as_K09": 1
+        },
+        "K06": {
+          "n": 25,
+          "exact": 24,
+          "contains": 24,
+          "none": 1,
+          "wrong_outputs": 0
+        },
+        "K07": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        },
+        "K08": {
+          "n": 25,
+          "exact": 23,
+          "contains": 23,
+          "none": 0,
+          "wrong_outputs": 2,
+          "as_K09": 2
+        },
+        "K09": {
+          "n": 25,
+          "exact": 24,
+          "contains": 24,
+          "none": 1,
+          "wrong_outputs": 0
+        },
+        "K10": {
+          "n": 25,
+          "exact": 24,
+          "contains": 24,
+          "none": 1,
+          "wrong_outputs": 0
+        },
+        "K11": {
+          "n": 24,
+          "exact": 20,
+          "contains": 20,
+          "none": 4,
+          "wrong_outputs": 0
+        },
+        "K12": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        }
+      },
+      "10": {
+        "K01": {
+          "n": 25,
+          "exact": 20,
+          "contains": 20,
+          "none": 0,
+          "wrong_outputs": 5,
+          "as_K10": 5
+        },
+        "K02": {
+          "n": 24,
+          "exact": 22,
+          "contains": 22,
+          "none": 1,
+          "wrong_outputs": 1,
+          "as_K04": 1
+        },
+        "K03": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        },
+        "K04": {
+          "n": 26,
+          "exact": 24,
+          "contains": 24,
+          "none": 1,
+          "wrong_outputs": 1,
+          "as_K11": 1
+        },
+        "K05": {
+          "n": 25,
+          "exact": 23,
+          "contains": 23,
+          "none": 1,
+          "wrong_outputs": 1,
+          "as_K09": 1
+        },
+        "K06": {
+          "n": 25,
+          "exact": 24,
+          "contains": 24,
+          "none": 1,
+          "wrong_outputs": 0
+        },
+        "K07": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        },
+        "K08": {
+          "n": 25,
+          "exact": 23,
+          "contains": 23,
+          "none": 1,
+          "wrong_outputs": 1,
+          "as_K09": 1
+        },
+        "K09": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        },
+        "K10": {
+          "n": 25,
+          "exact": 22,
+          "contains": 22,
+          "none": 3,
+          "wrong_outputs": 0
+        },
+        "K11": {
+          "n": 24,
+          "exact": 22,
+          "contains": 22,
+          "none": 2,
+          "wrong_outputs": 0
+        },
+        "K12": {
+          "n": 25,
+          "exact": 25,
+          "contains": 25,
+          "none": 0,
+          "wrong_outputs": 0
+        }
+      }
+    }
+  },
+  "final_seed": 41,
+  "independent_test": null,
+  "limits": "Chosen on the same reused development clips it is reported on, so the result is optimistic.",
+  "config_lock_sha256": "153811e7b6a348e9cb920c56fbf37157584b7bc62536565024075546416dcc5e",
+  "replay_code_sha256": "500df0b368e83abdee034287c1c21637c2a7d962493d089ca3c6fcdd9b6a6cf1",
+  "replay_comparison_sha256": "c0d2eb499b3ce370280b713c135fa034c97ed83ca7c74d356d821d9888dec19e"
+}

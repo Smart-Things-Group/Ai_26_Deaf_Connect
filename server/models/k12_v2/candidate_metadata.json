@@ -1,0 +1,76 @@
+{
+ "status": "RESEARCH_CANDIDATE_NOT_FOR_RELEASE",
+ "selected": {
+  "mode": "mixed",
+  "augmentation": "none",
+  "threshold": 0.6
+ },
+ "labels": [
+  "K01",
+  "K02",
+  "K03",
+  "K04",
+  "K05",
+  "K06",
+  "K07",
+  "K08",
+  "K09",
+  "K10",
+  "K11",
+  "K12",
+  "UNKNOWN"
+ ],
+ "meanings": {
+  "K01": "Tôi",
+  "K02": "Giúp đỡ",
+  "K03": "Cấp cứu",
+  "K04": "Nguy hiểm",
+  "K05": "Gọi điện",
+  "K06": "Chảy máu",
+  "K07": "Bác sĩ",
+  "K08": "Chữ viết",
+  "K09": "Đau mắt",
+  "K10": "Đau bụng",
+  "K11": "Ốm đau",
+  "K12": "Khó thở"
+ },
+ "label_status": "PROVISIONAL",
+ "input": {
+  "name": "input",
+  "shape": [
+   1,
+   30,
+   126
+  ],
+  "dtype": "float32"
+ },
+ "output": {
+  "name": "logits",
+  "shape": [
+   1,
+   13
+  ],
+  "activation": "softmax in caller"
+ },
+ "preprocessing": {
+  "extractor": "MediaPipe HandLandmarker 0.10.31 VIDEO on every frame, 2 hands, confidences .5, upright unmirrored RGB",
+  "task_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "slots": "0:63 Left xyz*21, 63:126 Right xyz*21; MediaPipe handedness, highest score per side",
+  "normalization": "MediaPipe normalized coordinates, no extra scaling",
+  "region": "SIGN region for K01-K12; UNKNOWN training: mixed",
+  "sampling": "30 uniform times; snapped to real frames when >=30 source frames",
+  "missing": "per hand; interpolate only bracketed same-hand gaps <=150 ms, otherwise zero"
+ },
+ "decision": {
+  "rule": "softmax; predict argmax; a sign below the threshold becomes UNKNOWN",
+  "threshold": 0.6
+ },
+ "onnx_sha256": "a165011a1163cfb62d37dae8dd097a1eb4b26352851bef469a3ac47937dba738",
+ "checkpoint_sha256": "3ac95d092077c11b0b57290e7221a67003a8a54e2156bb0422d908d074a31d6d",
+ "labels_sha256": "cbd62b6f21fc031d724f59589508335966d2823eb7066b7a27cf5c42d65af52c",
+ "torch_onnx_parity": {
+  "real_tensors": 1566,
+  "max_abs_logit_error": 4.76837158203125e-06,
+  "label_agreement": 1.0
+ }
+}

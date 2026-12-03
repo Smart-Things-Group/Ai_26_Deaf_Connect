@@ -1,0 +1,323 @@
+# Demo K12 trên Jetson / laptop: giao diện web (DeafConnect)
+
+**Trạng thái:** ACTIVE, bản demo, không phải sản phẩm. **Nguồn:** [quyết định chủ dự án 02-12-2026](../docs/project/decisions.md). **Phụ trách:** chủ dự án / Claude. **Cập nhật:** 02-12-2026.
+**Mục đích:** chạy nhận diện 12 ký hiệu (V11) trên Jetson Orin Nano hoặc laptop, hiển thị bằng trang web giống app Android. App Android giữ nguyên.
+**Giới hạn bằng chứng:** chỉ đã chạy trên laptop Windows với clip video thay camera. **Chưa chạy trên Jetson, chưa ký thật trước webcam (NOT_RUN).** Gate harness chưa mở và không đổi.
+
+Thư mục này được chép từ `../../Server_Yanshe` ngày 02-12-2026 (phần robot Yanshee bên dưới giữ nguyên để tham khảo). Thay đổi so với bản gốc:
+`web/` (giao diện), route `/`, `/web/*` trong `server/api/http_api.py`, `Hub.watch()`/`latest_frame()` trong `server/recognition/hub.py`,
+`--web` trong `server/tools/create_client_config.py`, `start_demo.sh`, `start_demo.ps1`, `tests/test_web.py`, và hai đường dẫn tới DeafConnect trong `tests/`.
+
+## Cách chạy
+
+```
+Camera USB ──> yanshee_client --no-ui (đọc 30 ảnh/s, gửi JPEG) ──> server (MediaPipe → V11 → ghép câu → tiếng)
+                                                                        │
+Trình duyệt toàn màn hình  <── /web/state (từ, câu), /web/preview.mjpg (hình), /v1/audio (MP3)
+```
+
+| Máy | Lệnh | Ghi chú |
+|---|---|---|
+| Laptop Windows | `.\start_demo.ps1` (webcam khác: `-CameraIndex 1`, cổng khác: `-Port 8000`) | Dùng `.venv` ở đây hoặc `..\..\Server_Yanshe\.venv` (Python 3.12). Chạm vào trang một lần để trình duyệt cho phát tiếng |
+| Jetson / Linux | `./start_demo.sh` (camera khác: `CAMERA_INDEX=1 ./start_demo.sh`) | Server cần Python 3.12 ở `.venv` (`SERVER_PY=...` để đổi); camera dùng `python3` có OpenCV (`CLIENT_PY=...`). Firefox mở `--kiosk`, hồ sơ riêng cho phép tự phát tiếng |
+
+**Cổng mặc định 8090**, vì cổng 8000 trên Jetson đang có app "Trạm Kiosk Điểm Danh" (uvicorn) chạy.
+
+Chạy tay: `python -m server --port 8090`, rồi `python -m server.tools.create_client_config --server-ip 127.0.0.1 --web --port 8090`, rồi
+`python -m yanshee_client --no-ui --config dist/private/config.web.json`, rồi mở `http://127.0.0.1:8090/`.
+
+- **Xem từ máy khác trong mạng:** `http://<IP>:8090/#token=<token trong server/config.local.json>`. Token chỉ được tự trao cho trình duyệt trên chính máy chạy server.
+- **Chế độ trình duyệt tự mở camera** (`http://127.0.0.1:8090/?camera=browser`): chỉ dùng khi không chạy được client Python. Đo trên Chrome ẩn: gửi 15–22 ảnh/s không đều và nhận đúng ít hơn client Python trên cùng clip, nên **không** dùng cho demo.
+- Màn hình ngang: camera bên trái, ký hiệu và câu bên phải. Màn hình dọc: xếp chồng như điện thoại. Màu theo `ProductActivity.java`.
+
+## Kết quả kiểm tra (laptop, 02-12-2026)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Test tự động (`python -m unittest discover -s tests -t .`) | 261/261 đạt, gồm 9 test mới của `test_web.py` (file tĩnh, token chỉ cho máy này, chặn đường dẫn lạ, xem phiên, MJPEG) |
+| Clip qua client Python → server → trang web (Chrome ẩn), S02 K12, K02, K06 | Client gửi 29 ảnh/s. Trang hiện đúng "Bị khó thở.", "Cần giúp đỡ.", "Bị chảy máu." (câu mẫu), 3/3. Clip đã dùng để train: **chỉ là kiểm tra kết nối, không phải độ chính xác** |
+| S02 K07 "Bác sĩ" qua client Python gốc | Không ra từ ở cả 2 lần. Lỗi của model/bộ quét, không phải giao diện |
+| Webcam thật, Jetson, Firefox, loa | NOT_RUN |
+
+## Mạng: Jetson phát WiFi "DeafConnect" (AP+STA)
+
+Cùng một card RTL8822CE: `wlan0` bắt WiFi có Internet (cho Gemini), `ap0` phát WiFi `DeafConnect` với IP cố định **192.168.50.1**
+(NetworkManager cấp IP 192.168.50.10–254 và chuyển tiếp Internet). Thiết bị vào bằng trình duyệt: `http://192.168.50.1:8090/`.
+
+```sh
+sudo apt install -y iw
+sudo iw dev wlan0 interface add ap0 type __ap
+sudo nmcli connection add type wifi ifname ap0 con-name DeafConnect-AP autoconnect no ssid DeafConnect \
+  802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel <kênh của WiFi wlan0 đang bắt> \
+  ipv4.method shared ipv4.addresses 192.168.50.1/24 wifi-sec.key-mgmt wpa-psk wifi-sec.psk "<mật khẩu>"
+sudo nmcli connection up DeafConnect-AP
+```
+
+| Kiểm tra (02-12-2026) | Kết quả |
+|---|---|
+| Card hỗ trợ phát WiFi | `WIFI-PROPERTIES.AP: yes`, `5GHZ: yes` |
+| Bật `DeafConnect-AP` trên `ap0` | Thành công, 2462 MHz (kênh 11, trùng kênh "LHU AI LAB"), WPA2, 802.11n |
+| Tường lửa / chuyển tiếp | `ufw` tắt, `INPUT ACCEPT`, luật NAT của NetworkManager đứng trước luật Docker, `ip_forward=1` |
+| Laptop qua cáp USB (192.168.55.1:8090, server tạm) | 200 trong 14–45 ms |
+| Điện thoại nối "DeafConnect", mở trang trên 192.168.50.1 | Đạt (chủ dự án báo) |
+| Ổn định 30 phút, Internet của điện thoại qua Jetson, tự bật khi khởi động | NOT_RUN |
+
+**Tự theo kênh khi đổi nguồn Internet** (LHU AI LAB, hotspot điện thoại...): `cd network && sudo ./install_ap.sh`
+(gỡ: `sudo ./install_ap.sh --remove`). Cài [`90-deafconnect-ap`](network/90-deafconnect-ap) vào dispatcher của NetworkManager:
+mỗi khi `wlan0` nối WiFi, tạo `ap0` nếu chưa có, đặt DeafConnect cùng băng/kênh với `wlan0` rồi bật. Mất WiFi nguồn thì DeafConnect vẫn giữ.
+Thêm `deafconnect-ap-boot.service`: khởi động 45 s mà `wlan0` chưa có WiFi nguồn thì vẫn bật DeafConnect ở kênh 6. Log: `journalctl -t deafconnect-ap`.
+Logic đã thử 10 trường hợp với `iw`/`nmcli` giả lập trên laptop; **chưa chạy trên Jetson**.
+Hotspot điện thoại làm nguồn: đặt 2,4 GHz, tắt "tự tắt hotspot khi không có thiết bị". Kênh 5 GHz DFS (52–144) thường không phát được.
+
+Lưu ý: WiFi phát bị buộc theo kênh của WiFi `wlan0` đang bắt. Android có thể gửi yêu cầu qua 4G khi WiFi "không có Internet": tắt 4G khi thử.
+Cổng 8000 trên Jetson thuộc app "Trạm Kiosk Điểm Danh" (02-12 có lúc treo), nên demo dùng 8090.
+
+## Truy cập qua mạng (03-12-2026)
+
+Không có website riêng trên Internet: server và website cùng chạy nội bộ trên Jetson (cổng 8090). Jetson phát WiFi "DeafConnect" với IP cố định
+192.168.50.1; thiết bị nào vào được mạng thì gõ `http://192.168.50.1:8090/` trên trình duyệt (hoặc IP của Jetson trong mạng `wlan0`).
+Server gọi Gemini qua Internet của `wlan0`.
+
+- **Xem công khai** (mặc định trong `start_demo.sh`, cờ `--public-view`): không cần token để xem giao diện, câu, ảnh xem trước và nghe MP3.
+  Gửi ảnh camera và mở phiên (`/v1/sessions…`) vẫn bắt buộc token, nên người xem không chiếm được phiên nhận diện. Tắt: `PUBLIC_VIEW=0`.
+- Đã thử trên laptop với IP mạng (máy ngoài dải tin cậy): `config.json` 403 nhưng trang vẫn hiện đúng 2/2 câu, ảnh xem trước, tải 2 MP3 (200), không lỗi JS;
+  thêm lần thử 2 màn hình cùng xem. Test `test_public_view_needs_no_token_but_camera_api_still_does`.
+- Sửa trong đợt này: ảnh xem trước MJPEG chỉ mở sau khi trang tải xong; ô ký hiệu không còn bị dựng lại 10 lần/giây.
+- **Laptop cắm cáp USB vào Jetson:** Windows tạo cổng RNDIS chỉ có IP 169.254.x, mạng "thay đổi" mỗi 6–14 s và Chrome báo `ERR_NETWORK_CHANGED`. Rút cáp khi demo bằng laptop.
+- `android_webview/` (APK) làm thêm trước khi rõ yêu cầu; **không dùng** cho demo (thiết bị chỉ cần trình duyệt).
+
+## Giao diện (03-12-2026)
+
+Theo màn hình "Hội thoại" của app Android ở mọi khổ: một cột, nút vuông bo góc ở thanh trên, một thẻ trắng gồm "Camera đang mở",
+"Đã thấy tay", "Ký hiệu" (danh sách đánh số), "Xem lịch sử", "Dự đoán tạm" màu cam, "Câu diễn đạt" chữ lớn kèm nguồn câu và ký hiệu gốc;
+nút xanh đậm rộng hết khung ở dưới. Kích thước co theo cả chiều rộng và chiều cao, vừa một màn hình ở 412×915 và 1920×1080 (đã chụp kiểm tra).
+
+## So MediaPipe cho Jetson (02–03-12-2026): KHÔNG ĐẠT, chủ dự án chấp nhận 0.10.18
+
+Bản 0.10.31 đang khoá không có gói ARM64. Tiêu chí chốt trước khi đo ([criteria.md](docs/evidence/mediapipe_parity_2026_12_02/criteria.md)):
+không video nào đổi kết quả nhận diện, và tỉ lệ thấy tay lệch ≤ 1 điểm %. 427 video, khung 640×480, model fold giữ người.
+
+| | 0.10.31 chạy lại | 0.10.18 | 1.2.3 |
+|---|---|---|---|
+| Tỉ lệ thấy tay lệch gốc | 0 | −0,023 điểm % | +0,045 điểm % |
+| Lệch toạ độ (trung vị) | 0 | 0,000047 | 0,00070 |
+| Ảnh đổi tay trái/phải | 0 | 22 | 214 |
+| Lượt chấm đổi kết quả /854 | **0** | **6** | **55** |
+| Đúng /299 ở 15 \| 30 ảnh/s | 184 \| 173 | 184 \| 171 | 181 \| 177 |
+
+Gốc chạy lại cho kết quả y hệt, nên tiêu chí "0 thay đổi" đo được; cả hai ứng viên không đạt. Số của gốc trùng `Server_Yanshe/logs/v11_2026_12_02/v11_pad.json`.
+Bằng chứng, script và kết quả từng video: [docs/evidence/mediapipe_parity_2026_12_02/](docs/evidence/mediapipe_parity_2026_12_02/). **Quyết định 03-12-2026 (phương án A):** Jetson dùng 0.10.18 (`requirements-jetson.txt`, kèm numpy 1.26.4), server chấp nhận bản này và in cảnh báo
+(`ACCEPTED_MEDIAPIPE` trong `server/recognition/classifier.py`). Laptop vẫn 0.10.31. Với bộ gói Jetson trên laptop: `verify_models` PASS,
+preflight PASS (sai số ONNX 1,19e-7), test 261/262: `test_matches_original_python_sampler_exactly` lệch 6e-8 ở 43/3780 giá trị
+(một bước làm tròn float32 do numpy 1.26), test giữ nguyên. Dự phòng: server chạy trên laptop, Jetson lo camera, WiFi và màn hình.
+
+**Cài lên Jetson:** `./setup_jetson.sh` (không cần sudo: uv cài Python 3.12 riêng vào `.venv`, cài gói, kiểm tra `python3` có `cv2` cho camera,
+chạy `verify_models` và test). Sau đó `./start_demo.sh`. NOT_RUN trên Jetson.
+
+## Khung dọc cắt từ webcam (phương án B, 04-12-2026): ĐẠT, mặc định
+
+Client lấy ảnh webcam 1280x720, cắt vùng dọc 3:4 ở giữa, đưa về 480x640 (`"frame": "portrait"`); server nhận cả 640x480 và 480x640,
+đổi toạ độ theo đúng cỡ ảnh (dọc: hệ số 1,33 như Android). Model, ngưỡng, bộ quét V11 không đổi. **Người ký cần đứng giữa khung.**
+`start_demo.sh`/`start_demo.ps1` mặc định dọc; quay lại khung ngang: `FRAME=landscape` / `-Frame landscape`.
+
+Mô phỏng trên 427 video, model giữ người, MediaPipe 0.10.18, tiêu chí chốt trước ([evidence](docs/evidence/portrait_crop_2026_12_04/result.md)):
+đúng **204/299** (15 ảnh/s) và **197/299** (30 ảnh/s) so với 184 và 171 của khung ngang; động tác thường bị nhận thành từ 7/210 (3,3%), trong trần 5%.
+Vẫn thấp hơn 279/299 của video cắt sẵn: phần còn lại do camera chạy liên tục (bộ quét V11), chưa xử lý. Ký thật trước webcam: NOT_RUN.
+Test: `tests/test_portrait.py` (cắt khung, client, cấu hình, server nhận ảnh dọc, hệ số đổi khung).
+
+## Chọn lại bộ quét cho camera liên tục (phương án A, 04-12-2026): KHÔNG ĐẠT, giữ V11
+
+Đánh giá lồng nhau theo người (chọn trên 4 người, chấm người thứ 5), khung dọc, tiêu chí chốt trước
+([evidence](docs/evidence/scanner_reselect_2026_12_04/result.md)): đúng 204|197 → **237|230**/299 nhưng động tác thường bị nhận thành từ
+**17|18/210 (8,1–8,6%)**, vượt trần 5%. Mặc định giữ `--scanner v11`.
+
+Ứng viên thử, **chưa kiểm chứng độc lập** (rút ra sau khi xem kết quả): `SCANNER=v11_hands80 ./start_demo.sh` (V11 + bỏ cửa sổ dưới 80% mẫu thấy tay).
+Qua toàn bộ đường server: đúng 225|228/299, nhận nhầm 10|9/210, nhầm từ khác 11|14 (V11: 10|10). Chỉ bật để so trực tiếp khi ký thật.
+Bộ quét nay nhận cấu hình (`DecoderConfig` trong `server/recognition/rolling_decoder.py`); mặc định đúng V11 đã khoá.
+
+## Đưa lên git
+
+Đưa **cả thư mục `jetson/`** (khoảng 185 file, 40 MB, file lớn nhất 8,6 MB, không cần Git LFS). `.gitignore` đã loại:
+`server/.env` (khoá Gemini), `server/config.local.json` (token, tự tạo khi chạy lần đầu), `dist/` (cấu hình camera có token), `logs/`, `.venv/`, `android_webview/`.
+`.gitattributes` giữ script ở LF và giữ nguyên từng byte các file có kiểm tra SHA256 (model, file Java đối chiếu).
+
+```sh
+git add -A
+git update-index --chmod=+x setup_jetson.sh start_demo.sh kiosk.sh install_autostart.sh network/install_ap.sh network/90-deafconnect-ap yanshee_client/start.sh
+git commit -m "Deaf Connect Jetson demo"
+```
+Trên Jetson sau khi clone: `cp server/.env.example server/.env` rồi điền khoá Gemini (không có thì vẫn chạy, chỉ thiếu Gemini).
+Đã thử clone sạch trên Windows (04-12-2026): test đạt, `verify_models` PASS, server tự tạo token và trả `/v1/health`.
+
+## Cài một lần, bật máy là chạy
+
+```sh
+bash setup_jetson.sh                 # Python 3.12 + gói (không cần sudo)
+sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn hình tự chạy
+```
+- WiFi "DeafConnect" tự theo kênh của WiFi nguồn: nối WiFi như bình thường (giao diện desktop hoặc `nmcli`), không chạy lại gì.
+  Canh chừng mỗi 30 giây (`deafconnect-ap-watch.timer`): sửa kênh nếu lệch; mất WiFi nguồn mà thấy WiFi đã lưu ở kênh khác
+  thì tạm tắt DeafConnect vài giây để nối, thất bại thì bật lại và 5 phút sau mới thử lại; không có WiFi thì giữ DeafConnect.
+- Server và camera là dịch vụ systemd (`deafconnect-server`, `deafconnect-camera`), tự chạy lại khi lỗi. Đổi WiFi không cần khởi động lại server.
+- Màn hình Jetson: `kiosk.sh` mở Firefox toàn màn hình khi đăng nhập desktop, chờ server sẵn sàng, Firefox đóng thì mở lại.
+- Tuỳ chọn khi cài: `SCANNER=v11_hands80`, `FRAME=landscape`, `CAMERA_INDEX=1`. Gỡ: `sudo bash install_autostart.sh --remove`.
+- Đã cài tự chạy thì không dùng `start_demo.sh` (trùng cổng 8090); dừng tạm: `sudo systemctl stop deafconnect-server deafconnect-camera`.
+- Logic WiFi đã thử bằng lệnh giả lập: 10 tình huống theo kênh + 7 tình huống canh chừng + gọi từ NetworkManager/khởi động. **Chưa chạy trên Jetson.**
+
+## Còn phải làm trên Jetson
+
+1. So MediaPipe bản có gói ARM64 với 0.10.31 trên laptop (bước 1 của `docs/jetson_proposal.md`).
+2. Cài Python 3.12 + gói vào `.venv`; `python3` hệ thống cần `cv2`. Chạy `python -m server.tools.verify_models` và toàn bộ test.
+3. Loa HDMI chưa phát tiếng khi thử `Front_Center.wav` (02-12-2026), chủ dự án xử lý sau. Chữ vẫn hiện khi không có tiếng.
+4. Dừng tiến trình `python` chiếm khoảng 1 GB RAM (đã được phép dừng, không xóa).
+
+---
+
+# Yanshee: nhận diện ký hiệu qua camera (K12 + Gemini)
+
+Robot gửi ảnh camera tới laptop. Laptop chạy MediaPipe rồi nhận diện từng từ: V11 quét liên tục, các model cũ tự tách vùng ký.
+Từ hiện ngay trên màn hình HDMI. Khi người ký dừng lại, các từ được ghép thành câu và đọc qua loa robot.
+
+**Trạng thái:** bản thử nghiệm. V9b đã chạy trên robot nhưng chưa đo độ chính xác. **V11 (mặc định) và mẫu câu chưa được thử trên robot.** Xem [docs/k12_v11.md](docs/k12_v11.md).
+Xem kết quả và giới hạn trong [docs/test_report.md](docs/test_report.md) và [docs/sequence_handoff.md](docs/sequence_handoff.md).
+
+> **Không dùng cho cấp cứu hay khám chữa bệnh.** Các model K12 đều là bản nghiên cứu, nhãn chưa được chuyên gia VSL duyệt,
+> và hệ thống còn bỏ lỡ nhiều ký hiệu. Câu do Gemini viết có thể sai, nên màn hình luôn hiện các từ gốc.
+
+- 12 từ: Tôi, Giúp đỡ, Cấp cứu, Nguy hiểm, Gọi điện, Chảy máu, Bác sĩ, Chữ viết, Đau mắt, Đau bụng, Ốm đau, Khó thở.
+- UNKNOWN không hiện chữ, không phát tiếng và không được gửi tới Gemini.
+
+## Chọn model
+
+Đổi `"model"` trong `server\config.local.json`, hoặc thử một lần bằng `python -m server --model TÊN`:
+
+| Tên | Nhận diện | Ghi chú |
+|---|---|---|
+| `k12_v11` (mặc định) | 12 từ | Bản demo, luôn chạy cùng bộ quét riêng. Báo cáo ghi 279–280/299, nhưng **trên luồng ảnh liên tục mô phỏng camera robot chỉ đúng 135–153/299** (V9b: 32–39). Xem [docs/k12_v11.md](docs/k12_v11.md) |
+| `k12_v9b` | 12 từ | Khi lần lượt giữ từng người ngoài tập train (5 người): 290/299 ký hiệu đúng, 3 bỏ lỡ, 6 nhầm; 82/3.149 cửa sổ UNKNOWN bị nhận nhầm. Đây là kết quả của 5 model riêng và cũng được dùng để chọn cấu hình. Bản cuối đã học cả 5 người nên **không có kết quả kiểm thử độc lập** |
+| `k12_v4` | 12 từ | Trên 59 clip S04: 55 đúng, 3 bỏ lỡ, 1 nhầm ("Chảy máu" thành "Ốm đau"). Cấu hình được khóa trước khi chấm S04 |
+| `k12_v2` | 12 từ | Cùng 59 clip: 54 đúng, 5 bỏ lỡ, 0 nhầm từ khác |
+| `k12_v3` | 12 từ | Cùng 59 clip: 51 đúng, 3 bỏ lỡ, 5 nhầm; cả 5 là "Đau bụng" thành "Tôi" |
+| `sign_candidate` | 2 câu: "Xin chào." và "Bạn tên gì?" | Bản pilot trước, không dùng Gemini |
+
+V9b và V11 bắt buộc có thêm luật tay ngoài ONNX (`server/recognition/hand_policy.py`); chỉ thay file ONNX sẽ cho kết quả sai. Luật này đổi tọa độ của đoạn ký, không lật ảnh camera.
+Với đoạn do server tự cắt, phép đo offline cho thấy V9b hiện ít từ sai hơn V4 ở khung 4:3 mô phỏng, nhưng bỏ sót nhiều hơn. Xem `docs/test_report.md`.
+Để quay lại V9b hoặc V4, đặt `"model": "k12_v9b"` hoặc `"k12_v4"` rồi khởi động lại server. Số liệu S04 của V4, V2 và V3 không so trực tiếp được với V9b.
+
+V2 và V3 đã dùng S04 để chọn cấu hình. V4 thì không, nhưng S04 đã được dùng khi phát triển các bản trước. Vì vậy, các điểm trên không phải
+kết quả kiểm thử độc lập và không so sánh hoàn toàn ngang nhau. Các điểm này cũng dùng
+mốc ký đã được xác nhận, không dùng bước tự tìm đoạn ký.
+
+## Gemini
+
+Cấu hình nằm ở `server\.env` trên laptop: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DATA_PROCESSING_APPROVED`.
+Key không được chép lên robot hay ghi vào log. Gemini chỉ chạy khi có key, có tên model và `GEMINI_DATA_PROCESSING_APPROVED=true`.
+
+| Tình huống | Kết quả |
+|---|---|
+| Cụm khớp mẫu đã duyệt, ví dụ "Giúp đỡ" hoặc "Tôi", "Ốm đau" | Dùng câu mẫu: "Cần giúp đỡ.", "Tôi bị ốm." Không gọi Gemini và không thêm "Tôi" nếu người ký không ký. Xem [docs/phrase_templates.md](docs/phrase_templates.md) |
+| Một từ không có mẫu | Đọc nguyên từ đó, không gọi Gemini |
+| Từ 2 đến 8 từ không khớp mẫu, sau khoảng 2 giây không ký (`phrase_pause_s`) | Gemini viết câu. Đủ 8 từ thì chốt luôn |
+| Gemini lỗi, bận, quá 6 giây, trả `incomplete`, thêm từ phủ định hoặc đại từ chỉ người trong danh sách, thiếu từ, sai thứ tự, hay biến "Bác sĩ" thành người cần giúp | Đọc nguyên các từ |
+| Có đoạn mang bằng chứng đang ký nhưng ra UNKNOWN hoặc bị hủy | Giữ nguyên các từ, báo "Chưa nhận đủ", **không gọi Gemini**. Không phát hiện được ký hiệu không tạo ra đoạn |
+| Bị mất hình, mất mạng hoặc lỗi xử lý giữa cụm | Không gửi cụm đó cho Gemini; nguyên các từ vẫn hiện và có thể được đọc |
+| Lỗi 401, 403 hoặc 429 | Ngừng gọi Gemini 60 giây |
+
+Thử riêng Gemini trên laptop, không cần robot. Bỏ các mã để xem danh sách từ:
+
+```powershell
+.\.venv\Scripts\python.exe -m server.tools.try_gemini K04 K03
+```
+
+Tắt Gemini bằng `python -m server --no-gemini`, hoặc đặt `GEMINI_DATA_PROCESSING_APPROVED=false`.
+Phép kiểm tra từ phủ định chỉ là một danh sách cố định; nó **không** phát hiện được mọi trường hợp Gemini đổi nghĩa.
+
+| Thư mục | Chạy ở đâu | Nội dung |
+|---|---|---|
+| `server/` | Laptop | `api/` (HTTP), `recognition/` (nhận diện), `language/` (ghép câu, Gemini), `speech/` (TTS), `tools/` (công cụ) |
+| `yanshee_client/` | Robot | Camera, giao diện, loa (Python 3.5, không cần cài thêm gói) |
+| `tests/` | Laptop | Kiểm tra tự động, công cụ phát lại video |
+| `docs/` | | [Kiến trúc](docs/architecture.md), [giao thức](docs/protocol.md), [hướng dẫn robot](docs/robot_guide.md), [kết quả kiểm thử](docs/test_report.md), [K12 V11](docs/k12_v11.md), [đề xuất Jetson](docs/jetson_proposal.md) |
+| `server/models/` | Laptop | Các model, metadata, file MediaPipe và dữ liệu đối chiếu; không sửa |
+| `docs/model_reference/` | | Tài liệu gốc của gói model. Đường dẫn trong đó theo cấu trúc gói cũ |
+
+`test_frame_server.py` chỉ dùng để đo mạng. Không chạy nó cùng server này vì cả hai đều dùng cổng 8000.
+
+## Chạy trên LAPTOP
+
+Mở PowerShell trong thư mục `Server_Yanshe`.
+
+1. Cài thư viện. `.venv` hiện tại đã có đủ; bước này dành cho máy mới.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pip install -r server\requirements.txt
+   ```
+
+2. Kiểm tra model và chạy kiểm tra tự động. Phần đối chiếu Java cần JDK 17 trở lên; nếu không có, phần đó được bỏ qua.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m server.tools.verify_models
+   .\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+   ```
+
+3. Xem IP Wi-Fi hiện tại. Laptop và robot phải ở **cùng một mạng**.
+
+   ```powershell
+   Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Wi-Fi
+   ```
+
+4. Tạo gói cho robot và file cấu hình riêng, thay `IP_LAPTOP` bằng IP vừa xem:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m server.tools.package_client
+   .\.venv\Scripts\python.exe -m server.tools.create_client_config --server-ip IP_LAPTOP
+   ```
+
+   - `dist\yanshee_client.zip`: gói code, không chứa token, model hay `.venv`.
+   - `dist\private\config.json`: **có token**, chỉ chép lên robot, không chia sẻ.
+
+5. Cho phép robot kết nối vào cổng 8000. Chỉ cần làm một lần, trong PowerShell **Run as administrator**, và mạng Wi-Fi phải ở chế độ Private:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Yanshee pilot 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet -Profile Private -Action Allow
+   ```
+
+6. Chạy server và đợi dòng `READY`. Dừng bằng Ctrl+C.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m server
+   ```
+
+Laptop cần Internet khi dùng Gemini hoặc tạo âm thanh mới. **Dữ liệu được gửi ra ngoài:** Google nhận nhãn và chữ của các từ
+trong cụm nhiều từ; dịch vụ edge-tts (Microsoft) nhận mọi nội dung cần đọc, gồm cả câu về sức khỏe. Ảnh, video và landmark không
+được gửi ra Internet. Âm thanh của 12 từ được lưu trong `audio\cache\`; âm thanh của câu mới chỉ ở trong bộ nhớ.
+Nội dung câu do Gemini viết không được ghi vào log của server, nhưng nhãn các từ và xác suất của model thì có.
+Trên robot, client in nội dung câu ra terminal.
+Dùng `--no-tts` để không gọi edge-tts; khi đó chữ vẫn hiện nhưng robot không phát tiếng.
+
+Cấu hình laptop nằm ở `server\config.local.json`, được tự tạo và có token. Không chia sẻ file này hoặc `server\.env`. Log nằm ở `logs\server.log`.
+Log có giới hạn dung lượng và không chứa ảnh, landmark hay token.
+
+## Chạy trên ROBOT
+
+Làm theo [docs/robot_guide.md](docs/robot_guide.md). Tóm tắt, sau khi tải hai file ở bước 4 lên `/home/pi/jupyter/deaf_connect/`:
+
+```sh
+cd /home/pi/jupyter/deaf_connect
+python3 -m zipfile -e yanshee_client.zip .
+mv config.json yanshee_client/config.json
+chmod 600 yanshee_client/config.json
+python3 -m yanshee_client.check_env --camera --server
+sh yanshee_client/start.sh
+```
+
+Hai lệnh cuối phải chạy từ terminal **trên desktop HDMI**. Nếu chưa có desktop, có thể thử camera, mạng và loa
+bằng `sh yanshee_client/start.sh --no-ui`.
+
+| Tùy chọn của `start.sh` | Tác dụng |
+|---|---|
+| `--windowed` | Không mở toàn màn hình (F11 để bật/tắt, Esc để thu nhỏ) |
+| `--demo` | Chỉ xem giao diện, có ghi rõ "MÔ PHỎNG" |
+| `--no-ui` | Chạy không cần màn hình, kết quả ghi ra terminal (chữ có dấu hiện dạng `\x..`) |
+
+Mạng LAN dùng HTTP không mã hóa, nên người cùng mạng có thể xem được ảnh camera và token. Chỉ dùng trong mạng tin cậy.

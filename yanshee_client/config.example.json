@@ -1,0 +1,10 @@
+{
+  "server_url": "http://LAPTOP_IP:8000",
+  "token": "",
+  "camera_index": 0,
+  "send_fps": 30,
+  "jpeg_quality": 80,
+  "audio_enabled": true,
+  "audio_player": ["mpg123", "-q"],
+  "speech_max_age_s": 8
+}

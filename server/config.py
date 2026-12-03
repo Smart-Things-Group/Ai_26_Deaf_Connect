@@ -1,0 +1,27 @@
+"""Cấu hình riêng của laptop (server/config.local.json). Token tạo ngẫu nhiên, không in ra log."""
+import json
+import secrets
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_PATH = ROOT / "server" / "config.local.json"
+MODELS_PATH = ROOT / "server" / "models"
+ENV_PATH = ROOT / "server" / ".env"
+DEFAULTS = {"host": "0.0.0.0", "port": 8000, "sample_interval_ms": 25, "model": "k12_v11", "phrase_pause_s": 2.0}
+
+
+def load_or_create(path=CONFIG_PATH):
+    path = Path(path)
+    if path.is_file():
+        config = dict(DEFAULTS, **json.loads(path.read_text(encoding="utf-8-sig")))
+    else:
+        config = dict(DEFAULTS, token=secrets.token_urlsafe(32))
+        path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    if not isinstance(config.get("token"), str) or len(config["token"]) < 32:
+        raise ValueError("token in %s is missing or too short" % path)
+    if not isinstance(config.get("sample_interval_ms"), int) or not 25 <= config["sample_interval_ms"] <= 250:
+        raise ValueError("sample_interval_ms must be an integer from 25 to 250")
+    pause = config["phrase_pause_s"]
+    if isinstance(pause, bool) or not isinstance(pause, (int, float)) or not 0.5 <= pause <= 10:
+        raise ValueError("phrase_pause_s must be a number from 0.5 to 10")
+    return config

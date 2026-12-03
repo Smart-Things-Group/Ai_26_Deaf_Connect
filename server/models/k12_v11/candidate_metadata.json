@@ -1,0 +1,83 @@
+{
+  "status": "DEMO_ONLY_NOT_PRODUCT",
+  "train": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "U-A",
+    "U-B",
+    "U-C"
+  ],
+  "independent_test": null,
+  "selected": {
+    "arm": "loose",
+    "augmentation": "phase_geometry",
+    "two_pass": true,
+    "threshold": 0.7
+  },
+  "input": {
+    "name": "input",
+    "shape": [
+      1,
+      30,
+      126
+    ],
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      1,
+      13
+    ]
+  },
+  "labels": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K08",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "UNKNOWN"
+  ],
+  "meanings": {
+    "K01": "Tôi",
+    "K02": "Giúp đỡ",
+    "K03": "Cấp cứu",
+    "K04": "Nguy hiểm",
+    "K07": "Bác sĩ",
+    "K06": "Chảy máu",
+    "K05": "Gọi điện",
+    "K08": "Chữ viết",
+    "K09": "Đau mắt",
+    "K10": "Đau bụng",
+    "K11": "Ốm đau",
+    "K12": "Khó thở"
+  },
+  "label_status": "PROVISIONAL",
+  "preprocessing": "30 uniform SIGN timestamps; snap to observed frames if >=30; anatomical left63 then right63; raw normalized image xyz; missing zero; interpolate same hand <=150ms only",
+  "canonical_right_hand": "v5 canonical() REQUIRED outside ONNX, all inputs",
+  "two_pass_rule": "If selected and v6.two_handed(input), also mirror and score; keep orientation with higher maximum sign probability. Outside ONNX.",
+  "decision": "softmax, optional two-pass, argmax; sign below selected threshold -> UNKNOWN",
+  "review_snapshot_sha256": "1672b40aa5d199a65cb14ec04266ff5d3960773120cb3e4fb0b2aebcf749c2ce",
+  "onnx_sha256": "e4c9151a49674be52f6ea2149052ac21ed5a293a6d0fb5032d5e5c3b2a8b4b16",
+  "checkpoint_sha256": "a62f8d6a9039f4aa35bb3dddf76a15643ed204f5fc0fabd9280ddb4f45f9c95e",
+  "torch_onnx_parity": {
+    "tensors": 1443,
+    "max_abs_logit_error": 6.67572021484375e-06,
+    "label_agreement": 1.0,
+    "camera_parity": "NOT_RUN"
+  },
+  "limitations": "Demo only. Single seed, all five people in training, no independent test; not for release.",
+  "version": "v11 demo",
+  "onnx_file": "k12_demo_v11.onnx",
+  "excluded_unknown_from_training": []
+}

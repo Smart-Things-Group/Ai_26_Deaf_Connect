@@ -1,0 +1,288 @@
+"""HTTP/1.1 API trong mạng LAN. Giao thức mô tả ở docs/protocol.md."""
+import hmac
+import ipaddress
+import json
+import re
+import logging
+import math
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from ..recognition.hub import SessionBusy, SessionGone
+from ..trace import trace
+
+log = logging.getLogger(__name__)
+MAX_FRAME_BYTES = 1000000
+MAX_FRAME_AGE_MS = 500
+MAX_INTEGER = 2 ** 53
+MAX_CONNECTIONS = 16
+PREVIEW_BOUNDARY = "deafconnectframe"
+WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
+WEB_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
+             "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "png": "image/png"}
+
+
+class ApiError(Exception):
+    def __init__(self, status, code):
+        super().__init__(code)
+        self.status, self.code = status, code
+
+
+def _integer(text, name):
+    try:
+        value = int(text)
+    except (TypeError, ValueError):
+        raise ApiError(400, "invalid_" + name) from None
+    if not 0 <= value <= MAX_INTEGER:
+        raise ApiError(400, "invalid_" + name)
+    return value
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 10  # đóng kết nối im lặng
+
+    def log_message(self, *args):
+        pass  # không ghi log từng ảnh
+
+    def do_GET(self):
+        self._handle()
+
+    do_POST = do_DELETE = do_GET
+
+    def _handle(self):
+        self._body_read = False
+        try:
+            self._route()
+        except ApiError as exc:
+            self._json(exc.status, {"error": exc.code})
+        except SessionGone:
+            self._json(409, {"error": "session_gone"})
+        except SessionBusy:
+            self._json(423, {"error": "another_robot_connected"})
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+        except Exception:
+            log.exception("request_failed method=%s", self.command)
+            self.close_connection = True
+            try:
+                self._json(500, {"error": "internal_error"})
+            except OSError:
+                pass
+
+    def _route(self):
+        url = urlsplit(self.path)
+        parts = url.path.strip("/").split("/")
+        if self.command == "GET" and parts == ["v1", "health"]:
+            return self._json(200, {"status": "ok", "protocol": 2})
+        if self.command == "GET" and self.server.web_root is not None and parts[0] in ("", "web"):
+            return self._web(parts)
+        if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
+            return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
+        expected = ("Bearer " + self.server.token).encode("utf-8")
+        given = (self.headers.get("Authorization") or "").encode("utf-8", "surrogateescape")
+        if not hmac.compare_digest(given, expected):
+            raise ApiError(401, "invalid_token")
+
+        hub = self.server.hub
+        if self.command == "POST" and parts == ["v1", "sessions"]:
+            return self._json(201, {"session_id": hub.open_session(self._client_id())})
+        if len(parts) >= 3 and parts[:2] == ["v1", "sessions"]:
+            session_id, rest = parts[2], parts[3:]
+            if self.command == "DELETE" and not rest:
+                hub.close_session(session_id)
+                return self._json(200, {"status": "closed"})
+            if (self.command, rest) in (("POST", ["frames"]), ("GET", ["events"])):
+                after = _integer(parse_qs(url.query).get("after", ["0"])[0], "after")
+                state = {"frame": self._frame(session_id)} if rest == ["frames"] else {}
+                state.update(hub.poll(session_id, after))
+                return self._json(200, state)
+        if self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
+            return self._audio(parts[2])
+        raise ApiError(404, "not_found")
+
+    def _client_id(self):
+        try:
+            client_id = json.loads(self._read_body(1000).decode("utf-8"))["client_id"]
+        except (ValueError, KeyError, TypeError):
+            raise ApiError(400, "invalid_client_id") from None
+        if not isinstance(client_id, str) or not 0 < len(client_id) <= 64:
+            raise ApiError(400, "invalid_client_id")
+        return client_id
+
+    def _frame(self, session_id):
+        started = time.monotonic()
+        jpeg = self._read_body(MAX_FRAME_BYTES)
+        received = time.monotonic()
+        seq = _integer(self.headers.get("X-Frame-Seq"), "frame_seq")
+        captured = _integer(self.headers.get("X-Capture-Ms"), "capture_ms")
+        try:
+            # Tuổi ảnh do robot tự tính bằng đồng hồ robot, không trừ hai đồng hồ khác máy.
+            age = float(self.headers.get("X-Frame-Age-Ms"))
+        except (TypeError, ValueError):
+            raise ApiError(400, "invalid_frame_age") from None
+        if not math.isfinite(age) or age < 0:
+            raise ApiError(400, "invalid_frame_age")
+        if not jpeg:
+            raise ApiError(400, "empty_frame")
+        if age + (received - started) * 1000 > MAX_FRAME_AGE_MS:
+            trace("frame_unused", session=session_id, frame=seq, source_ms=captured, reason="stale")
+            return "stale"
+        return self.server.hub.submit(session_id, seq, captured, jpeg, received)
+
+    def _read_body(self, limit):
+        size = _integer(self.headers.get("Content-Length", "0"), "content_length")
+        if size > limit:
+            raise ApiError(413, "body_too_large")
+        body = self.rfile.read(size)
+        if len(body) != size:
+            raise ConnectionError("client closed during upload")
+        self._body_read = True
+        return body
+
+    def _audio(self, name):
+        known, data = self.server.find_audio(name[:-4] if name.endswith(".mp3") else "")
+        if not known:
+            raise ApiError(404, "not_found")
+        if data is None:
+            raise ApiError(503, "audio_not_ready")
+        self._send(200, "audio/mpeg", data)
+
+    def _web(self, parts):
+        """Giao diện web. Token chỉ trao cho trình duyệt chạy trên chính máy này."""
+        if parts == [""]:
+            parts = ["web", "index.html"]
+        if parts == ["web", "config.json"]:
+            if not self._is_local():
+                raise ApiError(403, "token_only_for_local_browser")
+            return self._json(200, {"token": self.server.token})
+        if parts in (["web", "state"], ["web", "preview.mjpg"]):
+            # Xem kết quả và hình camera: máy này, hoặc máy khác có token trong ?t=.
+            query = parse_qs(urlsplit(self.path).query)
+            given = query.get("t", [""])[0].encode("utf-8", "surrogateescape")
+            if not (self.server.public_view or self._is_local()
+                    or hmac.compare_digest(given, self.server.token.encode("utf-8"))):
+                raise ApiError(401, "invalid_token")
+            if parts[1] == "state":
+                return self._json(200, self.server.hub.watch(_integer(query.get("after", ["0"])[0], "after")))
+            return self._preview_stream()
+        if len(parts) != 2 or not WEB_NAME.fullmatch(parts[1]):
+            raise ApiError(404, "not_found")
+        content_type = WEB_TYPES.get(parts[1].rsplit(".", 1)[-1])
+        path = self.server.web_root / parts[1]
+        if content_type is None or not path.is_file():
+            raise ApiError(404, "not_found")
+        self._send(200, content_type, path.read_bytes(), cache=False)
+
+    def _is_local(self):
+        """Máy này, hoặc máy trong mạng được tin cậy (ví dụ WiFi DeafConnect có mật khẩu do Jetson phát)."""
+        address = ipaddress.ip_address(self.client_address[0])
+        return address.is_loopback or any(address in network for network in self.server.trusted_networks)
+
+    def _preview_stream(self):
+        """MJPEG: gửi lại đúng ảnh JPEG client đã gửi, không nén lại. Dừng khi trình duyệt đóng."""
+        hub = self.server.hub
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=" + PREVIEW_BOUNDARY)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        seen = -1
+        while not self.server.closing:
+            frame = hub.latest_frame(seen, timeout=1.0)
+            if frame is None:
+                continue
+            seen, jpeg = frame
+            self.wfile.write(b"--" + PREVIEW_BOUNDARY.encode() + b"\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                             + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
+            self.wfile.flush()
+
+    def _json(self, status, value):
+        self._send(status, "application/json; charset=utf-8", json.dumps(value, ensure_ascii=False).encode("utf-8"))
+
+    def _send(self, status, content_type, data, cache=True):
+        # Chưa đọc hết thân request thì không được dùng lại kết nối này.
+        has_body = self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers
+        if has_body and not self._body_read:
+            self.close_connection = True
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        if not cache:
+            self.send_header("Cache-Control", "no-store")
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        # Gộp header và thân vào một lần ghi để không bị trễ do delayed ACK.
+        self._headers_buffer.append(b"\r\n" + data)
+        self.flush_headers()
+
+
+class ApiServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # Trên Windows, SO_REUSEADDR cho phép hai server cùng mở một cổng.
+    allow_reuse_address = False
+
+    def __init__(self, address):
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._open = set()
+        self._open_lock = threading.Lock()
+        super().__init__(address, Handler)  # sau cùng: nếu không mở được cổng, nó gọi server_close()
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        with self._open_lock:
+            self._open.add(request)
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._open_lock:
+                self._open.discard(request)
+            self._slots.release()
+
+    closing = False
+
+    def server_close(self):
+        self.closing = True  # luồng xem trước MJPEG tự dừng
+        super().server_close()
+        # Cắt cả kết nối giữ lâu, để robot biết ngay server đã dừng thay vì gửi vào hub đã tắt.
+        with self._open_lock:
+            for request in self._open:
+                try:
+                    request.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def handle_error(self, request, client_address):
+        log.debug("connection_error", exc_info=True)
+
+
+def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False):
+    """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
+
+    web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
+    trusted_networks: dải IP được tự nhận token như trình duyệt trên máy này, ví dụ ["192.168.50.0/24"].
+    public_view: ai vào được mạng cũng XEM được (giao diện, /web/state, ảnh xem trước, MP3) không cần token.
+        Gửi ảnh camera và mở phiên (/v1/sessions...) vẫn bắt buộc token.
+    """
+    if not token:
+        raise ValueError("token is required")
+    server = ApiServer((host, port))
+    server.hub, server.find_audio, server.token = hub, find_audio, token
+    server.web_root = web_root
+    server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
+    server.public_view = public_view
+    return server

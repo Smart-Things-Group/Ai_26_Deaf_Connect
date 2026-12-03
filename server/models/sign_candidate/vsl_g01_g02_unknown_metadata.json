@@ -1,0 +1,53 @@
+{
+  "status": "INTEGRATED_EXPERIMENTAL_SIGN_REGION_NOT_RELEASE_VALIDATED",
+  "labels": [
+    "G01",
+    "G02",
+    "UNKNOWN"
+  ],
+  "class_order": [
+    0,
+    1,
+    2
+  ],
+  "label_text": {
+    "G01": "Xin chào.",
+    "G02": "Bạn tên gì?",
+    "UNKNOWN": "NO_CONVERSATION_TURN"
+  },
+  "input_name": "input",
+  "output_name": "logits",
+  "input_shape": [
+    1,
+    30,
+    126
+  ],
+  "extractor_version": "mediapipe-tasks-hand-landmarker-float16-1;two-hands;RGB;VIDEO",
+  "mediapipe_version": "0.10.31",
+  "hand_task_sha256": "FBC2A30080C3C557093B5DDFC334698132EB341044CCEE322CCF8BCF3607CDE1",
+  "feature_order": "30 frames; per frame anatomical subject-left hand landmarks 0..20 xyz then subject-right 0..20 xyz",
+  "normalization": "MediaPipe normalized image x/y/z; no per-person/frame normalization; RGB; no frame mirror",
+  "missing_hand": "63 zeros for absent side",
+  "frame_selection": "timestamp30 from region; adjacent both-tracked camera samples interpolate<=250ms; observed missing slots interpolate<=150ms; long gaps zero; experimental automatic boundaries",
+  "preprocess_version": "normalized-image-xyz;subject-left-then-subject-right;missing-hand-zero;no-frame-normalization-v1",
+  "video_rotation": "OpenCV CAP_PROP_ORIENTATION_AUTO=1; G01/G02 source metadata rotation applied; UNKNOWN metadata reports 0 degrees",
+  "unknown_source_mirror_status": "not specified by dataset; no mirroring was applied",
+  "architecture": "mean probabilities of three frozen SIGN VSLBiLSTM fold checkpoints",
+  "decision_rule": "mean softmax of three locked SIGN folds; ONNX logits are log mean probabilities; argmax only as locked",
+  "rejection_threshold_on_max_known_probability": 0.0,
+  "rejection_threshold_selected_by": "locked argmax configuration; no threshold retuning",
+  "unknown_output_behavior": "do not append an S02 conversation turn; never display literal UNKNOWN as transcript",
+  "onnx_sha256": "740ef7ffccfbd89a531fcd8658ebcb77adda8df52b08d57ec6d84ad5bfe83c1b",
+  "onnx_bytes": 8950876,
+  "python_onnx_validation_max_abs_probability_error": 2.60770320892334e-08,
+  "python_android_parity": {
+    "status": "PENDING_NEW_INTEGRATION_TEST"
+  },
+  "android_streaming_window_staleness": "not fixed or evaluated by this candidate training",
+  "camera_preprocessing_parity": "NOT_VALIDATED_FOR_SIGN",
+  "streaming_device_validation": "NOT_VALIDATED: automatic motion/rest boundaries require real labeled continuous signs",
+  "test_data_policy": "locked P01/P02/P04 folds, no new training or P03 evaluation",
+  "python_extractor_mediapipe_version": "0.10.31",
+  "android_tasks_vision_version": "0.10.32",
+  "selection_lock_sha256": "b4846d9308d14511efe528c4073013439b57211c0f3c025f7dccc09b0a84ccd5"
+}

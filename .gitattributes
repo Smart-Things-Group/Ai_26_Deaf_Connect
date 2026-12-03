@@ -1,0 +1,13 @@
+# Script chạy trên Jetson (Linux) phải luôn là LF, kể cả khi commit từ Windows.
+*.sh text eol=lf
+network/90-deafconnect-ap text eol=lf
+# Model, âm thanh, dữ liệu kiểm thử: nhị phân, không đổi xuống dòng.
+*.onnx binary
+*.task binary
+*.npz binary
+*.mp3 binary
+*.png binary
+# File có kiểm tra SHA256: giữ nguyên từng byte, không đổi xuống dòng (nếu đổi, verify_models/test đối chiếu Java sẽ hỏng).
+server/models/** -text
+tests/java_parity/original/** -text
+tests/fixtures/** -text
