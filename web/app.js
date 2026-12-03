@@ -502,7 +502,9 @@ async function startViewer() {
   var img = $("preview");
   // Luồng MJPEG không bao giờ "tải xong": chỉ mở sau sự kiện load của trang, nếu không trình duyệt
   // báo đang tải mãi và WebView không gọi onPageFinished.
-  var openPreview = function () { img.src = "/web/preview.mjpg?" + viewerQuery(); };
+  var openPreview = function () { img.src = "/web/preview.mjpg?" + viewerQuery() + "r=" + Date.now(); };
+  // Server giới hạn số luồng xem trước; bị từ chối hoặc luồng đứt thì 5 giây sau thử lại.
+  img.addEventListener("error", function () { setTimeout(openPreview, 5000); });
   // Ảnh dọc (khung dọc cắt từ webcam): đổi khung camera sang 3:4 dọc như màn hình Android.
   // Luồng MJPEG không chắc có sự kiện load: kiểm tra cỡ ảnh mỗi giây.
   setInterval(function () {

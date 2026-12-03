@@ -110,7 +110,7 @@ class WebTest(unittest.TestCase):
         self.api(port, "POST", "/v1/sessions/%s/frames?after=0" % data["session_id"], jpeg,
                  {"X-Frame-Seq": "1", "X-Capture-Ms": "1000", "X-Frame-Age-Ms": "1"})
         sock = socket.create_connection(("127.0.0.1", port), timeout=5)
-        sock.sendall(b"GET /web/preview.mjpg HTTP/1.1\r\nHost: x\r\n\r\n")
+        sock.sendall(b"GET /web/preview.mjpg HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         received = b""
         while jpeg not in received:
             chunk = sock.recv(4096)
@@ -150,6 +150,45 @@ class WebTest(unittest.TestCase):
             conn.request("POST", "/v1/sessions", json.dumps({"client_id": "intruder"}))
             self.assertEqual(conn.getresponse().status, 401)
             conn.close()
+
+    def raw_get(self, port, path, host):
+        sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+        sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n" % (path, host)).encode())
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        return sock, data
+
+    def test_token_not_given_to_a_domain_name_pointing_here(self):
+        """DNS rebinding: trang lạ với tên miền trỏ về 127.0.0.1 không được lấy token."""
+        port = self.start()
+        for host, status in (("evil.example:%d" % port, b" 403 "), ("localhost:%d" % port, b" 200 "),
+                             ("127.0.0.1:%d" % port, b" 200 "), ("[::1]:%d" % port, b" 200 ")):
+            sock, data = self.raw_get(port, "/web/config.json", host)
+            sock.close()
+            self.assertIn(status, data.split(b"\r\n", 1)[0], host)
+
+    def test_preview_streams_are_capped_so_the_camera_keeps_a_connection(self):
+        hub = Hub(ScriptedClassifier("G01"), ScriptedTracker, sample_interval_ms=130, speak=lambda text: None)
+        hub.start()
+        server = make_server("127.0.0.1", 0, hub, lambda name: (False, None), TOKEN, web_root=WEB, max_previews=1)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(hub.stop)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        first = socket.create_connection(("127.0.0.1", port), timeout=5)
+        first.sendall(b"GET /web/preview.mjpg HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+        time.sleep(0.3)  # luồng thứ nhất đang giữ chỗ (chờ ảnh)
+        sock, data = self.raw_get(port, "/web/preview.mjpg", "127.0.0.1")
+        sock.close()
+        first.close()
+        self.assertIn(b" 503 ", data.split(b"\r\n", 1)[0])
+        status, data = self.api(port, "POST", "/v1/sessions", json.dumps({"client_id": "camera"}))
+        self.assertEqual(status, 201)  # camera vẫn mở được phiên
 
     def test_web_can_be_disabled(self):
         port = self.start(web_root=None)

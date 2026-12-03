@@ -18,7 +18,8 @@ log = logging.getLogger(__name__)
 MAX_FRAME_BYTES = 1000000
 MAX_FRAME_AGE_MS = 500
 MAX_INTEGER = 2 ** 53
-MAX_CONNECTIONS = 16
+MAX_CONNECTIONS = 32
+MAX_PREVIEWS = 4  # luồng ảnh xem trước giữ kết nối lâu: giới hạn riêng để không chiếm hết chỗ của camera và API
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
 WEB_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
@@ -179,13 +180,27 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, content_type, path.read_bytes(), cache=False)
 
     def _is_local(self):
-        """Máy này, hoặc máy trong mạng được tin cậy (ví dụ WiFi DeafConnect có mật khẩu do Jetson phát)."""
+        """Máy này, hoặc máy trong mạng được tin cậy (chỉ khi cấu hình --trust-web-network).
+
+        Host phải là địa chỉ IP hoặc localhost: trang lạ dùng tên miền trỏ về 127.0.0.1 (DNS rebinding)
+        không được coi là máy này, nên không lấy được token.
+        """
+        if not _literal_host(self.headers.get("Host", "")):
+            return False
         address = ipaddress.ip_address(self.client_address[0])
         return address.is_loopback or any(address in network for network in self.server.trusted_networks)
 
     def _preview_stream(self):
         """MJPEG: gửi lại đúng ảnh JPEG client đã gửi, không nén lại. Dừng khi trình duyệt đóng."""
         hub = self.server.hub
+        if not self.server.preview_slots.acquire(blocking=False):
+            raise ApiError(503, "too_many_previews")
+        try:
+            self._stream_frames(hub)
+        finally:
+            self.server.preview_slots.release()
+
+    def _stream_frames(self, hub):
         self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=" + PREVIEW_BOUNDARY)
@@ -270,7 +285,24 @@ class ApiServer(ThreadingHTTPServer):
         log.debug("connection_error", exc_info=True)
 
 
-def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False):
+def _literal_host(host):
+    """Host là localhost hoặc địa chỉ IP (có thể kèm cổng), không phải tên miền."""
+    name = host.strip()
+    if name.startswith("["):
+        name = name[1:name.find("]")] if "]" in name else ""
+    elif name.count(":") == 1:
+        name = name.split(":", 1)[0]
+    if name.lower() == "localhost":
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
+                max_previews=MAX_PREVIEWS):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -285,4 +317,5 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.web_root = web_root
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
+    server.preview_slots = threading.BoundedSemaphore(max_previews)
     return server

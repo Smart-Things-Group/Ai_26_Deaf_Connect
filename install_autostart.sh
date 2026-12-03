@@ -50,7 +50,7 @@ Wants=network.target
 [Service]
 User=$RUN_USER
 WorkingDirectory=$DIR
-ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --public-view --trust-web-network 192.168.50.0/24
+ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --public-view
 Restart=always
 RestartSec=3
 

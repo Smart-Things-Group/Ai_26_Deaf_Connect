@@ -14,7 +14,8 @@ CAMERA_INDEX="${CAMERA_INDEX:-0}"
 PORT="${PORT:-8090}"
 SCANNER="${SCANNER:-v11}"    # v11 (đã khoá) | v11_hands80 (ứng viên thử, chưa kiểm chứng độc lập)
 FRAME="${FRAME:-portrait}"   # khung dọc 3:4 cắt từ webcam 1280x720 (phương án B, đạt 04-12); FRAME=landscape để quay lại
-TRUST_NET="${TRUST_NET:-192.168.50.0/24}"   # WiFi DeafConnect do Jetson phát
+# Mạng được tự nhận token camera: mặc định KHÔNG có (người xem không cần token khi bật xem công khai).
+TRUST_NET="${TRUST_NET:-}"
 # Xem công khai (mặc định): máy nào vào được mạng, gõ http://<IP Jetson>:PORT là xem được, không cần token.
 # Gửi ảnh camera vẫn cần token. Tắt: PUBLIC_VIEW=0 ./start_demo.sh
 PUBLIC_VIEW="${PUBLIC_VIEW:-1}"
@@ -28,7 +29,7 @@ PIDS=()
 cleanup() { for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done; }
 trap cleanup EXIT INT TERM
 
-"$SERVER_PY" -m server --port "$PORT" --scanner "$SCANNER" --trust-web-network "$TRUST_NET" $VIEW_FLAG >> logs/demo_server.out 2>&1 &
+"$SERVER_PY" -m server --port "$PORT" --scanner "$SCANNER" ${TRUST_NET:+--trust-web-network "$TRUST_NET"} $VIEW_FLAG >> logs/demo_server.out 2>&1 &
 PIDS+=($!)
 echo "Đang chờ server (MediaPipe và model mất vài giây)..."
 for _ in $(seq 1 90); do
