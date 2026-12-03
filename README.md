@@ -80,6 +80,10 @@ Server gọi Gemini qua Internet của `wlan0`.
 
 - **Xem công khai** (mặc định trong `start_demo.sh`, cờ `--public-view`): không cần token để xem giao diện, câu, ảnh xem trước và nghe MP3.
   Gửi ảnh camera và mở phiên (`/v1/sessions…`) vẫn bắt buộc token, nên người xem không chiếm được phiên nhận diện. Tắt: `PUBLIC_VIEW=0`.
+- **Bảo mật (04-12-2026, sau đánh giá bảo mật tự động):** token camera chỉ trao cho trình duyệt trên chính Jetson, và chỉ khi Host là
+  localhost hoặc địa chỉ IP (chặn DNS rebinding). `--trust-web-network` (cho cả một dải tự nhận token) **mặc định tắt**, vì ai vào WiFi
+  cũng sẽ gửi được ảnh giả. Tối đa 4 luồng ảnh xem trước cùng lúc (luồng thứ 5 nhận 503, trang tự thử lại sau 5 s), tổng 32 kết nối,
+  để camera luôn còn chỗ. Test: `test_token_not_given_to_a_domain_name_pointing_here`, `test_preview_streams_are_capped_so_the_camera_keeps_a_connection`.
 - Đã thử trên laptop với IP mạng (máy ngoài dải tin cậy): `config.json` 403 nhưng trang vẫn hiện đúng 2/2 câu, ảnh xem trước, tải 2 MP3 (200), không lỗi JS;
   thêm lần thử 2 màn hình cùng xem. Test `test_public_view_needs_no_token_but_camera_api_still_does`.
 - Sửa trong đợt này: ảnh xem trước MJPEG chỉ mở sau khi trang tải xong; ô ký hiệu không còn bị dựng lại 10 lần/giây.
