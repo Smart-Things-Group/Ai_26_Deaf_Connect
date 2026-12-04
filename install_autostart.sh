@@ -27,6 +27,10 @@ if [ "${1:-}" = "--remove" ]; then
     exit 0
 fi
 
+# OPEN_ACCESS=1 (mặc định, theo yêu cầu chủ dự án 04-12): máy nào vào được mạng cũng nhận token,
+# tức là cũng gửi được ảnh camera (cần cho camera điện thoại). Đặt OPEN_ACCESS=0 để chỉ Jetson gửi ảnh.
+OPEN_ACCESS="${OPEN_ACCESS:-1}"
+ACCESS_FLAGS=""; [ "$OPEN_ACCESS" = "1" ] && ACCESS_FLAGS=" --trust-web-network 0.0.0.0/0 --trust-web-network ::/0"
 SCANNER="${SCANNER:-v11}"; FRAME="${FRAME:-portrait}"; CAMERA_INDEX="${CAMERA_INDEX:-0}"; PORT="${PORT:-8090}"
 [ -x .venv/bin/python ] || { echo "Chưa có .venv: chạy ./setup_jetson.sh trước (không cần sudo)"; exit 1; }
 as_user() { sudo -u "$RUN_USER" "$@"; }
@@ -50,7 +54,7 @@ Wants=network.target
 [Service]
 User=$RUN_USER
 WorkingDirectory=$DIR
-ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --public-view
+ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --public-view$ACCESS_FLAGS
 Restart=always
 RestartSec=3
 

@@ -92,6 +92,7 @@ class WebTest(unittest.TestCase):
         _, _, body = self.get(port, "/web/state?after=0")
         state = json.loads(body)
         self.assertEqual((state["session"], state["connected"], state["events"]), (session, True, []))
+        self.assertIsNone(state["frame_age_ms"])  # camera chưa gửi ảnh nào: web báo "Camera Jetson chưa gửi hình"
         self.assertIn("phase", state)
         self.assertIn("hands_visible", state)
 

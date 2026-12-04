@@ -481,6 +481,12 @@ async function watchLoop(id) {
         $("camera-title").textContent = "Đang chờ camera";
         $("guidance").textContent = "Đang chờ chương trình camera kết nối (yanshee_client).";
         setHands(false);
+      } else if (state.frame_age_ms === null || state.frame_age_ms > 2000) {
+        // Chương trình camera đã kết nối nhưng không gửi ảnh: webcam trên Jetson có vấn đề.
+        setConn("Camera chưa gửi hình", "bad");
+        $("camera-title").textContent = "Camera Jetson chưa gửi hình";
+        $("guidance").textContent = "Kiểm tra webcam cắm vào Jetson. Trên Jetson: journalctl -u deafconnect-camera -n 40";
+        setHands(false);
       } else {
         setConn("Đã kết nối", "ok");
         $("camera-title").textContent = "Camera đang mở";

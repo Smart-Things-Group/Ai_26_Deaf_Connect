@@ -15,7 +15,7 @@ PORT="${PORT:-8090}"
 SCANNER="${SCANNER:-v11}"    # v11 (đã khoá) | v11_hands80 (ứng viên thử, chưa kiểm chứng độc lập)
 FRAME="${FRAME:-portrait}"   # khung dọc 3:4 cắt từ webcam 1280x720 (phương án B, đạt 04-12); FRAME=landscape để quay lại
 # Mạng được tự nhận token camera: mặc định KHÔNG có (người xem không cần token khi bật xem công khai).
-TRUST_NET="${TRUST_NET:-}"
+TRUST_NET="${TRUST_NET:-0.0.0.0/0}"   # mặc định mở cho mọi máy (yêu cầu chủ dự án 04-12); TRUST_NET= để chỉ Jetson
 # Xem công khai (mặc định): máy nào vào được mạng, gõ http://<IP Jetson>:PORT là xem được, không cần token.
 # Gửi ảnh camera vẫn cần token. Tắt: PUBLIC_VIEW=0 ./start_demo.sh
 PUBLIC_VIEW="${PUBLIC_VIEW:-1}"

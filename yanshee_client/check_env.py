@@ -55,12 +55,31 @@ def check_display():
 
 
 def check_camera(config):
-    from .camera import open_camera
+    """Đọc vài ảnh đúng như CameraWorker (khung ngang 640x480 hoặc cắt khung dọc) và báo cỡ ảnh thật."""
+    from .camera import PROP_HEIGHT, PROP_WIDTH, crop_portrait, open_camera
+    portrait = config.get("frame") == "portrait"
     capture = open_camera(config["camera_index"])
     try:
-        ok, image = capture.read()
-        if not ok or image.shape[:2] != (480, 640):
-            raise RuntimeError("no 640x480 frame; close any notebook that uses the camera")
+        if not capture.isOpened():
+            raise RuntimeError("cannot open camera {} (busy, missing, or no permission: is the user in group video?)".format(
+                config["camera_index"]))
+        width, height = (config.get("capture_width", 1280), config.get("capture_height", 720)) if portrait else (640, 480)
+        capture.set(PROP_WIDTH, width)
+        capture.set(PROP_HEIGHT, height)
+        image = None
+        for _ in range(5):  # vài ảnh đầu có thể rỗng khi camera vừa mở
+            ok, image = capture.read()
+            if ok and image is not None:
+                break
+        if image is None:
+            raise RuntimeError("camera opened but returned no image")
+        got = "{}x{}".format(image.shape[1], image.shape[0])
+        if portrait:
+            if image.shape[1] * 4 < image.shape[0] * 3 or image.shape[0] < 480:
+                raise RuntimeError("camera gives {}, too small or already portrait for the portrait crop".format(got))
+            return "camera gives {}, portrait crop -> {}x{}".format(got, *crop_portrait(image).shape[1::-1])
+        if image.shape[:2] != (480, 640):
+            raise RuntimeError("camera gives {}, landscape mode needs 640x480".format(got))
         return "640x480 frame"
     finally:
         capture.release()

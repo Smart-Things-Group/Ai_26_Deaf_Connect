@@ -96,6 +96,7 @@ class Hub:
         self._waiting = None  # tối đa một ảnh: (session, at, jpeg, received, seq)
         self._preview = threading.Condition()  # ảnh xem trước cho giao diện web, tách khỏi khóa nhận diện
         self._preview_frame = (0, None)        # (số thứ tự xem trước, JPEG)
+        self._last_frame_at = None             # lúc nhận ảnh camera gần nhất, để web báo camera không gửi hình
         self._stopping = False
         self._thread = None
         self.processed = 0
@@ -131,6 +132,7 @@ class Hub:
             session.last_seq, session.last_captured = seq, captured_ms
             with self._preview:
                 self._preview_frame = (self._preview_frame[0] + 1, jpeg)
+                self._last_frame_at = time.monotonic()
                 self._preview.notify_all()
             if (session.last_queued is not None
                     and captured_ms - session.last_queued < self._sample_interval_ms):
@@ -168,9 +170,11 @@ class Hub:
                         "phrases": [], "connected": False}
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
+            last = self._last_frame_at
             return {"session": session.id, "events": events, "phase": session.phase,
                     "hands_visible": session.hands_visible, "phrases": list(session.phrases),
-                    "connected": now - session.last_contact < self._session_timeout_s}
+                    "connected": now - session.last_contact < self._session_timeout_s,
+                    "frame_age_ms": None if last is None else int((now - last) * 1000)}
 
     def latest_frame(self, after_seq=-1, timeout=1.0):
         """Ảnh JPEG mới nhất (để xem trước), chờ tối đa timeout nếu chưa có ảnh mới hơn after_seq."""
