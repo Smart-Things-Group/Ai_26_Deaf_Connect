@@ -9,3 +9,5 @@ server/.env
 server/config.local.json
 # App APK thử trước đây, không dùng cho demo
 android_webview/
+# Ảnh trích từ video người ký trong bộ dữ liệu: có khuôn mặt, chỉ giữ trên máy, không đưa lên git
+docs/sign_reference/
