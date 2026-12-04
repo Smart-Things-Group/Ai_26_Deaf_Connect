@@ -62,6 +62,7 @@ def score(args):
     rows = read(str(LOGS / "trace.jsonl"), slots[0]["start_ms"] - 5000)
     words = [r for r in rows if r["event"] == "word_accepted" and r["wall_ms"] < slots[-1]["end_ms"] + LATE_MS]
     steps = [r for r in rows if r["event"] == "step"]
+    frames = [r for r in rows if r["event"] == "frame"]
     names = meanings()
     name = lambda label: "%s %s" % (label, names.get(label, "")) if label else "-"
 
@@ -79,8 +80,17 @@ def score(args):
                   if s.get("best") == slot["label"] and slot["start_ms"] <= s["wall_ms"] < slot["end_ms"] + LATE_MS]
         return max(values) if values else None
 
+    def hands(slot):
+        """% ảnh trong ô thấy 2 tay / 1 tay / 0 tay. Ký hiệu hai tay mà chỉ thấy 1 tay: tay ra khỏi khung."""
+        fs = [f for f in frames if slot["start_ms"] <= f["wall_ms"] < slot["end_ms"]]
+        if not fs:
+            return "không có ảnh"
+        two = sum(1 for f in fs if f.get("left") and f.get("right"))
+        one = sum(1 for f in fs if bool(f.get("left")) != bool(f.get("right")))
+        return "%3d%% / %3d%% / %3d%%" % (100 * two // len(fs), 100 * one // len(fs), 100 * (len(fs) - two - one) // len(fs))
+
     print("Buổi ký %s (%d lần ký)\n" % (path.name, len(slots)))
-    print("  #   cần ký           kết quả        từ hiện ra                điểm cao nhất của ký hiệu cần ký")
+    print("  #   cần ký           kết quả        từ hiện ra                điểm  tay 2 / 1 / 0")
     per = defaultdict(lambda: [0, 0, 0, 0])  # đúng, bỏ lỡ, nhầm, tổng
     wrong_total = 0
     for s in slots:
@@ -92,16 +102,18 @@ def score(args):
         p = best_score(s)
         per[s["label"]][0 if ok else (2 if wrong else 1)] += 1
         per[s["label"]][3] += 1
-        print("  %2d  %-16s %-14s %-25s %s" % (s["index"], name(s["label"]), result,
-                                               ", ".join(name(w) for w in shown) or "-",
-                                               "%.2f" % p if p is not None else "chưa có"))
+        print("  %2d  %-16s %-14s %-25s %-5s %s" % (s["index"], name(s["label"]), result,
+                                                   ", ".join(name(w) for w in shown) or "-",
+                                                   "%.2f" % p if p is not None else "-", hands(s)))
     total = len(slots)
     correct = sum(v[0] for v in per.values())
     print("\nTổng: đúng %d/%d (%d%%), bỏ lỡ %d, nhầm %d; từ thừa/sai hiện ra %d"
           % (correct, total, 100 * correct // total, sum(v[1] for v in per.values()), sum(v[2] for v in per.values()),
              wrong_total))
     print("Theo ký hiệu (đúng/tổng):", ", ".join("%s %d/%d" % (k, v[0], v[3]) for k, v in sorted(per.items())))
-    print("Ghi chú: 'điểm cao nhất' < 0,70 nghĩa là bộ quét thấy đúng ký hiệu nhưng chưa đủ ngưỡng.")
+    print("Ghi chú: 'điểm' là điểm cao nhất của ký hiệu cần ký; < 0,70 là bộ quét thấy đúng nhưng chưa đủ ngưỡng.")
+    print("'tay 2/1/0': % ảnh thấy hai tay / một tay / không tay. Ký hiệu hai tay (Cấp cứu, Bác sĩ...) mà phần lớn")
+    print("chỉ thấy 1 tay là tay đã ra khỏi khung dọc: lùi xa camera hoặc đứng giữa khung.")
 
 
 def main():
