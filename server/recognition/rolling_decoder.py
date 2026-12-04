@@ -116,6 +116,7 @@ class RollingDecoder:
         self._pending, self._wait = None, 0
         self._blocked, self._clear = (), 0
         self.clock = None  # thời điểm của bước gần nhất
+        self.last_best, self.last_windows = None, 0  # chỉ để chẩn đoán: ký hiệu điểm cao nhất (kể cả dưới ngưỡng)
 
     @property
     def pending(self):
@@ -178,12 +179,14 @@ class RollingDecoder:
 
     def _label(self, scores):
         """Nhãn của một bước; None nếu không có ký hiệu nào đủ ngưỡng."""
+        self.last_best, self.last_windows = None, len(scores)
         if not scores:
             return None, 0.0
         for label in COMPOUND:
             index = self._signs.index(label)
             best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)
             if best >= COMPOUND_P:
+                self.last_best = label
                 return label, best
         table = np.array([p[:len(self._signs)] for _, p, _ in scores], dtype=np.float64)
         if self.config.mode == "mean":
@@ -195,6 +198,7 @@ class RollingDecoder:
         if not np.all(np.isfinite(mean)):
             raise ValueError("invalid model probability")
         best = int(mean.argmax())
+        self.last_best = self._signs[best]
         return (self._signs[best] if mean[best] >= self.config.threshold else None), float(mean[best])
 
     def decode(self, label, now):

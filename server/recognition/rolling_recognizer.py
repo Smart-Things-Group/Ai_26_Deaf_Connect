@@ -69,7 +69,9 @@ class RollingRecognizer(Recognizer):
         return steps
 
     def _on_step(self, now, label, probability):
-        self._steps.append({"source_ms": _ms(now), "label": label, "top_probability": probability})
+        # best: ký hiệu điểm cao nhất kể cả khi dưới ngưỡng (label rỗng); windows: số cửa sổ được dùng.
+        self._steps.append({"source_ms": _ms(now), "label": label, "top_probability": probability,
+                            "best": self._decoder.last_best, "windows": self._decoder.last_windows})
 
     def interrupt(self, reason="reject_camera_stale"):
         """Luồng ảnh bị đứt: bỏ từ chưa hiện. Không bao giờ coi đây là lúc ký xong."""
