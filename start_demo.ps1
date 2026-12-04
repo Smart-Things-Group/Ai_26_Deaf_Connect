@@ -2,7 +2,7 @@
 #   .\start_demo.ps1                  webcam mặc định
 #   .\start_demo.ps1 -CameraIndex 1   webcam khác
 # Mặc định dùng Python 3.12 trong .venv của thư mục này, hoặc ..\..\Server_Yanshe\.venv nếu chưa có.
-param([int]$CameraIndex = 0, [int]$Port = 8090, [string]$Frame = "portrait", [string]$Scanner = "v11", [string]$Python = "")
+param([int]$CameraIndex = 0, [int]$Port = 8090, [string]$Frame = "portrait", [string]$Rotate = "cw", [string]$Scanner = "v11", [string]$Python = "")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -13,7 +13,7 @@ if (-not $Python) {
 if (-not $Python) { throw "Không tìm thấy Python 3.12 có MediaPipe. Xem README.md mục Cài đặt." }
 New-Item -ItemType Directory -Force logs | Out-Null
 
-& $Python -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index $CameraIndex --port $Port --frame $Frame
+& $Python -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index $CameraIndex --port $Port --frame $Frame --rotate $Rotate
 $server = Start-Process $Python "-m server --port $Port --scanner $Scanner" -PassThru -NoNewWindow `
     -RedirectStandardOutput logs\demo_server.out -RedirectStandardError logs\demo_server.err
 try {

@@ -98,7 +98,9 @@ class HubTest(unittest.TestCase):
         event = hub.poll(session, 0)["events"][0]
         self.assertEqual(set(event), {"event_id", "cursor", "kind", "phrase", "text", "words", "source", "audio",
                                       "start_ms", "boundary_ms", "ready_ms", "age_ms",
-                                      "incomplete", "gaps", "segments"})
+                                      "incomplete", "gaps", "segments", "ai_corrections", "ai_confidence"})
+        # Hai trường ai_* là của AI phiên dịch; điểm của model nhận diện không bao giờ nằm trong sự kiện.
+        self.assertEqual((event["ai_corrections"], event["ai_confidence"]), ([], ""))
 
     def test_unknown_makes_no_event(self):
         hub = self.make("UNKNOWN")

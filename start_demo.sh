@@ -12,8 +12,10 @@ SERVER_PY="${SERVER_PY:-.venv/bin/python}"
 CLIENT_PY="${CLIENT_PY:-python3}"
 CAMERA_INDEX="${CAMERA_INDEX:-0}"
 PORT="${PORT:-8090}"
-SCANNER="${SCANNER:-v11}"    # v11 (đã khoá) | v11_hands80 (ứng viên thử, chưa kiểm chứng độc lập)
-FRAME="${FRAME:-portrait}"   # khung dọc 3:4 cắt từ webcam 1280x720 (phương án B, đạt 04-12); FRAME=landscape để quay lại
+SCANNER="${SCANNER:-v11}"
+LLM="${LLM:-assist}"         # assist | strict    # v11 (đã khoá) | v11_hands80 (ứng viên thử, chưa kiểm chứng độc lập)
+FRAME="${FRAME:-rotated}"   # webcam dựng dọc, 9:16 như video train; FRAME=portrait (webcam ngang, cắt 3:4) | landscape
+ROTATE="${ROTATE:-cw}"      # ảnh ngược đầu thì ROTATE=ccw
 # Mạng được tự nhận token camera: mặc định KHÔNG có (người xem không cần token khi bật xem công khai).
 # Mặc định mở cho máy trong mạng nội bộ 192.168.x (yêu cầu chủ dự án 04-12), không mở cho Internet; TRUST_NET= để chỉ Jetson.
 TRUST_NET="${TRUST_NET:-192.168.0.0/16}"
@@ -24,13 +26,13 @@ VIEW_FLAG=""; [ "$PUBLIC_VIEW" = "1" ] && VIEW_FLAG="--public-view"
 URL="http://127.0.0.1:${PORT}/"
 mkdir -p logs
 
-"$SERVER_PY" -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index "$CAMERA_INDEX" --port "$PORT" --frame "$FRAME"
+"$SERVER_PY" -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index "$CAMERA_INDEX" --port "$PORT" --frame "$FRAME" --rotate "$ROTATE"
 
 PIDS=()
 cleanup() { for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done; }
 trap cleanup EXIT INT TERM
 
-"$SERVER_PY" -m server --port "$PORT" --scanner "$SCANNER" ${TRUST_NET:+--trust-web-network "$TRUST_NET"} $VIEW_FLAG >> logs/demo_server.out 2>&1 &
+"$SERVER_PY" -m server --port "$PORT" --scanner "$SCANNER" --llm "$LLM" ${TRUST_NET:+--trust-web-network "$TRUST_NET"} $VIEW_FLAG >> logs/demo_server.out 2>&1 &
 PIDS+=($!)
 echo "Đang chờ server (MediaPipe và model mất vài giây)..."
 for _ in $(seq 1 90); do

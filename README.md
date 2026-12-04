@@ -168,6 +168,23 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 - Đã cài tự chạy thì không dùng `start_demo.sh` (trùng cổng 8090); dừng tạm: `sudo systemctl stop deafconnect-server deafconnect-camera`.
 - Logic WiFi đã thử bằng lệnh giả lập: 10 tình huống theo kênh + 7 tình huống canh chừng + gọi từ NetworkManager/khởi động. **Chưa chạy trên Jetson.**
 
+## Cập nhật 04-12-2026: camera dọc, giao diện K12, AI phiên dịch mạnh hơn, nhật ký
+
+- **Camera dựng dọc** (`FRAME=rotated`, mặc định trong `install_autostart.sh`/`start_demo.sh`): webcam xoay 90°, client xoay ảnh lại
+  thành 9:16 như video train và gửi 360x640; server đổi khung với hệ số 1. Ảnh ngược đầu: `ROTATE=ccw`. Webcam còn để ngang: `FRAME=portrait`.
+  Đã thử trên laptop bằng clip xoay nghiêng: client 26 ảnh/s, 3/3 từ đúng.
+- **Giao diện** theo màn hình "Nhận diện ký hiệu" của app Android K12 (không có "Dự đoán tạm"): tiêu đề, hướng dẫn, camera lớn,
+  trạng thái, dòng các từ đã nhận, khối "Phiên dịch" (câu AI, chỗ AI sửa, ký hiệu gốc), nút XOÁ.
+- **AI phiên dịch `--llm assist`** (mặc định trong script): gửi kèm 3 ứng viên mỗi từ, các cặp hay nhầm, 3 câu trước. AI được sửa một ký
+  hiệu sang ứng viên của chính vị trí đó (khai báo, có lý do), được đổi thứ tự câu cho tự nhiên; bị loại nếu thêm/bớt ký hiệu, dùng nhãn
+  ngoài ứng viên, sửa ký hiệu model chắc ≥ 0,9, hoán đổi giả làm sửa, thêm người/phủ định, thiếu ký hiệu, hoặc coi bác sĩ là người bệnh.
+  AI chưa chắc thì câu mở đầu "Có thể:". Chờ tối đa 9 s, quá hạn dùng câu mẫu. Gemini thật 10 lượt: 5 dùng được (trước khi sửa
+  kiểm tra vai trò bác sĩ), có lần 503 quá tải hoặc 8–10 s. Test: `tests/test_assist.py`. `--llm strict` giữ cách cũ.
+- **Nhật ký trên Jetson:** `tail -f logs/recognized.csv` (giờ, từ, 3 ứng viên, câu, nguồn, mức chắc của AI, chỗ AI sửa).
+- **Kiểm tra nhãn:** `.venv/bin/python -m server.tools.check_labels` (04-12 trên laptop: PASS, ONNX 17/17 tensor đối chiếu).
+- **Ký thử có chấm điểm:** `python -m server.tools.sign_session run` rồi `score` (đúng/bỏ lỡ/nhầm, điểm ký hiệu cần ký, tỉ lệ thấy 2/1/0 tay).
+- "Cấp cứu → Tôi" khi ký thật: nhãn đúng; mô phỏng ngồi gần camera chỉ làm Cấp cứu bị bỏ lỡ, không thành Tôi. Cần trace lần ký thật.
+
 ## Còn phải làm trên Jetson
 
 1. So MediaPipe bản có gói ARM64 với 0.10.31 trên laptop (bước 1 của `docs/jetson_proposal.md`).

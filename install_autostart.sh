@@ -7,7 +7,9 @@
 #
 #   sudo ./install_autostart.sh            cài (chạy ./setup_jetson.sh trước)
 #   sudo ./install_autostart.sh --remove   gỡ tự chạy (giữ cấu hình WiFi DeafConnect và code)
-# Tuỳ chọn: SCANNER=v11|v11_hands80, FRAME=portrait|landscape, CAMERA_INDEX=0, PORT=8090
+# Tuỳ chọn: SCANNER=v11|v11_hands80, FRAME=rotated|portrait|landscape, ROTATE=cw|ccw, CAMERA_INDEX=0, PORT=8090
+#   FRAME=rotated (mặc định, quyết định 04-12): webcam DỰNG DỌC, ảnh xoay lại thành 9:16 như video train.
+#   Ảnh trên màn hình bị ngược đầu thì cài lại với ROTATE=ccw. Webcam chưa dựng dọc thì dùng FRAME=portrait.
 set -euo pipefail
 cd "$(dirname "$0")"
 DIR="$PWD"
@@ -33,7 +35,8 @@ fi
 OPEN_ACCESS="${OPEN_ACCESS:-1}"
 ACCESS_FLAGS=""
 [ "$OPEN_ACCESS" = "1" ] && ACCESS_FLAGS=" --trust-web-network 192.168.0.0/16 --trust-web-network 10.0.0.0/8 --trust-web-network 172.16.0.0/12"
-SCANNER="${SCANNER:-v11}"; FRAME="${FRAME:-portrait}"; CAMERA_INDEX="${CAMERA_INDEX:-0}"; PORT="${PORT:-8090}"
+LLM="${LLM:-assist}"   # assist: AI phiên dịch được sửa ký hiệu trong ứng viên (04-12); strict: chỉ diễn đạt lại
+SCANNER="${SCANNER:-v11}"; FRAME="${FRAME:-rotated}"; ROTATE="${ROTATE:-cw}"; CAMERA_INDEX="${CAMERA_INDEX:-0}"; PORT="${PORT:-8090}"
 [ -x .venv/bin/python ] || { echo "Chưa có .venv: chạy ./setup_jetson.sh trước (không cần sudo)"; exit 1; }
 as_user() { sudo -u "$RUN_USER" "$@"; }
 chmod +x kiosk.sh start_demo.sh setup_jetson.sh network/install_ap.sh network/90-deafconnect-ap
@@ -41,7 +44,8 @@ chmod +x kiosk.sh start_demo.sh setup_jetson.sh network/install_ap.sh network/90
 echo "== 1. Token và cấu hình camera (tạo một lần, server và camera dùng chung)"
 as_user mkdir -p logs
 as_user .venv/bin/python -m server.tools.create_client_config --server-ip 127.0.0.1 --web \
-    --port "$PORT" --frame "$FRAME" --camera-index "$CAMERA_INDEX"
+    --port "$PORT" --frame "$FRAME" --rotate "$ROTATE" --camera-index "$CAMERA_INDEX"
+[ "$FRAME" = "rotated" ] && echo "   Khung: webcam DỰNG DỌC, xoay ảnh $ROTATE. Ảnh ngược đầu: ROTATE=ccw. Webcam để ngang: FRAME=portrait."
 
 echo "== 2. WiFi DeafConnect tự theo kênh"
 bash network/install_ap.sh
@@ -56,7 +60,7 @@ Wants=network.target
 [Service]
 User=$RUN_USER
 WorkingDirectory=$DIR
-ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --public-view$ACCESS_FLAGS
+ExecStart=$DIR/.venv/bin/python -m server --port $PORT --scanner $SCANNER --llm $LLM --public-view$ACCESS_FLAGS
 Restart=always
 RestartSec=3
 

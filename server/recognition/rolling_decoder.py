@@ -117,6 +117,8 @@ class RollingDecoder:
         self._blocked, self._clear = (), 0
         self.clock = None  # thời điểm của bước gần nhất
         self.last_best, self.last_windows = None, 0  # chỉ để chẩn đoán: ký hiệu điểm cao nhất (kể cả dưới ngưỡng)
+        self._last_scores = None
+        self._history = deque(maxlen=60)  # (thời điểm bước, điểm gộp của 12 ký hiệu): để lấy ứng viên cho AI
 
     @property
     def pending(self):
@@ -158,6 +160,8 @@ class RollingDecoder:
         now = self._next_step()
         self._tick += 1
         label, probability = self._label(self._window_scores(now))
+        if self._last_scores is not None:
+            self._history.append((now, self._last_scores))
         self._on_step(now, label, probability)
         self.clock = now
         sign = self.decode(label, now)
@@ -179,7 +183,7 @@ class RollingDecoder:
 
     def _label(self, scores):
         """Nhãn của một bước; None nếu không có ký hiệu nào đủ ngưỡng."""
-        self.last_best, self.last_windows = None, len(scores)
+        self.last_best, self.last_windows, self._last_scores = None, len(scores), None
         if not scores:
             return None, 0.0
         for label in COMPOUND:
@@ -197,9 +201,22 @@ class RollingDecoder:
             mean = np.sort(table, axis=0)[-min(2, len(table))]
         if not np.all(np.isfinite(mean)):
             raise ValueError("invalid model probability")
+        self._last_scores = mean
         best = int(mean.argmax())
         self.last_best = self._signs[best]
         return (self._signs[best] if mean[best] >= self.config.threshold else None), float(mean[best])
+
+    def candidates(self, first_s, last_s, count=3):
+        """Ứng viên cho một từ đã hiện: điểm gộp trung bình của các bước từ first_s tới last_s, cao nhất trước.
+
+        Cho AI phiên dịch biết model còn phân vân giữa những ký hiệu nào. [(nhãn, điểm)].
+        """
+        rows = [scores for at, scores in self._history if first_s - EPS <= at <= last_s + EPS]
+        if not rows:
+            return []
+        average = np.mean(rows, axis=0)
+        order = np.argsort(average)[::-1][:count]
+        return [(self._signs[i], round(float(average[i]), 3)) for i in order]
 
     def decode(self, label, now):
         """Nhận nhãn của một bước; trả về Sign khi một ký hiệu được hiện."""

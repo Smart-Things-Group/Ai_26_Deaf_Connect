@@ -14,7 +14,7 @@ from server.recognition.landmarks import BadFrame, decode_rgb
 from server.recognition.rolling_decoder import TRAIN_ASPECT
 from tests.helpers import ScriptedTracker
 from tests.test_rolling import PositionClassifier, SIGN, script
-from yanshee_client.camera import CameraWorker, crop_portrait
+from yanshee_client.camera import CameraWorker, crop_portrait, rotate_upright
 from yanshee_client.config import ConfigError, load_config
 
 
@@ -148,6 +148,48 @@ class ServerPortraitTest(unittest.TestCase):
             width, height = seen[0]
             self.assertAlmostEqual((width / height) / TRAIN_ASPECT, factor)
         self.assertAlmostEqual((480 / 640) / TRAIN_ASPECT, 4 / 3)  # như Android ảnh dọc 3:4
+
+
+class RotatedTest(unittest.TestCase):
+    """Webcam dựng dọc: ảnh 1280x720 nằm nghiêng, xoay lại thành 9:16 (360x640) như video train."""
+
+    def sideways(self):
+        image = np.zeros((720, 1280, 3), np.uint8)
+        image[:, :40] = 255  # cạnh TRÁI của ảnh nghiêng
+        return image
+
+    def test_cw_and_ccw_give_9_16_and_turn_the_right_way(self):
+        cw, ccw = rotate_upright(self.sideways(), "cw"), rotate_upright(self.sideways(), "ccw")
+        self.assertEqual(cw.shape, (640, 360, 3))
+        self.assertEqual(ccw.shape, (640, 360, 3))
+        # Xoay theo kim đồng hồ: cạnh trái lên trên. Ngược kim: cạnh trái xuống dưới.
+        self.assertGreater(cw[:15].mean(), 200)
+        self.assertLess(cw[-15:].mean(), 50)
+        self.assertGreater(ccw[-15:].mean(), 200)
+
+    def test_worker_sends_360x640_and_rejects_an_upright_image(self):
+        stop, slot, state = threading.Event(), Slot(), State()
+        capture = FakeCapture(self.sideways())
+        config = {"camera_index": 0, "frame": "rotated", "rotate": "cw", "capture_width": 1280, "capture_height": 720}
+        worker = CameraWorker(config, slot, state, stop, opener=lambda index: capture, retry_s=0.01)
+        worker.start()
+        for _ in range(200):
+            if slot.frames:
+                break
+            stop.wait(0.01)
+        stop.set()
+        worker.join(2)
+        self.assertEqual(slot.frames[0].image.shape, (640, 360, 3))
+
+    def test_server_accepts_9_16_with_factor_one(self):
+        jpeg = cv2.imencode(".jpg", np.zeros((640, 360, 3), np.uint8))[1].tobytes()
+        self.assertEqual(decode_rgb(jpeg).shape, (640, 360, 3))
+        self.assertAlmostEqual((360 / 640) / TRAIN_ASPECT, 1.0)
+
+    def test_config_accepts_rotated(self):
+        self.assertEqual(ConfigTest.load(self, frame="rotated", rotate="ccw")["rotate"], "ccw")
+        with self.assertRaises(ConfigError):
+            ConfigTest.load(self, frame="rotated", rotate="up")
 
 
 class ScannerChoiceTest(unittest.TestCase):

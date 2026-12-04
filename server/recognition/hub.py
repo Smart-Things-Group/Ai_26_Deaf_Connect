@@ -80,7 +80,10 @@ class _Session:
 
 class Hub:
     def __init__(self, classifier, tracker_factory, sample_interval_ms=25,
-                 session_timeout_s=5.0, max_events=50, composer_factory=None, speak=lambda text: None):
+                 session_timeout_s=5.0, max_events=50, composer_factory=None, speak=lambda text: None,
+                 record=lambda kind, session, **fields: None):
+        # record: ghi từng từ và câu vào nhật ký (logs/recognized.csv); lỗi ghi không được làm mất ký hiệu.
+        self._record = record
         # composer_factory: cần cho model nhận từng từ. speak(text) xếp TTS và trả về đường dẫn MP3 ngay.
         if classifier.composes and composer_factory is None:
             raise ValueError("this model recognises words, so a composer is required")
@@ -346,9 +349,12 @@ class Hub:
             return
         region = outcome.region
         word = Word(outcome.label, self._classifier.texts[outcome.label],
-                    region.samples[0].at, region.boundary_at, region.ready_at, region.segment_id)
+                    region.samples[0].at, region.boundary_at, region.ready_at, region.segment_id,
+                    tuple(outcome.diagnostics.get("candidates", ())))
         kind, phrase = ("word", composer.add(word, time.monotonic())) if composer else ("sentence", None)
         event_id = self._add_event(session, kind, phrase, word.text, [word], "model")
+        self._safe_record("word", session.id, phrase=phrase, label=word.label, text=word.text,
+                          candidates=word.candidates, source="model")
         trace("word_accepted", session=session.id, segment=word.segment, phrase=phrase, label=word.label,
               event_id=event_id, source_boundary_ms=word.boundary_ms, source_ready_ms=word.ready_ms)
 
@@ -360,10 +366,20 @@ class Hub:
                      ",".join(word.label for word in sentence.words))
             event_id = self._add_event(session, "sentence", sentence.phrase, sentence.text, sentence.words,
                                        sentence.source, sentence)
+            self._safe_record("sentence", session.id, phrase=sentence.phrase,
+                              label=",".join(word.label for word in sentence.words), text=sentence.text,
+                              words=[word.text for word in sentence.words], source=sentence.source,
+                              confidence=sentence.confidence, corrections=sentence.corrections)
             trace("sentence", session=session.id, phrase=sentence.phrase, source=sentence.source, event_id=event_id,
                   incomplete=sentence.incomplete)
         with self._condition:
             session.phrases = composer.snapshot()
+
+    def _safe_record(self, kind, session, **fields):
+        try:
+            self._record(kind, session, **fields)
+        except Exception:
+            log.warning("record_failed kind=%s", kind)
 
     def _add_event(self, session, kind, phrase, text, words, source, sentence=None):
         """Thêm sự kiện và trả về event_id; None nếu phiên đã bị thay."""
@@ -378,7 +394,10 @@ class Hub:
                 "phrase": phrase,
                 "text": text,
                 "words": [word.text for word in words],
-                "source": source,  # model | word | gemini | words | interrupted
+                "source": source,  # model | word | template | gemini | ai | words | interrupted
+                # Của AI phiên dịch (chế độ assist), KHÔNG phải điểm của model nhận diện.
+                "ai_corrections": list(getattr(sentence, "corrections", []) or []),
+                "ai_confidence": getattr(sentence, "confidence", "") or "",
                 "incomplete": bool(sentence and sentence.incomplete),
                 "gaps": sentence.gaps if sentence else [],
                 "segments": [word.segment for word in words],

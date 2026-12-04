@@ -6,6 +6,7 @@ from ..trace import now_ms, trace
 from . import templates
 
 MAX_EARLY_GAPS = 8
+ASSIST_TIMEOUT_S = 9.0
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class Word:
     boundary_ms: int
     ready_ms: int
     segment: int = 0
+    candidates: tuple = ()  # [(nhãn, điểm)] của bộ nhận diện; AI phiên dịch chỉ được sửa trong các nhãn này
 
 
 @dataclass
@@ -23,9 +25,11 @@ class Sentence:
     phrase: int
     words: list
     text: str
-    source: str  # template | word | gemini | words | interrupted
+    source: str  # template | word | gemini | ai | words | interrupted
     gaps: list = field(default_factory=list)  # [{"segment", "reason"}]: các chỗ có thể thiếu ký hiệu
     interrupted: bool = False
+    corrections: list = field(default_factory=list)  # chế độ assist: [{position, from, to, reason}] AI đã sửa
+    confidence: str = ""  # chế độ assist: high | medium | low
 
     @property
     def incomplete(self):
@@ -70,6 +74,12 @@ class PhraseComposer:
         self._early = deque(maxlen=MAX_EARLY_GAPS)  # chỗ thiếu trước từ đầu tiên: (mốc kết thúc, gap)
         self._last_word = 0.0
         self._waiting = deque()  # mỗi cụm có hạn chờ, nên hàng đợi không tăng mãi
+        # assist: AI được gọi cho MỌI cụm (kể cả khớp mẫu hay một từ) vì AI có thể sửa từ; mẫu là phương án dự phòng.
+        self._assist = getattr(writer, "mode", "strict") == "assist"
+        if self._assist:
+            # Gemini có lúc mất 8-10 s khi quá tải (đo 04-12); từ vẫn hiện ngay, chỉ câu phiên dịch đến sau.
+            self._timeout_s = max(self._timeout_s, ASSIST_TIMEOUT_S)
+        self._context = deque(maxlen=3)  # vài câu trước, để AI hiểu ngữ cảnh
 
     def add(self, word, now):
         """Thêm từ vào cụm hiện tại và trả về số thứ tự của cụm."""
@@ -135,8 +145,9 @@ class PhraseComposer:
             if self._rules:
                 phrase.template = self._rules.render(phrase.words)
                 spoken = self._rules.collapse(phrase.words)
-            if phrase.template is None and len(spoken) > 1 and self._writer:
-                phrase.job = self._writer.submit(spoken)
+            if self._writer and (self._assist or (phrase.template is None and len(spoken) > 1)):
+                phrase.job = (self._writer.submit(spoken, list(self._context)) if self._assist
+                              else self._writer.submit(spoken))
                 phrase.deadline = now + self._timeout_s
         self._waiting.append(phrase)
         trace("phrase_closed", session=self.session, phrase=phrase.number, why=why,
@@ -152,13 +163,22 @@ class PhraseComposer:
             source = "word"
         elif phrase.interrupted:
             source = "interrupted"
+        corrections, confidence = [], ""
         if phrase.job:
             outcome = self._outcome(phrase)
             if outcome == "used":
-                text, source = phrase.job.result, "gemini"
+                result = phrase.job.result
+                if hasattr(result, "corrections"):  # chế độ assist
+                    text, source = result.text, "ai"
+                    corrections, confidence = list(result.corrections), result.confidence
+                else:
+                    text, source = result, "gemini"
             trace("gemini_outcome", session=self.session, phrase=phrase.number, outcome=outcome,
-                  job=getattr(phrase.job, "id", None))
-        return Sentence(phrase.number, phrase.words, text, source, phrase.gaps, phrase.interrupted)
+                  job=getattr(phrase.job, "id", None), corrections=len(corrections), confidence=confidence or None)
+        if not phrase.incomplete:
+            self._context.append(text)
+        return Sentence(phrase.number, phrase.words, text, source, phrase.gaps, phrase.interrupted,
+                        corrections, confidence)
 
     @staticmethod
     def _outcome(phrase):

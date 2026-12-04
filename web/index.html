@@ -3,55 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Deaf Connect · Hội thoại</title>
+<title>Deaf Connect · Nhận diện ký hiệu</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/app.css">
 </head>
 <body>
-<div class="phone">
-  <!-- Bố cục theo màn hình "Hội thoại" của app Android (ProductActivity). -->
-  <header class="topbar">
-    <button id="sound" class="square" type="button" aria-pressed="true" title="Bật/tắt tiếng">
-      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/></svg>
-    </button>
-    <div class="title">
-      <h1>Hội thoại</h1>
-      <p><span id="subtitle">Nhận diện ký hiệu · chưa bắt đầu</span> · <span id="conn" class="conn">chưa kết nối</span></p>
+<div class="screen">
+  <!-- Bố cục theo màn hình "Nhận diện ký hiệu" của app Android bản K12 mới nhất (K12SignActivity, 30-11-2026),
+       thêm khối "Phiên dịch" cho câu AI (quyết định chủ dự án 04-12-2026). -->
+  <header class="head">
+    <div class="titles">
+      <h1>Nhận diện ký hiệu</h1>
+      <p class="hint">Ký trọn động tác, giữ tay trong khung và dừng nhẹ giữa các ký hiệu.</p>
     </div>
-    <button id="fullscreen" class="square" type="button" title="Toàn màn hình">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
-    </button>
+    <div class="tools">
+      <button id="sound" class="tool" type="button" aria-pressed="true" title="Bật/tắt tiếng">
+        <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/></svg>
+      </button>
+      <button id="fullscreen" class="tool" type="button" title="Toàn màn hình">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
+      </button>
+    </div>
   </header>
 
-  <main class="card" aria-live="polite">
-    <h2 class="label" id="camera-title">Camera đang tắt</h2>
-    <div class="camera">
-      <video id="video" autoplay muted playsinline></video>
-      <img id="preview" alt="Hình camera">
-      <div id="video-empty" class="camera-empty">Bấm <b>Bắt đầu</b> để mở camera</div>
-    </div>
-    <p id="hands" class="hands">Chưa thấy tay</p>
-    <p id="guidance" class="hint">Đứng trước camera, giữ cả hai bàn tay trong khung.</p>
+  <div class="camera">
+    <video id="video" autoplay muted playsinline></video>
+    <img id="preview" alt="Hình camera">
+    <div id="video-empty" class="camera-empty">Đang mở camera và model</div>
+    <span id="camera-title" class="camera-note" hidden></span>
+  </div>
 
-    <h2 class="label">Ký hiệu</h2>
-    <p id="words" class="signs"><span class="hint">Chưa có ký hiệu nào.</span></p>
-    <p id="incomplete" class="warn" hidden>Chưa nhận đủ · có thể thiếu ký hiệu</p>
-    <button id="history-toggle" class="soft" type="button" aria-expanded="false">Lịch sử · 0 câu</button>
-    <ol id="history" class="history" hidden></ol>
+  <p id="guidance" class="status">Đang mở camera và model</p>
+  <p id="words" class="sentence"></p>
 
-    <p id="tentative" class="tentative" hidden></p>
+  <section class="translate" aria-live="polite">
+    <h2>Phiên dịch</h2>
+    <p id="sentence" class="ai empty">…</p>
+    <p id="source" class="note"></p>
+  </section>
 
-    <h2 class="label">Câu diễn đạt</h2>
-    <p id="sentence" class="sentence empty">…</p>
-    <p id="source" class="source"></p>
-    <p id="detail" class="hint"></p>
-  </main>
-
-  <footer class="bottom">
-    <button id="toggle" class="primary" type="button">Bắt đầu</button>
-    <p class="disclaimer">Bản thử nghiệm 12 ký hiệu. Không dùng cho cấp cứu hay khám chữa bệnh.</p>
-  </footer>
+  <button id="toggle" class="android-button" type="button">Bắt đầu</button>
+  <p class="foot"><span id="subtitle" hidden></span><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
 </div>
 
 <button id="sound-hint" class="sound-hint" type="button" hidden>Chạm vào màn hình để bật tiếng</button>

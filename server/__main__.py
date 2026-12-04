@@ -13,6 +13,7 @@ from .language.gemini import GeminiWriter, load_settings
 from .language.templates import common_sentences
 from .recognition.classifier import MODELS, preflight, task_path
 from .recognition.hub import Hub
+from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
 from .recognition.landmarks import HandTracker
 from .speech.tts import AudioStore
@@ -50,6 +51,9 @@ def main():
                         metavar="CIDR", help="devices in this network get the web token, e.g. 192.168.50.0/24")
     parser.add_argument("--scanner", default=config.get("scanner", "v11"), choices=sorted(SCANNERS),
                         help="rolling-window settings for K12 V11 (v11 = locked demo settings)")
+    parser.add_argument("--llm", default=config.get("llm_mode", "strict"), choices=("strict", "assist"),
+                        help="strict: Gemini only rephrases; assist: Gemini may correct a sign to one of the "
+                             "recognizer's own candidates, declared and checked (owner decision 04-12-2026)")
     parser.add_argument("--public-view", action="store_true", default=config.get("web_public_view", False),
                         help="anyone on the network can view the web UI, preview and audio without a token")
     args = parser.parse_args()
@@ -67,7 +71,7 @@ def main():
     if classifier.composes:
         settings = None if args.no_gemini else load_settings(ENV_PATH)
         if settings:
-            writer = GeminiWriter(*settings)
+            writer = GeminiWriter(*settings, mode=args.llm)
         # Cụm một từ được đọc dạng "Từ.", nên chuẩn bị sẵn đúng dạng đó.
         fixed = [text + "." for text in fixed]
         # Câu theo mẫu thường gặp được tạo tiếng trước; sau đó là cụm một từ bị thiếu ký hiệu.
@@ -79,7 +83,8 @@ def main():
     audio = AudioStore(fixed, ROOT / "audio" / "cache")
     hub = Hub(classifier, lambda: HandTracker(task), config["sample_interval_ms"],
               composer_factory=composer_factory,
-              speak=(lambda text: None) if args.no_tts else audio.request)
+              speak=(lambda text: None) if args.no_tts else audio.request,
+              record=RecognitionLog(ROOT / "logs" / "recognized.csv").write)
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view)
     hub.start()
@@ -91,7 +96,7 @@ def main():
              args.host, args.port, config["sample_interval_ms"], ", ".join(local_addresses()) or "unknown")
     log.info("Model %s: %d words/sentences. Gemini: %s. Experimental, not for emergency or medical use. "
              "Press Ctrl+C to stop.", args.model, len(classifier.texts),
-             "ON (%s)" % settings[1] if writer else "OFF")
+             "ON (%s, %s)" % (settings[1], args.llm) if writer else "OFF")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

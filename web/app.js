@@ -10,36 +10,32 @@ var DRAIN_S = 9;            // sau khi bấm Dừng, vẫn chờ câu của cụ
 var HISTORY_SIZE = 10;
 var SEEN_SIZE = 300;
 
+// Câu trạng thái theo màn hình K12 của Android: chỉ 3 trạng thái cho người ký.
+var READY = "Sẵn sàng · đưa tay vào khung", BUSY = "Đang nhận diện…", DONE = "Đã nhận · bạn có thể ký tiếp";
 var PHASES = {
-  waiting_frame: "Đang chờ hình từ camera…",
-  waiting_motion: "Sẵn sàng · giữ tay trong khung và ký",
-  waiting_rest: "Giữ tay yên một nhịp trong khung rồi bắt đầu ký",
-  motion_onset: "Đang theo dõi động tác…",
-  in_motion: "Đang theo dõi động tác…",
-  insufficient_motion_evidence: "Chưa thấy rõ tay · giữ cả bàn tay trong khung",
-  checking_visible_rest: "Dừng tay nhẹ khi ký xong · giữ tay trong khung",
-  checking_renewed_motion: "Đang theo dõi ký hiệu tiếp theo…",
-  completed_motion_cycle_next_active: "Đang theo dõi ký hiệu tiếp theo…",
-  accepted: "Đã nhận · bạn có thể ký tiếp",
-  unknown: "Chưa nhận ra ký hiệu · hãy thử lại",
-  insufficient_landmarks: "Chưa thấy rõ tay · giữ tay trong khung rồi ký lại",
-  stale_result: "Kết quả đến quá muộn · hãy ký lại",
-  reject_hand_lost_unclear: "Mất dấu tay · giữ tay trong khung, dừng một nhịp rồi ký lại",
-  reject_camera_stale: "Hình bị gián đoạn · giữ tay yên một nhịp rồi ký lại",
-  reject_incomplete_deadline: "Chưa tách được ký hiệu · dừng tay nhẹ rồi ký lại",
-  reject_short_or_partial: "Động tác quá ngắn · hãy ký trọn ký hiệu",
-  processing_error: "Máy chủ gặp lỗi xử lý · hãy ký lại"
+  waiting_frame: "Đang mở camera và model",
+  waiting_motion: READY, waiting_rest: READY, insufficient_motion_evidence: READY, insufficient_landmarks: READY,
+  motion_onset: BUSY, in_motion: BUSY, checking_visible_rest: BUSY, checking_renewed_motion: BUSY,
+  completed_motion_cycle_next_active: BUSY,
+  accepted: DONE
 };
 var SOURCES = {
   model: "Từ model",
   word: "Một từ, đọc nguyên",
   template: "Câu mẫu đã duyệt",
-  gemini: "Gemini ghép câu từ các ký hiệu",
-  words: "Nguyên các ký hiệu",
+  gemini: "AI phiên dịch",
+  ai: "AI phiên dịch",
+  words: "Nguyên các ký hiệu (AI không dùng được)",
   interrupted: "Bị gián đoạn · giữ nguyên các ký hiệu"
 };
 
 function $(id) { return document.getElementById(id); }
+// Ghi chú nhỏ trên camera, chỉ hiện khi có vấn đề (camera chưa gửi hình, chưa kết nối...).
+function setCameraNote(text) {
+  var el = $("camera-title");
+  el.textContent = text || "";
+  el.hidden = !text;
+}
 function now() { return performance.now(); }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function clock() { var d = new Date(); return d.toTimeString().slice(0, 8); }
@@ -57,6 +53,7 @@ var seen = [];
 var phrases = [];           // [{key, phrase, state, incomplete, words:[text]}]
 var finished = [];          // key của cụm đã có câu
 var shownLog = [];
+var allWords = [];           // mọi từ đã nhận từ lúc bắt đầu/xoá, như dòng chữ của màn hình K12
 var soundOn = true;
 var loopToken = 0;
 var stats = { sent: 0, captured: 0, ticks: 0, waitMs: 0, fetchMs: 0, encodeMs: 0 };  // xem trong console: deafConnectStats
@@ -114,7 +111,7 @@ function closeSession() {
 
 // ---------- camera ----------
 async function openCamera() {
-  $("camera-title").textContent = "Đang mở camera…";
+  setCameraNote(null);
   stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
     video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
@@ -124,9 +121,9 @@ async function openCamera() {
   await video.play();
   video.classList.add("on");
   $("video-empty").hidden = true;
-  $("camera-title").textContent = "Camera đang mở";
+  setCameraNote(null);
   stream.getVideoTracks()[0].addEventListener("ended", function () {
-    $("camera-title").textContent = "Camera bị ngắt · đang thử mở lại";
+    setCameraNote("Camera bị ngắt · đang thử mở lại");
     stream = null;
   });
 }
@@ -139,7 +136,7 @@ function closeCamera() {
   video.srcObject = null;
   video.classList.remove("on");
   $("video-empty").hidden = false;
-  $("camera-title").textContent = "Camera đang tắt";
+  setCameraNote(null);
   setHands(false);
 }
 
@@ -255,7 +252,7 @@ async function loop(id) {
       if (err.status === 401) setConn("Sai mã kết nối", "bad");
       else if (err.status === 423) setConn("Thiết bị khác đang dùng · thử lại", "bad");
       else if (err.name === "NotAllowedError" || err.name === "NotFoundError" || err.name === "NotReadableError") {
-        $("camera-title").textContent = "Không mở được camera";
+        setCameraNote("Không mở được camera");
         $("guidance").textContent = "Cho phép trình duyệt dùng camera, hoặc đóng ứng dụng khác đang dùng camera.";
         stream = null;
       } else setConn("Mất kết nối · đang thử lại", "bad");
@@ -275,7 +272,7 @@ async function loop(id) {
 
 function handleState(state, roundTrip, session) {
   session = session || sessionId;
-  if (state.phase && running) $("guidance").textContent = PHASES[state.phase] || "Giữ tay trong khung";
+  if (state.phase && running) $("guidance").textContent = PHASES[state.phase] || READY;
   if (running) setHands(!!state.hands_visible);
   var events = state.events || [];
   for (var i = 0; i < events.length; i++) {
@@ -293,6 +290,7 @@ function handleState(state, roundTrip, session) {
 }
 
 function setHands(seenHands) {
+  if (!$("hands")) return;  // màn hình K12 không có dòng "Đã thấy tay"
   var el = $("hands");
   el.textContent = seenHands ? "Đã thấy tay" : "Chưa thấy tay";
   el.classList.toggle("seen", seenHands);
@@ -319,13 +317,14 @@ function accept(item, ageS) {
       while (phrases.length > 8) keepWords(phrases[0]);
     }
     p.words.push(item.text);
+    allWords.push(item.text);
     return;
   }
   if (item.phrase !== null) {
     phrases = phrases.filter(function (x) { return x.key !== key; });
     remember(finished, key, SEEN_SIZE);
   }
-  addHistory(item.text, item.source, item.words || [], !!item.incomplete);
+  addHistory(item.text, item.source, item.words || [], !!item.incomplete, item.ai_corrections || [], item.ai_confidence || "");
   speak(item, ageS);
 }
 
@@ -337,78 +336,49 @@ function keepWords(p) {
 
 function endSession() { phrases.slice().forEach(keepWords); }
 
-function addHistory(text, source, words, incomplete) {
-  shownLog.unshift({ text: text, source: source, words: words, incomplete: incomplete, time: clock() });
+function addHistory(text, source, words, incomplete, corrections, confidence) {
+  shownLog.unshift({ text: text, source: source, words: words, incomplete: incomplete, time: clock(),
+                     corrections: corrections || [], confidence: confidence || "" });
   if (shownLog.length > HISTORY_SIZE) shownLog.pop();
 }
 
 var lastWordsKey = null;
-var lastHistoryKey = null;
-var historyOpen = false;
 
-// Bố cục theo màn hình "Hội thoại" của app Android: danh sách ký hiệu đánh số, "Dự đoán tạm" màu cam,
-// "Câu diễn đạt" chữ lớn kèm nguồn câu và ký hiệu gốc. Chỉ dựng lại phần nào đổi nội dung: trang cập nhật
-// 10 lần/giây, dựng lại sẽ chạy lại hiệu ứng làm chữ mờ, nhấp nháy.
+// Màn hình K12: dòng chữ lớn ghép các từ đã nhận; khối "Phiên dịch" hiện câu AI, chỗ AI đã sửa và ký hiệu gốc.
 function render() {
-  var current = phrases.length ? phrases[phrases.length - 1] : null;
-  var last = shownLog[0] || null;
-  var shown = current ? current.words : (last ? last.words : []);
-
-  var wordsKey = JSON.stringify([shown, !!current, running]);
+  var wordsKey = JSON.stringify(allWords);
   if (wordsKey !== lastWordsKey) {
     lastWordsKey = wordsKey;
-    var words = $("words");
-    words.textContent = "";
-    words.className = "signs" + (current ? " pending" : "");
-    if (!shown.length) {
-      var empty = document.createElement("span");
-      empty.className = "hint";
-      empty.textContent = running ? "Hãy ký trước camera…" : "Chưa có ký hiệu nào.";
-      words.appendChild(empty);
-    }
-    shown.forEach(function (w, i) {
-      if (i) { var sep = document.createElement("span"); sep.className = "sep"; sep.textContent = "·"; words.appendChild(sep); }
+    var line = $("words");
+    line.textContent = "";
+    allWords.slice(-12).forEach(function (w, i, list) {
+      if (i) line.appendChild(document.createTextNode(" "));
       var item = document.createElement("span");
-      item.className = "item";
-      item.textContent = (i + 1) + ". " + w + ".";
-      words.appendChild(item);
+      item.className = i === list.length - 1 ? "item" : "";
+      item.textContent = w;
+      line.appendChild(item);
     });
   }
-  $("incomplete").hidden = !(current ? current.incomplete : (last && last.incomplete));
-
-  var tentative = $("tentative");
-  if (current && current.words.length) {
-    var lastWord = current.words[current.words.length - 1];
-    tentative.textContent = (current.state === "pending" ? "Đang ghép câu · " : "Dự đoán tạm · ") + lastWord + ".";
-    tentative.hidden = false;
-  } else {
-    tentative.hidden = true;
-  }
-
+  var last = shownLog[0] || null;
+  var pending = phrases.length && phrases[phrases.length - 1].state === "pending";
   var sentence = $("sentence");
-  sentence.textContent = last ? last.text : "…";
-  sentence.className = "sentence" + (last ? "" : " empty");
-  $("source").textContent = last ? (SOURCES[last.source] || "") : "";
-  $("detail").textContent = last && last.words.length ? "Ký hiệu gốc: " + last.words.join(", ") : "";
-
-  var older = shownLog.slice(1);
-  var historyKey = JSON.stringify([historyOpen, older.map(function (h) { return [h.time, h.text, h.incomplete]; })]);
-  if (historyKey === lastHistoryKey) return;
-  lastHistoryKey = historyKey;
-  var toggle = $("history-toggle");
-  toggle.textContent = (historyOpen ? "Ẩn lịch sử · " : "Xem lịch sử · ") + older.length + " câu trước";
-  toggle.setAttribute("aria-expanded", String(historyOpen));
-  toggle.hidden = older.length === 0;
-  var list = $("history");
-  list.hidden = !historyOpen || older.length === 0;
-  list.textContent = "";
-  older.forEach(function (h) {
-    var li = document.createElement("li");
-    var t = document.createElement("time"); t.textContent = h.time; li.appendChild(t);
-    li.appendChild(document.createTextNode(h.text));
-    if (h.incomplete) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Chưa nhận đủ"; li.appendChild(tag); }
-    list.appendChild(li);
+  sentence.textContent = last ? last.text : (pending ? "Đang phiên dịch…" : "…");
+  sentence.className = "ai" + (last ? "" : " empty");
+  var note = $("source");
+  note.textContent = "";
+  if (!last) return;
+  (last.corrections || []).forEach(function (c) {
+    var fix = document.createElement("span");
+    fix.className = "fix";
+    fix.textContent = "AI sửa: " + c.from + " → " + c.to;
+    note.appendChild(fix);
+    note.appendChild(document.createTextNode((c.reason ? " (" + c.reason + ")" : "") + " · "));
   });
+  var parts = [SOURCES[last.source] || ""];
+  if (last.words.length) parts.push("ký hiệu gốc: " + last.words.join(", "));
+  if (last.confidence === "low") parts.push("AI chưa chắc chắn");
+  if (last.incomplete) parts.push("có thể thiếu ký hiệu");
+  note.appendChild(document.createTextNode(parts.filter(Boolean).join(" · ")));
 }
 
 // ---------- âm thanh ----------
@@ -478,18 +448,18 @@ async function watchLoop(id) {
       }
       if (!state.session || !state.connected) {
         setConn("Chưa có camera", "bad");
-        $("camera-title").textContent = "Đang chờ camera";
+        setCameraNote("Đang chờ chương trình camera");
         $("guidance").textContent = "Đang chờ chương trình camera kết nối (yanshee_client).";
         setHands(false);
       } else if (state.frame_age_ms === null || state.frame_age_ms > 2000) {
         // Chương trình camera đã kết nối nhưng không gửi ảnh: webcam trên Jetson có vấn đề.
         setConn("Camera chưa gửi hình", "bad");
-        $("camera-title").textContent = "Camera Jetson chưa gửi hình";
+        setCameraNote("Camera Jetson chưa gửi hình");
         $("guidance").textContent = "Kiểm tra webcam cắm vào Jetson. Trên Jetson: journalctl -u deafconnect-camera -n 40";
         setHands(false);
       } else {
         setConn("Đã kết nối", "ok");
-        $("camera-title").textContent = "Camera đang mở";
+        setCameraNote(null);
       }
       if (state.session) handleState(state, (now() - sent) / 1000, state.session);
       else render();
@@ -520,7 +490,7 @@ async function startViewer() {
   else window.addEventListener("load", openPreview, { once: true });
   img.classList.add("on");
   $("video-empty").hidden = true;
-  $("toggle").textContent = "Xoá màn hình";
+  $("toggle").textContent = "Xoá";
   $("toggle").classList.add("stop");
   $("subtitle").textContent = "Nhận diện ký hiệu · đang mở";
   render();
@@ -532,6 +502,7 @@ function clearScreen() {
   phrases.slice().forEach(function (p) { remember(finished, p.key, SEEN_SIZE); });
   phrases = [];
   shownLog = [];
+  allWords = [];
   speechQueue = [];
   render();
 }
@@ -582,7 +553,6 @@ $("sound").addEventListener("click", function () {
   this.setAttribute("aria-pressed", String(soundOn));
   if (!soundOn) speechQueue = [];
 });
-$("history-toggle").addEventListener("click", function () { historyOpen = !historyOpen; render(); });
 $("fullscreen").addEventListener("click", function () {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(function () {});

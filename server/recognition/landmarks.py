@@ -11,7 +11,8 @@ HAND_SLICES = (slice(0, 63), slice(63, 126))  # categoryName "Left" trước, "R
 MIN_NONZERO = 30
 FRAME_SHAPE = (480, 640)  # (cao, rộng) khung ngang mặc định, như robot
 # Khung dọc 480x640 do client cắt từ webcam (phương án B, 04-12-2026), giống ảnh dọc của Android.
-FRAME_SHAPES = (FRAME_SHAPE, (640, 480))
+# Khung 9:16 (360x640) khi webcam dựng dọc: đúng tỉ lệ video train, hệ số đổi khung = 1.
+FRAME_SHAPES = (FRAME_SHAPE, (640, 480), (640, 360))
 
 
 class BadFrame(ValueError):
@@ -69,7 +70,7 @@ def decode_rgb(jpeg):
     if bgr is None:
         raise BadFrame("cannot decode image")
     if bgr.shape[:2] not in FRAME_SHAPES:
-        raise BadFrame("expected 640x480 or 480x640 image")
+        raise BadFrame("expected 640x480, 480x640 or 360x640 image")
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 

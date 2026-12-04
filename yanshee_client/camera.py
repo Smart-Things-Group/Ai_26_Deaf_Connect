@@ -38,6 +38,21 @@ def open_camera(index):
 
 
 PORTRAIT_SIZE = (480, 640)  # (rộng, cao) ảnh gửi đi ở chế độ dọc
+ROTATED_SIZE = (360, 640)   # (rộng, cao) khi webcam dựng dọc: 9:16 đúng như video train
+
+
+def rotate_upright(image, direction):
+    """Webcam dựng dọc trả ảnh nằm nghiêng: xoay lại cho đứng, rồi đưa về 360x640 (9:16). Không cắt gì."""
+    import cv2
+    code = cv2.ROTATE_90_CLOCKWISE if direction == "cw" else cv2.ROTATE_90_COUNTERCLOCKWISE
+    upright = cv2.rotate(image, code)
+    height, width = upright.shape[:2]
+    # Ảnh đứng phải là 9:16 hoặc hẹp hơn một chút; nếu rộng hơn thì cắt hai bên cho đúng 9:16.
+    target_w = int(round(height * 9.0 / 16.0))
+    if width > target_w:
+        x0 = (width - target_w) // 2
+        upright = upright[:, x0:x0 + target_w]
+    return cv2.resize(upright, ROTATED_SIZE, interpolation=cv2.INTER_AREA)
 
 
 def crop_portrait(image):
@@ -65,7 +80,9 @@ class CameraWorker(threading.Thread):
         super(CameraWorker, self).__init__(name="camera")
         self.daemon = True
         self._index = config["camera_index"]
-        self._portrait = config.get("frame") == "portrait"
+        self._frame = config.get("frame", "landscape")
+        self._portrait = self._frame == "portrait"
+        self._rotate = config.get("rotate", "cw")
         self._capture_size = (config.get("capture_width", 1280), config.get("capture_height", 720))
         self._slot = slot
         self._state = state
@@ -94,7 +111,7 @@ class CameraWorker(threading.Thread):
     def _read(self, capture):
         if not capture.isOpened():
             return "error"
-        width, height = self._capture_size if self._portrait else (640, 480)
+        width, height = self._capture_size if self._frame in ("portrait", "rotated") else (640, 480)
         capture.set(PROP_WIDTH, width)
         capture.set(PROP_HEIGHT, height)
         while not self._stop_event.is_set():
@@ -102,7 +119,11 @@ class CameraWorker(threading.Thread):
             at = time.monotonic()
             if not ok or image is None:
                 return "error"
-            if self._portrait:
+            if self._frame == "rotated":
+                if image.shape[0] < 480 or image.shape[1] < image.shape[0]:
+                    return "wrong_size"  # webcam phải trả ảnh ngang (nó đang dựng dọc nên ảnh nằm nghiêng)
+                image = rotate_upright(image, self._rotate)
+            elif self._portrait:
                 # Ảnh phải đủ rộng để cắt được vùng 3:4 dọc (không được là ảnh dọc sẵn hay quá nhỏ).
                 if image.shape[1] * 4 < image.shape[0] * 3 or image.shape[0] < 480:
                     return "wrong_size"

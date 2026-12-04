@@ -42,7 +42,8 @@ class WebTest(unittest.TestCase):
         port = self.start()
         status, kind, body = self.get(port, "/")
         self.assertEqual((status, kind), (200, "text/html; charset=utf-8"))
-        self.assertIn("Hội thoại".encode("utf-8"), body)
+        self.assertIn("Nhận diện ký hiệu".encode("utf-8"), body)  # màn hình K12 của Android (04-12-2026)
+        self.assertIn("Phiên dịch".encode("utf-8"), body)
         for name, kind_prefix in (("app.js", "text/javascript"), ("app.css", "text/css")):
             status, kind, body = self.get(port, "/web/" + name)
             self.assertEqual(status, 200, name)

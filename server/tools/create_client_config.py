@@ -16,13 +16,14 @@ WEB_CLIENT_CONFIG_PATH = ROOT / "dist" / "private" / "config.web.json"
 
 
 def write_client_config(config, server_ip, path=CLIENT_CONFIG_PATH, web=False, camera_index=0, port=None,
-                        frame="landscape"):
+                        frame="landscape", rotate="cw"):
     path = Path(path)
     client = json.loads((ROOT / "yanshee_client" / "config.example.json").read_text(encoding="utf-8"))
     client["server_url"] = "http://%s:%d" % (ipaddress.IPv4Address(server_ip), port or config["port"])
     client["token"] = config["token"]
     client["camera_index"] = camera_index
     client["frame"] = frame
+    client["rotate"] = rotate
     if web:
         client["audio_enabled"] = False  # trình duyệt phát tiếng
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,13 +37,15 @@ def main():
     parser.add_argument("--web", action="store_true", help="web-UI demo on this machine: no client audio")
     parser.add_argument("--camera-index", type=int, default=0)
     parser.add_argument("--port", type=int, help="server port if started with python -m server --port")
-    parser.add_argument("--frame", choices=("landscape", "portrait"), default="landscape",
-                        help="portrait: crop a centred 3:4 portrait from a 1280x720 webcam (plan B)")
+    parser.add_argument("--frame", choices=("landscape", "portrait", "rotated"), default="landscape",
+                        help="portrait: crop a centred 3:4 portrait from a 1280x720 webcam (plan B); "
+                             "rotated: webcam mounted upright, image turned back to 9:16 like the training videos")
+    parser.add_argument("--rotate", choices=("cw", "ccw"), default="cw", help="turn direction for --frame rotated")
     args = parser.parse_args()
     path = write_client_config(load_or_create(), args.server_ip,
                                WEB_CLIENT_CONFIG_PATH if args.web else CLIENT_CONFIG_PATH,
                                web=args.web, camera_index=args.camera_index, port=args.port,
-                               frame=args.frame)
+                               frame=args.frame, rotate=args.rotate)
     print("Created %s (contains the token; do not share it)" % path)
 
 

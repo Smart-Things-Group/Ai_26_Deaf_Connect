@@ -19,6 +19,7 @@ MAX_FRAME_BYTES = 1000000
 MAX_FRAME_AGE_MS = 500
 MAX_INTEGER = 2 ** 53
 MAX_CONNECTIONS = 32
+DISCARD_LIMIT = 65536  # thân request bị từ chối nhỏ hơn mức này thì đọc bỏ trước khi đóng (tránh RST)
 MAX_PREVIEWS = 4  # luồng ảnh xem trước giữ kết nối lâu: giới hạn riêng để không chiếm hết chỗ của camera và API
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
@@ -179,6 +180,25 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "not_found")
         self._send(200, content_type, path.read_bytes(), cache=False)
 
+    def _discard_small_body(self):
+        """Đọc bỏ thân request nhỏ chưa đọc (ví dụ bị từ chối vì sai token) trước khi đóng kết nối.
+
+        Đóng socket khi còn dữ liệu chưa đọc làm hệ điều hành gửi RST, client thấy lỗi kết nối thay vì câu trả lời.
+        Thân lớn thì vẫn đóng ngay: không để người không có token bắt server đọc nhiều.
+        """
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return
+        if not 0 < size <= DISCARD_LIMIT:
+            return
+        try:
+            self.connection.settimeout(0.5)
+            self.rfile.read(size)
+            self._body_read = True
+        except OSError:
+            pass
+
     def _is_local(self):
         """Máy này, hoặc máy trong mạng được tin cậy (chỉ khi cấu hình --trust-web-network).
 
@@ -225,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
         has_body = self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers
         if has_body and not self._body_read:
             self.close_connection = True
+            self._discard_small_body()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))

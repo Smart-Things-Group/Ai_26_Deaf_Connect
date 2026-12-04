@@ -56,8 +56,8 @@ def check_display():
 
 def check_camera(config):
     """Đọc vài ảnh đúng như CameraWorker (khung ngang 640x480 hoặc cắt khung dọc) và báo cỡ ảnh thật."""
-    from .camera import PROP_HEIGHT, PROP_WIDTH, crop_portrait, open_camera
-    portrait = config.get("frame") == "portrait"
+    from .camera import PROP_HEIGHT, PROP_WIDTH, crop_portrait, open_camera, rotate_upright
+    portrait = config.get("frame") in ("portrait", "rotated")
     capture = open_camera(config["camera_index"])
     try:
         if not capture.isOpened():
@@ -74,6 +74,10 @@ def check_camera(config):
         if image is None:
             raise RuntimeError("camera opened but returned no image")
         got = "{}x{}".format(image.shape[1], image.shape[0])
+        if config.get("frame") == "rotated":
+            out = rotate_upright(image, config.get("rotate", "cw"))
+            return "camera gives {} (sideways), turned {} -> {}x{} (9:16). Check the preview is upright".format(
+                got, config.get("rotate", "cw"), out.shape[1], out.shape[0])
         if portrait:
             if image.shape[1] * 4 < image.shape[0] * 3 or image.shape[0] < 480:
                 raise RuntimeError("camera gives {}, too small or already portrait for the portrait crop".format(got))

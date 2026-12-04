@@ -140,7 +140,9 @@ class RollingRecognizer(Recognizer):
         samples = [s for s in self._samples if start <= s.at]
         region = Region(samples, _ms(sign.last_s), at, "v11_rolling_windows", self._segment_of(sign))
         self.set_outcome("accepted")
-        return Outcome("accepted", sign.label, region, [], {"why": "rolling_windows"})
+        # candidates: [(nhãn, điểm)] trong lúc ký, để AI phiên dịch biết model còn phân vân giữa ký hiệu nào.
+        return Outcome("accepted", sign.label, region, [],
+                       {"why": "rolling_windows", "candidates": self._decoder.candidates(sign.first_s, sign.last_s)})
 
     # ---- Chuyển động ký không ra từ ----
 

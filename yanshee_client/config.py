@@ -13,7 +13,9 @@ DEFAULTS = {
     "speech_max_age_s": 8,
     # "landscape": camera 640x480 như robot. "portrait": lấy ảnh lớn hơn (mặc định 1280x720), cắt vùng dọc 3:4
     # ở giữa rồi đưa về 480x640, cho giống video điện thoại mà model đã học (phương án B, 04-12-2026).
+    # "rotated": webcam dựng DỌC (xoay 90°): xoay ảnh lại thành 720x1280 = 9:16 như video train, gửi 360x640.
     "frame": "landscape",
+    "rotate": "cw",  # chiều xoay ảnh lại khi frame = "rotated": "cw" (theo kim đồng hồ) hoặc "ccw"
     "capture_width": 1280,
     "capture_height": 720,
 }
@@ -54,8 +56,10 @@ def load_config(path):
     _number(config, "send_fps", 1, 30)
     _number(config, "jpeg_quality", 30, 100)
     _number(config, "speech_max_age_s", 1, 60)
-    if config["frame"] not in ("landscape", "portrait"):
-        raise ConfigError('frame must be "landscape" or "portrait"')
+    if config["frame"] not in ("landscape", "portrait", "rotated"):
+        raise ConfigError('frame must be "landscape", "portrait" or "rotated"')
+    if config["rotate"] not in ("cw", "ccw"):
+        raise ConfigError('rotate must be "cw" or "ccw"')
     _number(config, "capture_width", 320, 4096)
     _number(config, "capture_height", 240, 4096)
     if not isinstance(config["audio_enabled"], bool):

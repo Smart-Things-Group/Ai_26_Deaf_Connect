@@ -1,123 +1,86 @@
-/* Theo màn hình "Hội thoại" của app Android; màu lấy từ ProductActivity.java. */
+/* Theo màn hình "Nhận diện ký hiệu" của app Android K12 (Theme.Material.Light, layout dọc mặc định). */
 :root {
-  --bg: #f6f9f7;
-  --card: #ffffff;
-  --soft: #e7f6f2;
-  --line: #e8eeec;
-  --primary: #006368;
-  --ink: #1c3034;
-  --muted: #4c6062;
+  --bg: #fafafa;
+  --ink: #212121;
+  --muted: #757575;
+  --button: #d6d7d7;
+  --accent: #006368;
   --amber: #814808;
-  --amber-bg: #fff3de;
-  --hand: #24c7b7;
-  /* Một đơn vị co giãn theo cả chiều rộng và chiều cao: điện thoại ~1px, màn hình 1920x1080 ~1,08px,
-     để cả trang (camera, ký hiệu, câu) vừa một màn hình. */
+  /* Đơn vị co giãn: điện thoại ~1px, màn hình 1920x1080 ~1,08px, để cả màn hình vừa một trang. */
   --u: clamp(0.85px, min(100vw / 420, 100vh / 1000), 1.6px);
-  font-family: "Google Sans", "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: Roboto, "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: var(--bg); }
-button { font: inherit; cursor: pointer; }
+html, body { margin: 0; height: 100%; background: var(--bg); }
 p { margin: 0; }
 [hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
 
-.phone {
+.screen {
   width: min(100%, calc(560 * var(--u)));
-  min-height: 100vh; margin: 0 auto;
+  height: 100vh; margin: 0 auto;
   display: flex; flex-direction: column;
-  padding: calc(10 * var(--u)) calc(14 * var(--u)) 0;
+  padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u));
 }
 
-/* Thanh trên: hai nút vuông bo góc màu nhạt, tiêu đề ở giữa (như nút ← và ⋮ của app). */
-.topbar { display: flex; align-items: center; gap: calc(14 * var(--u)); padding: calc(4 * var(--u)) 0 calc(14 * var(--u)); }
-.title { flex: 1; min-width: 0; }
-.title h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
-.title p { color: var(--muted); font-size: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.conn.ok { color: var(--primary); }
-.conn.bad { color: var(--amber); font-weight: 600; }
-.square {
-  flex: none; width: calc(56 * var(--u)); height: calc(56 * var(--u)); border: 0; border-radius: calc(16 * var(--u));
-  background: var(--soft); color: var(--primary); box-shadow: 0 1px 3px rgba(28, 48, 52, .18);
-  display: grid; place-items: center;
+.head { display: flex; align-items: flex-start; gap: calc(10 * var(--u)); }
+.titles { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242; line-height: 1.2; }
+.hint { margin-top: calc(4 * var(--u)); color: var(--muted); font-size: calc(16 * var(--u)); line-height: 1.35; }
+.tools { display: flex; gap: calc(6 * var(--u)); }
+.tool {
+  width: calc(40 * var(--u)); height: calc(40 * var(--u)); border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); display: grid; place-items: center;
 }
-.square svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); fill: none; stroke: currentColor;
+.tool svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.square .off, .square[aria-pressed="false"] .on { display: none; }
-.square[aria-pressed="false"] .off { display: inline; }
-.square[aria-pressed="false"] { opacity: .6; }
+.tool .off, .tool[aria-pressed="false"] .on { display: none; }
+.tool[aria-pressed="false"] .off { display: inline; }
 
-/* Thẻ trắng lớn chứa toàn bộ nội dung. */
-.card {
-  background: var(--card); border-radius: calc(22 * var(--u));
-  padding: calc(20 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
-  box-shadow: 0 1px 2px rgba(28, 48, 52, .06);
-}
-.label { margin: calc(16 * var(--u)) 0 calc(8 * var(--u)); color: var(--primary); font-size: calc(20 * var(--u)); font-weight: 700; }
-.label:first-child { margin-top: 0; }
-
+/* Camera chiếm phần lớn màn hình như TextureView có weight 1 trong app. */
 .camera {
-  position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 40vh;
-  border-radius: calc(14 * var(--u)); overflow: hidden; background: #dfe7e5;
-  display: grid; place-items: center;
+  position: relative; flex: 1 1 auto; min-height: calc(200 * var(--u));
+  margin: calc(14 * var(--u)) 0 calc(10 * var(--u));
+  background: #ececec; display: grid; place-items: center; overflow: hidden;
 }
-.camera.portrait { aspect-ratio: 3 / 4; width: auto; margin: 0 auto; height: 40vh; max-height: 40vh; }
 .camera video, .camera img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-  transform: scaleX(-1); background: #11181a;
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1);
 }
 .camera video:not(.on), .camera img:not(.on) { display: none; }
-.camera-empty { color: var(--muted); font-size: calc(17 * var(--u)); padding: 0 calc(16 * var(--u)); text-align: center; }
-
-.hands { margin-top: calc(12 * var(--u)); color: var(--muted); font-size: calc(19 * var(--u)); font-weight: 600; }
-.hands.seen { color: var(--primary); }
-.hands.seen::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em;
-  border-radius: 50%; background: var(--hand); vertical-align: .08em; }
-.hint { color: var(--muted); font-size: calc(15 * var(--u)); line-height: 1.4; margin-top: calc(4 * var(--u)); }
-
-.signs { font-size: calc(21 * var(--u)); font-weight: 600; line-height: 1.5; min-height: 1.5em; }
-.signs .item { animation: pop .25s ease-out; }
-.signs .sep { color: var(--muted); margin: 0 .35em; }
-.signs.pending { color: var(--amber); }
-@keyframes pop { from { opacity: 0; } to { opacity: 1; } }
-
-.soft {
-  display: block; width: 100%; margin-top: calc(12 * var(--u)); padding: calc(14 * var(--u));
-  border: 0; border-radius: calc(16 * var(--u)); background: var(--soft); color: var(--primary);
-  font-size: calc(18 * var(--u)); box-shadow: 0 1px 3px rgba(28, 48, 52, .15);
+.camera-empty { color: var(--muted); font-size: calc(17 * var(--u)); text-align: center; padding: 0 1em; }
+.camera-note {
+  position: absolute; left: calc(8 * var(--u)); top: calc(8 * var(--u)); padding: .35em .7em; border-radius: 4px;
+  background: rgba(255, 255, 255, .9); color: var(--amber); font-size: calc(14 * var(--u)); font-weight: 600;
 }
-.history { margin: calc(8 * var(--u)) 0 0; padding: 0; list-style: none; }
-.history li { display: flex; gap: calc(12 * var(--u)); align-items: baseline; padding: calc(8 * var(--u)) 0;
-  border-top: 1px solid var(--line); font-size: calc(17 * var(--u)); }
-.history time { color: var(--muted); font-size: calc(13 * var(--u)); font-variant-numeric: tabular-nums; }
-.history .tag { margin-left: auto; color: var(--amber); font-size: calc(13 * var(--u)); white-space: nowrap; }
 
-.warn { margin-top: calc(10 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u));
-  background: var(--amber-bg); color: var(--amber); font-weight: 600; font-size: calc(16 * var(--u)); }
-.tentative { margin-top: calc(18 * var(--u)); color: var(--amber); font-size: calc(26 * var(--u)); font-weight: 700; }
+.status { color: var(--muted); font-size: calc(18 * var(--u)); min-height: 1.3em; }
+/* Dòng các từ đã nhận, 24sp như app. */
+.sentence { margin-top: calc(6 * var(--u)); font-size: calc(30 * var(--u)); line-height: 1.25; min-height: 1.25em; }
+.sentence .item { animation: show .25s ease-out; }
+@keyframes show { from { opacity: 0; } to { opacity: 1; } }
 
-.sentence { font-size: calc(44 * var(--u)); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin-top: calc(4 * var(--u)); }
-.sentence.empty { color: #b9c6c3; }
-.source { margin-top: calc(14 * var(--u)); color: var(--amber); font-size: calc(16 * var(--u)); }
+.translate { margin-top: calc(10 * var(--u)); padding-top: calc(8 * var(--u)); border-top: 1px solid #e0e0e0; }
+.translate h2 { margin: 0; font-size: calc(15 * var(--u)); font-weight: 500; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.ai { margin-top: calc(2 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 500; line-height: 1.25; }
+.ai.empty { color: #bdbdbd; }
+.note { margin-top: calc(4 * var(--u)); color: var(--muted); font-size: calc(14 * var(--u)); line-height: 1.4; min-height: 1.4em; }
+.note .fix { color: var(--amber); font-weight: 600; }
 
-/* Nút chính màu xanh đậm, rộng hết khung (như "Dừng và xem câu"). */
-.bottom { margin-top: auto; padding: calc(14 * var(--u)) 0 calc(16 * var(--u)); background: var(--bg); position: sticky; bottom: 0; }
-.primary {
-  display: block; width: 100%; padding: calc(18 * var(--u)); border: 0; border-radius: calc(22 * var(--u));
-  background: var(--primary); color: #fff; font-size: calc(21 * var(--u)); font-weight: 500;
-  box-shadow: 0 2px 6px rgba(0, 99, 104, .3);
+/* Nút Material mặc định: nền xám, chữ in hoa, đổ bóng nhẹ. */
+.android-button {
+  margin-top: calc(12 * var(--u)); width: 100%; padding: calc(14 * var(--u)); border: 0; border-radius: 2px;
+  background: var(--button); color: var(--ink); font-size: calc(17 * var(--u)); font-weight: 500;
+  text-transform: uppercase; letter-spacing: .03em; box-shadow: 0 2px 3px rgba(0, 0, 0, .25);
 }
-.disclaimer { margin-top: calc(8 * var(--u)); color: var(--muted); font-size: calc(12 * var(--u)); text-align: center; }
+.android-button:active { box-shadow: 0 4px 8px rgba(0, 0, 0, .3); }
+.foot { margin-top: calc(6 * var(--u)); color: #9e9e9e; font-size: calc(11 * var(--u)); text-align: center; }
+.conn.ok { color: var(--accent); }
+.conn.bad { color: var(--amber); font-weight: 600; }
 
 .sound-hint {
-  position: fixed; left: 50%; bottom: calc(120 * var(--u)); transform: translateX(-50%);
-  padding: calc(14 * var(--u)) calc(24 * var(--u)); border: 0; border-radius: 999px; background: var(--amber-bg);
-  color: var(--amber); font-size: calc(18 * var(--u)); font-weight: 700; box-shadow: 0 4px 16px rgba(28, 48, 52, .2);
-}
-
-/* Màn hình nằm ngang (màn hình Jetson, laptop): vẫn một cột như điện thoại, camera thấp hơn để câu dịch không bị che. */
-@media (min-aspect-ratio: 1/1) {
-  .camera { max-height: 33vh; }
-  .sentence { font-size: calc(48 * var(--u)); }
+  position: fixed; left: 50%; top: calc(170 * var(--u)); transform: translateX(-50%); z-index: 5;
+  padding: calc(14 * var(--u)) calc(24 * var(--u)); border: 0; border-radius: 999px; background: #fff3de;
+  color: var(--amber); font-size: calc(18 * var(--u)); font-weight: 700; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
 }
