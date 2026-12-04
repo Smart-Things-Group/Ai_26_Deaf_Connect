@@ -309,8 +309,7 @@ def parse_assist_reply(data, words):
     if DOCTOR_AS_SUBJECT.search(text):
         raise Rejected("changed_role")
     text = text[0].upper() + text[1:] + ("" if text[-1] in ".!?" else ".")
-    if confidence == "low" and not text.lower().startswith("có thể"):
-        text = "Có thể: " + text[0].lower() + text[1:]
+    # Không thêm "Có thể:" vào câu (chủ dự án 04-12): mức chắc chắn và chỗ AI sửa hiện ở dòng ghi chú bên dưới câu.
     return AssistResult(text, signs, [declared[n] for n in sorted(declared)], confidence)
 
 

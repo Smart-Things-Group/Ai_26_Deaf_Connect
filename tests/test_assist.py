@@ -39,9 +39,9 @@ class ParseAssistTest(unittest.TestCase):
                                     [word("K01", ("K01", .8)), word("K10", ("K10", .9), start=2000)])
         self.assertEqual((result.text, result.corrections), ("Tôi bị đau bụng.", []))
 
-    def test_low_confidence_is_said_out_loud(self):
+    def test_low_confidence_keeps_the_sentence_and_reports_it_separately(self):
         result = parse_assist_reply(reply("Cần cấp cứu.", ["K03"], [FIX], "low"), EMERGENCY)
-        self.assertEqual(result.text, "Có thể: cần cấp cứu.")
+        self.assertEqual((result.text, result.confidence), ("Cần cấp cứu.", "low"))
 
     def test_every_way_of_breaking_the_template_is_rejected(self):
         cases = {
