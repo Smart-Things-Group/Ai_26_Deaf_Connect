@@ -344,7 +344,7 @@ function addHistory(text, source, words, incomplete, corrections, confidence) {
 
 var lastWordsKey = null;
 
-// Màn hình K12: dòng chữ lớn ghép các từ đã nhận; khối "Phiên dịch" hiện câu AI, chỗ AI đã sửa và ký hiệu gốc.
+// Màn hình K12: dòng chữ lớn ghép các từ đã nhận; khối "Phiên dịch" chỉ hiện câu đã dịch.
 function render() {
   var wordsKey = JSON.stringify(allWords);
   if (wordsKey !== lastWordsKey) {
@@ -364,21 +364,8 @@ function render() {
   var sentence = $("sentence");
   sentence.textContent = last ? last.text : (pending ? "Đang phiên dịch…" : "…");
   sentence.className = "ai" + (last ? "" : " empty");
-  var note = $("source");
-  note.textContent = "";
-  if (!last) return;
-  (last.corrections || []).forEach(function (c) {
-    var fix = document.createElement("span");
-    fix.className = "fix";
-    fix.textContent = "AI sửa: " + c.from + " → " + c.to;
-    note.appendChild(fix);
-    note.appendChild(document.createTextNode((c.reason ? " (" + c.reason + ")" : "") + " · "));
-  });
-  var parts = [SOURCES[last.source] || ""];
-  if (last.words.length) parts.push("ký hiệu gốc: " + last.words.join(", "));
-  if (last.confidence === "low") parts.push("AI chưa chắc chắn");
-  if (last.incomplete) parts.push("có thể thiếu ký hiệu");
-  note.appendChild(document.createTextNode(parts.filter(Boolean).join(" · ")));
+  // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
+  $("source").textContent = last && last.incomplete ? "Có thể thiếu ký hiệu" : "";
 }
 
 // ---------- âm thanh ----------

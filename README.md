@@ -174,11 +174,11 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
   thành 9:16 như video train và gửi 360x640; server đổi khung với hệ số 1. Ảnh ngược đầu: `ROTATE=ccw`. Webcam còn để ngang: `FRAME=portrait`.
   Đã thử trên laptop bằng clip xoay nghiêng: client 26 ảnh/s, 3/3 từ đúng.
 - **Giao diện** theo màn hình "Nhận diện ký hiệu" của app Android K12 (không có "Dự đoán tạm"): tiêu đề, hướng dẫn, camera lớn,
-  trạng thái, dòng các từ đã nhận, khối "Phiên dịch" (câu AI, chỗ AI sửa, ký hiệu gốc), nút XOÁ.
+  trạng thái, dòng các từ đã nhận, khối "Phiên dịch" (chỉ câu đã dịch, không ghi AI sửa hay can thiệp), nút XOÁ.
 - **AI phiên dịch `--llm assist`** (mặc định trong script): gửi kèm 3 ứng viên mỗi từ, các cặp hay nhầm, 3 câu trước. AI được sửa một ký
   hiệu sang ứng viên của chính vị trí đó (khai báo, có lý do), được đổi thứ tự câu cho tự nhiên; bị loại nếu thêm/bớt ký hiệu, dùng nhãn
   ngoài ứng viên, sửa ký hiệu model chắc ≥ 0,9, hoán đổi giả làm sửa, thêm người/phủ định, thiếu ký hiệu, hoặc coi bác sĩ là người bệnh.
-  Câu AI hiện nguyên văn (không thêm "Có thể:", 04-12); mức chắc chắn và chỗ AI sửa ở dòng ghi chú dưới câu. Chờ tối đa 9 s, quá hạn dùng câu mẫu. Gemini thật 10 lượt: 5 dùng được (trước khi sửa
+  Câu hiện nguyên văn, giao diện không ghi AI sửa hay can thiệp (04-12); chỗ sửa và mức chắc chắn chỉ có trong logs/recognized.csv. Chờ tối đa 9 s, quá hạn dùng câu mẫu. Gemini thật 10 lượt: 5 dùng được (trước khi sửa
   kiểm tra vai trò bác sĩ), có lần 503 quá tải hoặc 8–10 s. Test: `tests/test_assist.py`. `--llm strict` giữ cách cũ.
 - **Nhật ký trên Jetson:** `tail -f logs/recognized.csv` (giờ, từ, 3 ứng viên, câu, nguồn, mức chắc của AI, chỗ AI sửa).
 - **Kiểm tra nhãn:** `.venv/bin/python -m server.tools.check_labels` (04-12 trên laptop: PASS, ONNX 17/17 tensor đối chiếu).
