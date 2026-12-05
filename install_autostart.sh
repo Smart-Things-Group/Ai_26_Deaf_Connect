@@ -7,7 +7,7 @@
 #
 #   sudo ./install_autostart.sh            cài (chạy ./setup_jetson.sh trước)
 #   sudo ./install_autostart.sh --remove   gỡ tự chạy (giữ cấu hình WiFi DeafConnect và code)
-# Tuỳ chọn: SCANNER=v11|v11_hands80, FRAME=rotated|portrait|landscape, ROTATE=cw|ccw, CAMERA_INDEX=0, PORT=8090
+# Tuỳ chọn: SCANNER=v11|v11_hands80|v11_class, FRAME=rotated|portrait|landscape, ROTATE=cw|ccw, CAMERA_INDEX=0, PORT=8090
 #   FRAME=rotated (mặc định, quyết định 04-12): webcam DỰNG DỌC, ảnh xoay lại thành 9:16 như video train.
 #   Ảnh trên màn hình bị ngược đầu thì cài lại với ROTATE=ccw. Webcam chưa dựng dọc thì dùng FRAME=portrait.
 set -euo pipefail

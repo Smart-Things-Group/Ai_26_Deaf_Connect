@@ -43,11 +43,19 @@ class DecoderConfig:
     release: int = RELEASE
     min_hand_fraction: float = 0.0
     max_length_s: float = LENGTHS_S[-1]
+    # Ngưỡng riêng: (("K10", .5), ...). Lớp không có trong đây dùng threshold. V11: rỗng (0,7 cho mọi lớp).
+    class_thresholds: tuple = ()
     name: str = field(default="v11_locked", compare=False)
 
     def __post_init__(self):
         if self.mode not in MODES:
             raise ValueError("unknown decoder mode %r" % self.mode)
+        for label, value in self.class_thresholds:
+            if not (isinstance(label, str) and label.startswith("K") and 0.0 < float(value) <= 1.0):
+                raise ValueError("invalid class threshold %r=%r" % (label, value))
+
+    def threshold_for(self, label):
+        return dict(self.class_thresholds).get(label, self.threshold)
 
 
 LOCKED = DecoderConfig()
@@ -56,7 +64,13 @@ LOCKED = DecoderConfig()
 # trên chính dữ liệu đó: đúng 225|228/299 (15|30 ảnh/s), UNKNOWN thành từ 10|9/210.
 # Chỉ bật để so trực tiếp khi ký thật. Xem docs/evidence/scanner_reselect_2026_12_04/result.md.
 V11_HANDS80 = DecoderConfig(min_hand_fraction=.8, name="v11_hands80_experimental")
-SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80}
+# Ứng viên THỬ (05-12-2026), KHÔNG ĐẠT tiêu chí: ngưỡng riêng từng lớp, chọn trên cả 5 người.
+# Lồng nhau theo người: đúng 248|245/299 (V11 204|197) nhưng UNKNOWN thành từ 13|13/210 (> 10) và nhầm 14|17 (> 15).
+# Chỉ bật để so trực tiếp khi ký thật. Xem docs/evidence/class_threshold_2026_12_05/result.md.
+V11_CLASS = DecoderConfig(class_thresholds=(("K01", .4), ("K02", .4), ("K03", .6), ("K04", .6), ("K06", .6),
+                                            ("K07", .5), ("K08", .5), ("K09", .4), ("K10", .4)),
+                          name="v11_class_experimental")
+SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80, "v11_class": V11_CLASS}
 
 
 def to_training_view(values, width, height):
@@ -204,7 +218,9 @@ class RollingDecoder:
         self._last_scores = mean
         best = int(mean.argmax())
         self.last_best = self._signs[best]
-        return (self._signs[best] if mean[best] >= self.config.threshold else None), float(mean[best])
+        # Chỉ ký hiệu điểm cao nhất được xét, theo ngưỡng của chính nó; không lùi xuống ký hiệu thứ hai có ngưỡng thấp hơn.
+        label = self._signs[best]
+        return (label if mean[best] >= self.config.threshold_for(label) else None), float(mean[best])
 
     def candidates(self, first_s, last_s, count=3):
         """Ứng viên cho một từ đã hiện: điểm gộp trung bình của các bước từ first_s tới last_s, cao nhất trước.

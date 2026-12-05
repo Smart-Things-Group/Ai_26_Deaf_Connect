@@ -198,6 +198,27 @@ class ScannerChoiceTest(unittest.TestCase):
         from server.recognition.rolling_decoder import LOCKED, SCANNERS
         self.assertIs(SCANNERS["v11"], LOCKED)
         self.assertEqual(SCANNERS["v11_hands80"], replace(LOCKED, min_hand_fraction=.8))
+        self.assertEqual(LOCKED.class_thresholds, ())
+        # Ứng viên ngưỡng theo lớp: đúng bộ chọn trên cả 5 người (docs/evidence/class_threshold_2026_12_05).
+        self.assertEqual(SCANNERS["v11_class"], replace(LOCKED, class_thresholds=(
+            ("K01", .4), ("K02", .4), ("K03", .6), ("K04", .6), ("K06", .6), ("K07", .5), ("K08", .5), ("K09", .4),
+            ("K10", .4))))
+
+    def test_class_threshold_applies_only_to_the_top_sign(self):
+        import numpy as np
+        from server.recognition.rolling_decoder import DecoderConfig, RollingDecoder
+        labels = tuple("K%02d" % i for i in range(1, 13)) + ("UNKNOWN",)
+        p = np.zeros(13)
+        p[9], p[0] = .55, .30  # K10 cao nhất nhưng dưới 0,7
+        scores = [(.4, p, 1.0)]
+        self.assertIsNone(RollingDecoder(None, labels)._label(scores)[0])
+        low = DecoderConfig(class_thresholds=(("K10", .5),))
+        self.assertEqual(RollingDecoder(None, labels, config=low)._label(scores)[0], "K10")
+        # K01 có ngưỡng thấp nhưng không phải cao nhất: không lùi xuống K01.
+        other = DecoderConfig(class_thresholds=(("K01", .2),))
+        self.assertIsNone(RollingDecoder(None, labels, config=other)._label(scores)[0])
+        with self.assertRaises(ValueError):
+            DecoderConfig(class_thresholds=(("K10", 1.5),))
 
 
 if __name__ == "__main__":

@@ -139,6 +139,14 @@ Test: `tests/test_portrait.py` (cắt khung, client, cấu hình, server nhận 
 Qua toàn bộ đường server: đúng 225|228/299, nhận nhầm 10|9/210, nhầm từ khác 11|14 (V11: 10|10). Chỉ bật để so trực tiếp khi ký thật.
 Bộ quét nay nhận cấu hình (`DecoderConfig` trong `server/recognition/rolling_decoder.py`); mặc định đúng V11 đã khoá.
 
+## Ngưỡng riêng cho từng lớp (05-12-2026): KHÔNG ĐẠT, giữ V11, thêm ứng viên thử
+
+Tiêu chí chốt trước, cùng bản ghi và cách chấm lồng nhau như phương án A
+([evidence](docs/evidence/class_threshold_2026_12_05/result.md)): đúng 204|197 → **248|245**/299, nhưng động tác thường
+thành từ **13|13/210 (6,2%)** vượt trần 5%, nhầm sang từ khác 14|**17** (giới hạn 15). Phần vượt gần như do video UNKNOWN của S04.
+Chủ dự án chọn giữ V11 và thêm ứng viên thử `SCANNER=v11_class` (ngưỡng chọn trên cả 5 người: K01, K02, K09, K10 = 0,4;
+K07, K08 = 0,5; K03, K04, K06 = 0,6; K05, K11, K12 = 0,7). Chỉ bật để so trực tiếp khi ký thật.
+
 ## Đưa lên git
 
 Đưa **cả thư mục `jetson/`** (khoảng 185 file, 40 MB, file lớn nhất 8,6 MB, không cần Git LFS). `.gitignore` đã loại:
@@ -164,7 +172,7 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
   thì tạm tắt DeafConnect vài giây để nối, thất bại thì bật lại và 5 phút sau mới thử lại; không có WiFi thì giữ DeafConnect.
 - Server và camera là dịch vụ systemd (`deafconnect-server`, `deafconnect-camera`), tự chạy lại khi lỗi. Đổi WiFi không cần khởi động lại server.
 - Màn hình Jetson: `kiosk.sh` mở Firefox toàn màn hình khi đăng nhập desktop, chờ server sẵn sàng, Firefox đóng thì mở lại.
-- Tuỳ chọn khi cài: `SCANNER=v11_hands80`, `FRAME=landscape`, `CAMERA_INDEX=1`. Gỡ: `sudo bash install_autostart.sh --remove`.
+- Tuỳ chọn khi cài: `SCANNER=v11_hands80` hoặc `SCANNER=v11_class`, `FRAME=landscape`, `CAMERA_INDEX=1`. Gỡ: `sudo bash install_autostart.sh --remove`.
 - Đã cài tự chạy thì không dùng `start_demo.sh` (trùng cổng 8090); dừng tạm: `sudo systemctl stop deafconnect-server deafconnect-camera`.
 - Logic WiFi đã thử bằng lệnh giả lập: 10 tình huống theo kênh + 7 tình huống canh chừng + gọi từ NetworkManager/khởi động. **Chưa chạy trên Jetson.**
 
