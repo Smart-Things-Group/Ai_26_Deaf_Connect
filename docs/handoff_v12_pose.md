@@ -112,6 +112,9 @@ Cộng thêm kiểm tra ký thật trên Jetson bằng `python -m server.tools.s
 ## 6. Cạm bẫy đã gặp
 
 - Windows: in tiếng Việt cần `PYTHONIOENCODING=utf-8`; `python -I` bỏ qua biến này → ghi ra file.
+- **Ghi file tiếng Việt luôn bằng UTF-8** (Python `open(..., "w", encoding="utf-8")`; PowerShell `Set-Content`/`Out-File -Encoding utf8`).
+  PowerShell 5.1 mặc định ghi ANSI và biến chữ có dấu thành "?" vĩnh viễn (đã xảy ra với result.md bước 1). Đọc lại file sau khi ghi.
+- Không đưa vào git: `frames/` landmark (hàng chục MB) và file `.task` tải về; chỉ ghi SHA256 và lệnh tạo lại.
 - Viết script bằng heredoc: không dùng `EOF` nếu nội dung có chữ EOF (dùng `PYEOF`); `\n` trong chuỗi Python sinh từ shell dễ thành
   xuống dòng thật.
 - Git autocrlf làm sai SHA256 file có kiểm tra → `.gitattributes` đặt `-text` cho model/fixture; thêm file model mới vào đó.
@@ -128,3 +131,15 @@ Cộng thêm kiểm tra ký thật trên Jetson bằng `python -m server.tools.s
   chiều quan sát được (`CONFUSIONS` trong `server/language/gemini.py` đang ghi K01/K10 hai chiều).
 - Loa HDMI Jetson chưa có tiếng (chủ dự án xử lý sau).
 - Lệnh vận hành Jetson: `jetson/README.md` mục "Cài một lần, bật máy là chạy"; log: `journalctl -u deafconnect-server -f`.
+
+## 8. Tiến độ
+
+**Bước 1 (05-12-2026), khả thi:** trích 427/427 video (299 SIGN + 128 UNKNOWN; mỗi tốc độ chấm 210 lượt UNKNOWN vì một video
+UNKNOWN nằm ở nhiều fold). Vai thấy 100% frame SIGN ở 5 người × 3 khung; khuỷu 96,9–100%; mũi, tai 100%. Laptop tay + Pose Lite
+p50 29,9 ms (~32 lượt/s). Jetson NOT_RUN (SSH không phản hồi). Bằng chứng: [pose_feasibility](evidence/pose_feasibility_2026_12_05/).
+**`result.md` ở đó bị mất dấu tiếng Việt (ký tự đã thành "?" thật, không khôi phục được): viết lại từ `report.json`, `benchmark.json`.**
+
+**Chủ dự án duyệt (05-12-2026): đủ điều kiện train.** Tiền xử lý, ba nhánh A0/A1/A2, cách chấm và tiêu chí ĐẠT đã chốt trước trong
+[v12_pose_train_2026_12_05/criteria.md](evidence/v12_pose_train_2026_12_05/criteria.md). Làm theo thứ tự: kiểm tra Pose bằng mắt
+(mục 0.1) → tiền xử lý → train A0, kiểm tra A0 khớp V11 → train A1, A2 → chấm → `result.md` → dừng báo cáo.
+Song song: đo tốc độ Jetson khi chủ dự án bật máy và gửi IP. Không bước nào ở trên được đổi tiêu chí.
