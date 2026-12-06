@@ -43,5 +43,14 @@
     "skipped_sign": 0,
     "skipped_unknown": 14,
     "sha256": "f9b0f76d9856d9e4afea386c4aefe232fc32cc6eb99ff866f66297cb1c969ca3"
+  },
+  {
+    "fold": "FINAL",
+    "samples": 6675,
+    "A0_exact": true,
+    "skipped_no_shoulders": 18,
+    "skipped_sign": 0,
+    "skipped_unknown": 18,
+    "sha256": "e5baacda8360d9beb267944ed0f1e56803e314c2239664858d23222db4b76231"
   }
 ]
