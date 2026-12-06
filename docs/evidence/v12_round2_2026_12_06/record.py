@@ -63,7 +63,7 @@ class RecordingDecoder(rd.RollingDecoder):
 
 
 def record(job):
-    variant, view, fold, limit = job
+    variant, view, fold, limit, mirror2, out_dir = job
     torch.set_num_threads(1)
     models = {}
     for arm in ARMS:
@@ -116,7 +116,7 @@ def record(job):
                 if f is None:
                     return None
                 p = run(arm, f)
-                if two_handed(base):
+                if mirror2 and two_handed(base):
                     oxy, oseen = mirror_pose(xy, seen, swap)
                     q = run(arm, make(mirror(base), oxy, oseen, ok))
                     if q[:12].max() > p[:12].max():
@@ -170,7 +170,7 @@ def record(job):
                             lengths=np.array(lengths, np.float32),
                             probs=np.array(probs, np.float32).reshape(-1, len(ARMS), 13),
                             hands=np.array(hand, np.float32)))
-    dest = HERE / "records"
+    dest = Path(out_dir)
     dest.mkdir(exist_ok=True)
     name = f"{variant}__{('portrait_crop', 'rotated')[view]}__{fold}" + ("_smoke" if limit else "")
     meta_rows = [{k: v for k, v in r.items() if k not in ("steps", "lengths", "probs", "hands")} for r in out]
@@ -187,8 +187,10 @@ if __name__ == "__main__":
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--variants", default="base,zoom_080,zoom_120,shift_left,shift_right")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--no-two-hand-mirror", action="store_true")  # v12_round3 criteria
+    ap.add_argument("--out", default=str(HERE / "records"))
     args = ap.parse_args()
-    jobs = [(v, view, fold, args.limit) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
+    jobs = [(v, view, fold, args.limit, not args.no_two_hand_mirror, args.out) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
     with ProcessPoolExecutor(args.jobs) as pool:
         for name, n in pool.map(record, jobs):
             print(json.dumps({"file": name, "videos": n}), flush=True)

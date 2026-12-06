@@ -46,7 +46,7 @@ class PoseDecoder(rd.RollingDecoder):
 
 
 def score_fold(job):
-    arm,fold,view,limit,variant=job
+    arm,fold,view,limit,variant,mirror2=job  # mirror2=False: bỏ chấm hai chiều khi ký hai tay (v12_round3 criteria)
     torch.set_num_threads(1)
     size=SIZES[arm]
     ck=torch.load(HERE/'checkpoints'/f'{arm}__41__{fold}.pt',map_location='cpu',weights_only=True)
@@ -90,7 +90,7 @@ def score_fold(job):
                 base=canonical(x);flipped=not np.array_equal(base,x)
                 if arm=='A0':
                     p=run(base)
-                    if two_handed(base):
+                    if mirror2 and two_handed(base):
                         q=run(mirror(base))
                         if q[:12].max()>p[:12].max():p=q
                     return p
@@ -102,7 +102,7 @@ def score_fold(job):
                 f=make(base,xy,seen,ok)
                 if f is None:return None
                 p=run(f)
-                if two_handed(base):
+                if mirror2 and two_handed(base):
                     other_xy,other_seen=mirror_pose(xy,seen,swap)
                     other=make(mirror(base),other_xy,other_seen,ok)
                     q=run(other)
@@ -153,9 +153,9 @@ def summarize(rows):
 
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('arms',nargs='+',choices=SIZES);ap.add_argument('--view',choices=['crop','rotated','both'],default='both');ap.add_argument('--jobs',type=int,default=5);ap.add_argument('--limit',type=int);ap.add_argument('--variant',choices=['base','zoom_080','zoom_120','shift_left','shift_right'],default='base');ap.add_argument('--output');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('arms',nargs='+',choices=SIZES);ap.add_argument('--view',choices=['crop','rotated','both'],default='both');ap.add_argument('--jobs',type=int,default=5);ap.add_argument('--limit',type=int);ap.add_argument('--variant',choices=['base','zoom_080','zoom_120','shift_left','shift_right'],default='base');ap.add_argument('--output');ap.add_argument('--no-two-hand-mirror',action='store_true');args=ap.parse_args()
     views=range(2) if args.view=='both' else ([0] if args.view=='crop' else [1])
-    jobs=[(arm,fold,view,args.limit,args.variant) for arm in args.arms for view in views for fold in old.v.PEOPLE]
+    jobs=[(arm,fold,view,args.limit,args.variant,not args.no_two_hand_mirror) for arm in args.arms for view in views for fold in old.v.PEOPLE]
     with ProcessPoolExecutor(args.jobs) as pool:
         rows=[r for part in pool.map(score_fold,jobs) for r in part]
     report={'summary':summarize(rows),'per_video':rows,'mediapipe':'0.10.31'}
