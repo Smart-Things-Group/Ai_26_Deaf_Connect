@@ -1,0 +1,7 @@
+{
+  "name": "A4__41__S01",
+  "samples": 5336,
+  "train_accuracy": 1.0,
+  "guard_97_percent": true,
+  "sha256": "fdbcaa75a607df6ba98e9e42ec5fa584420b58b2077ab938b8caa8e97abc720c"
+}

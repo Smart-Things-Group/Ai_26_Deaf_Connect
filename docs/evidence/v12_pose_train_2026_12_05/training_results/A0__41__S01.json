@@ -1,0 +1,9 @@
+{
+  "name": "A0__41__S01",
+  "samples": 5348,
+  "train_accuracy": 1.0,
+  "guard_97_percent": true,
+  "sha256": "ccda6c7cba553207b2d83edf3be1071fa828552e15f6d44169d4c0073bfaf640",
+  "v11_state_exact": true,
+  "v11_max_abs_delta": 0.0
+}

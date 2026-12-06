@@ -1,0 +1,50 @@
+{
+ "S01": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1531,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ },
+ "S02": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1572,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ },
+ "S03": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1549,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ },
+ "S04": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1701,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ },
+ "S05": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1564,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ },
+ "FINAL": {
+  "A0_same": true,
+  "A1_same": true,
+  "shoulder_flag_before": 0.1591,
+  "shoulder_flag_after": 1.0,
+  "shoulder_coords_zero_after": 0.0,
+  "finite": true
+ }
+}

@@ -134,6 +134,18 @@ Cộng thêm kiểm tra ký thật trên Jetson bằng `python -m server.tools.s
 
 ## 8. Tiến độ
 
+**Vòng 2 (chủ dự án duyệt 06-12-2026):** vòng 1 trên khung cơ bản: A0 = V11 (204|196); A1 tay theo vai đúng 229–236 nhưng
+cử động thường thành từ 15–21/210, nhầm 22–27; A2 đúng 199–201, cử động thường 13–15, nhầm 16–21 → **A2 KHÔNG ĐẠT, server giữ V11**.
+Hướng duyệt "A1 làm nền + tối ưu chung": chọn CÙNG LÚC {A1, A2, A3, gộp A1+A2, A1+A3, A1+A2+A3} × {ngưỡng chung, ngưỡng từng lớp}
+bằng đánh giá lồng nhau theo người (trần chặt 3,5% khi chọn); tiêu chí ĐẠT giữ nguyên. Thứ tự: hoàn tất biến thể vị trí và A3,
+`result.md` vòng 1; làm rõ cửa sổ bị bỏ vì không có vai có nằm trong lúc ký không; ghi điểm cửa sổ (như `record.py`); ghi
+`docs/evidence/v12_round2_<ngày>/criteria.md` TRƯỚC khi giải mã lại; giải mã, `result.md` vòng 2, DỪNG. Song song: chủ dự án quay
+thêm UNKNOWN dễ gây nhầm và 1–2 người ký mới làm bộ kiểm tra độc lập.
+
+**Sau addendum 05-12:** chủ dự án đã chấp nhận kiểm tra Pose bằng mắt, cho thêm A3 chỉ báo cáo và Full chỉ ghi lại. Đã đo Full/Lite trên đúng 120 ảnh: cả hai còn 2/60 frame nguồn lệch khuỷu; Lite p50/p95 12,71/14,87 ms, Full 17,16/22,77 ms. Hiện dừng để làm rõ cách resample Pose ngoài vai (198/299 đoạn SIGN dưới 30 frame), theo yêu cầu không tự quyết khi tiêu chí chưa rõ. Chưa tiền xử lý/train. Xem [báo cáo cập nhật](evidence/v12_pose_train_2026_12_05/result.md) và [addendum](evidence/v12_pose_train_2026_12_05/criteria_addendum_2026_12_05.md). Các đoạn dưới đây giữ lịch sử.
+
+**Kiểm tra bằng mắt sau bàn giao:** đã viết lại báo cáo khả thi UTF-8; xem 60 frame nguồn ở hai khung. S01–S05 không thấy lệch rõ trong 50 frame mẫu, nhưng UNKNOWN có hai frame cùng U-A bị lệch khuỷu. Đã dừng trước tiền xử lý/train để báo theo mục 0.1; xem [kết quả và ảnh minh chứng](evidence/v12_pose_train_2026_12_05/result.md). `criteria.md` giữ nguyên hash; A0/A1/A2 chưa chạy.
+
 **Bước 1 (05-12-2026), khả thi:** trích 427/427 video (299 SIGN + 128 UNKNOWN; mỗi tốc độ chấm 210 lượt UNKNOWN vì một video
 UNKNOWN nằm ở nhiều fold). Vai thấy 100% frame SIGN ở 5 người × 3 khung; khuỷu 96,9–100%; mũi, tai 100%. Laptop tay + Pose Lite
 p50 29,9 ms (~32 lượt/s). Jetson NOT_RUN (SSH không phản hồi). Bằng chứng: [pose_feasibility](evidence/pose_feasibility_2026_12_05/).
