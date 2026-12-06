@@ -1,0 +1,975 @@
+{
+ "chosen": {
+  "S01": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.5,
+    "K02": 0.4,
+    "K03": 0.7,
+    "K04": 0.5,
+    "K05": 0.5,
+    "K06": 0.5,
+    "K07": 0.7,
+    "K08": 0.4,
+    "K09": 0.4,
+    "K10": 0.5,
+    "K11": 0.4,
+    "K12": 0.7
+   }
+  },
+  "S02": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.5,
+    "K02": 0.5,
+    "K03": 0.7,
+    "K04": 0.5,
+    "K05": 0.5,
+    "K06": 0.4,
+    "K07": 0.7,
+    "K08": 0.6,
+    "K09": 0.4,
+    "K10": 0.5,
+    "K11": 0.5,
+    "K12": 0.7
+   }
+  },
+  "S03": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.5,
+    "K02": 0.4,
+    "K03": 0.7,
+    "K04": 0.5,
+    "K05": 0.5,
+    "K06": 0.4,
+    "K07": 0.7,
+    "K08": 0.6,
+    "K09": 0.4,
+    "K10": 0.5,
+    "K11": 0.4,
+    "K12": 0.7
+   }
+  },
+  "S04": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.6,
+    "K02": 0.4,
+    "K03": 0.7,
+    "K04": 0.5,
+    "K05": 0.7,
+    "K06": 0.5,
+    "K07": 0.7,
+    "K08": 0.7,
+    "K09": 0.7,
+    "K10": 0.5,
+    "K11": 0.4,
+    "K12": 0.7
+   }
+  },
+  "S05": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.5,
+    "K02": 0.4,
+    "K03": 0.7,
+    "K04": 0.7,
+    "K05": 0.5,
+    "K06": 0.4,
+    "K07": 0.7,
+    "K08": 0.6,
+    "K09": 0.4,
+    "K10": 0.5,
+    "K11": 0.4,
+    "K12": 0.7
+   }
+  },
+  "ALL": {
+   "models": [
+    "A5"
+   ],
+   "thresholds": {
+    "K01": 0.5,
+    "K02": 0.4,
+    "K03": 0.7,
+    "K04": 0.5,
+    "K05": 0.5,
+    "K06": 0.4,
+    "K07": 0.7,
+    "K08": 0.6,
+    "K09": 0.4,
+    "K10": 0.5,
+    "K11": 0.4,
+    "K12": 0.7
+   }
+  }
+ },
+ "nested": {
+  "base": {
+   "portrait_crop|15": {
+    "nested": {
+     "n": 299,
+     "correct": 273,
+     "wrong": 10,
+     "correct_K01": 18,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 24,
+     "correct_K08": 21,
+     "correct_K09": 20,
+     "correct_K10": 25,
+     "correct_K11": 19,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 5
+    },
+    "v11": {
+     "n": 299,
+     "correct": 204,
+     "wrong": 10,
+     "correct_K01": 9,
+     "correct_K02": 12,
+     "correct_K03": 24,
+     "correct_K04": 23,
+     "correct_K07": 21,
+     "correct_K06": 23,
+     "correct_K05": 9,
+     "correct_K08": 17,
+     "correct_K09": 16,
+     "correct_K10": 13,
+     "correct_K11": 13,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 7
+    }
+   },
+   "portrait_crop|30": {
+    "nested": {
+     "n": 299,
+     "correct": 272,
+     "wrong": 10,
+     "correct_K01": 19,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 25,
+     "correct_K07": 25,
+     "correct_K06": 24,
+     "correct_K05": 23,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 23,
+     "unk_n": 210,
+     "unk": 5
+    },
+    "v11": {
+     "n": 299,
+     "correct": 196,
+     "wrong": 10,
+     "correct_K01": 11,
+     "correct_K02": 13,
+     "correct_K03": 25,
+     "correct_K04": 20,
+     "correct_K07": 20,
+     "correct_K06": 22,
+     "correct_K05": 8,
+     "correct_K08": 17,
+     "correct_K09": 12,
+     "correct_K10": 13,
+     "correct_K11": 11,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 7
+    }
+   },
+   "rotated|15": {
+    "nested": {
+     "n": 299,
+     "correct": 273,
+     "wrong": 10,
+     "correct_K01": 18,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 25,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 24,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 25,
+     "correct_K11": 19,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 6
+    },
+    "v11": {
+     "n": 299,
+     "correct": 208,
+     "wrong": 10,
+     "correct_K01": 9,
+     "correct_K02": 15,
+     "correct_K03": 24,
+     "correct_K04": 22,
+     "correct_K07": 20,
+     "correct_K06": 22,
+     "correct_K05": 10,
+     "correct_K08": 17,
+     "correct_K09": 18,
+     "correct_K10": 13,
+     "correct_K11": 14,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 7
+    }
+   },
+   "rotated|30": {
+    "nested": {
+     "n": 299,
+     "correct": 272,
+     "wrong": 12,
+     "correct_K01": 19,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 23,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 23,
+     "unk_n": 210,
+     "unk": 6
+    },
+    "v11": {
+     "n": 299,
+     "correct": 200,
+     "wrong": 8,
+     "correct_K01": 11,
+     "correct_K02": 13,
+     "correct_K03": 25,
+     "correct_K04": 21,
+     "correct_K07": 21,
+     "correct_K06": 22,
+     "correct_K05": 7,
+     "correct_K08": 18,
+     "correct_K09": 13,
+     "correct_K10": 14,
+     "correct_K11": 11,
+     "correct_K12": 24,
+     "unk_n": 210,
+     "unk": 7
+    }
+   }
+  },
+  "zoom_080": {
+   "portrait_crop|15": {
+    "nested": {
+     "n": 299,
+     "correct": 263,
+     "wrong": 9,
+     "correct_K01": 12,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 25,
+     "correct_K05": 20,
+     "correct_K08": 23,
+     "correct_K09": 20,
+     "correct_K10": 23,
+     "correct_K11": 19,
+     "correct_K12": 22
+    },
+    "v11": {
+     "n": 299,
+     "correct": 181,
+     "wrong": 7,
+     "correct_K01": 5,
+     "correct_K02": 15,
+     "correct_K03": 23,
+     "correct_K04": 21,
+     "correct_K07": 21,
+     "correct_K06": 23,
+     "correct_K05": 2,
+     "correct_K08": 11,
+     "correct_K09": 15,
+     "correct_K10": 14,
+     "correct_K11": 11,
+     "correct_K12": 20
+    }
+   },
+   "portrait_crop|30": {
+    "nested": {
+     "n": 299,
+     "correct": 260,
+     "wrong": 13,
+     "correct_K01": 12,
+     "correct_K02": 22,
+     "correct_K03": 25,
+     "correct_K04": 25,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 22,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 23,
+     "correct_K11": 19,
+     "correct_K12": 22
+    },
+    "v11": {
+     "n": 299,
+     "correct": 171,
+     "wrong": 4,
+     "correct_K01": 5,
+     "correct_K02": 16,
+     "correct_K03": 23,
+     "correct_K04": 18,
+     "correct_K07": 20,
+     "correct_K06": 23,
+     "correct_K05": 1,
+     "correct_K08": 11,
+     "correct_K09": 11,
+     "correct_K10": 13,
+     "correct_K11": 10,
+     "correct_K12": 20
+    }
+   },
+   "rotated|15": {
+    "nested": {
+     "n": 299,
+     "correct": 264,
+     "wrong": 8,
+     "correct_K01": 13,
+     "correct_K02": 24,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 25,
+     "correct_K05": 18,
+     "correct_K08": 23,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 22
+    },
+    "v11": {
+     "n": 299,
+     "correct": 182,
+     "wrong": 6,
+     "correct_K01": 6,
+     "correct_K02": 14,
+     "correct_K03": 23,
+     "correct_K04": 21,
+     "correct_K07": 20,
+     "correct_K06": 22,
+     "correct_K05": 1,
+     "correct_K08": 11,
+     "correct_K09": 15,
+     "correct_K10": 16,
+     "correct_K11": 13,
+     "correct_K12": 20
+    }
+   },
+   "rotated|30": {
+    "nested": {
+     "n": 299,
+     "correct": 262,
+     "wrong": 9,
+     "correct_K01": 14,
+     "correct_K02": 23,
+     "correct_K03": 25,
+     "correct_K04": 25,
+     "correct_K07": 25,
+     "correct_K06": 24,
+     "correct_K05": 18,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 172,
+     "wrong": 5,
+     "correct_K01": 5,
+     "correct_K02": 16,
+     "correct_K03": 23,
+     "correct_K04": 19,
+     "correct_K07": 21,
+     "correct_K06": 23,
+     "correct_K05": 0,
+     "correct_K08": 11,
+     "correct_K09": 11,
+     "correct_K10": 14,
+     "correct_K11": 9,
+     "correct_K12": 20
+    }
+   }
+  },
+  "zoom_120": {
+   "portrait_crop|15": {
+    "nested": {
+     "n": 299,
+     "correct": 255,
+     "wrong": 33,
+     "correct_K01": 9,
+     "correct_K02": 24,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 24,
+     "correct_K05": 20,
+     "correct_K08": 23,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 19,
+     "correct_K12": 25
+    },
+    "v11": {
+     "n": 299,
+     "correct": 129,
+     "wrong": 43,
+     "correct_K01": 8,
+     "correct_K02": 11,
+     "correct_K03": 24,
+     "correct_K04": 22,
+     "correct_K07": 23,
+     "correct_K06": 24,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 1,
+     "correct_K10": 1,
+     "correct_K11": 15,
+     "correct_K12": 0
+    }
+   },
+   "portrait_crop|30": {
+    "nested": {
+     "n": 299,
+     "correct": 251,
+     "wrong": 38,
+     "correct_K01": 9,
+     "correct_K02": 24,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 24,
+     "correct_K05": 20,
+     "correct_K08": 21,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 19,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 130,
+     "wrong": 42,
+     "correct_K01": 8,
+     "correct_K02": 11,
+     "correct_K03": 25,
+     "correct_K04": 23,
+     "correct_K07": 23,
+     "correct_K06": 23,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 1,
+     "correct_K10": 1,
+     "correct_K11": 15,
+     "correct_K12": 0
+    }
+   },
+   "rotated|15": {
+    "nested": {
+     "n": 299,
+     "correct": 253,
+     "wrong": 34,
+     "correct_K01": 10,
+     "correct_K02": 24,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 20,
+     "correct_K08": 22,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 19,
+     "correct_K12": 24
+    },
+    "v11": {
+     "n": 299,
+     "correct": 129,
+     "wrong": 43,
+     "correct_K01": 8,
+     "correct_K02": 11,
+     "correct_K03": 25,
+     "correct_K04": 22,
+     "correct_K07": 23,
+     "correct_K06": 23,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 1,
+     "correct_K10": 1,
+     "correct_K11": 15,
+     "correct_K12": 0
+    }
+   },
+   "rotated|30": {
+    "nested": {
+     "n": 299,
+     "correct": 250,
+     "wrong": 40,
+     "correct_K01": 10,
+     "correct_K02": 24,
+     "correct_K03": 25,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 20,
+     "correct_K08": 20,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 19,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 128,
+     "wrong": 39,
+     "correct_K01": 8,
+     "correct_K02": 13,
+     "correct_K03": 25,
+     "correct_K04": 22,
+     "correct_K07": 22,
+     "correct_K06": 23,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 1,
+     "correct_K10": 0,
+     "correct_K11": 14,
+     "correct_K12": 0
+    }
+   }
+  },
+  "shift_left": {
+   "portrait_crop|15": {
+    "nested": {
+     "n": 299,
+     "correct": 206,
+     "wrong": 31,
+     "correct_K01": 14,
+     "correct_K02": 19,
+     "correct_K03": 5,
+     "correct_K04": 26,
+     "correct_K07": 22,
+     "correct_K06": 23,
+     "correct_K05": 10,
+     "correct_K08": 9,
+     "correct_K09": 14,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 21
+    },
+    "v11": {
+     "n": 299,
+     "correct": 22,
+     "wrong": 75,
+     "correct_K01": 1,
+     "correct_K02": 0,
+     "correct_K03": 1,
+     "correct_K04": 6,
+     "correct_K07": 2,
+     "correct_K06": 2,
+     "correct_K05": 5,
+     "correct_K08": 4,
+     "correct_K09": 0,
+     "correct_K10": 0,
+     "correct_K11": 1,
+     "correct_K12": 0
+    }
+   },
+   "portrait_crop|30": {
+    "nested": {
+     "n": 299,
+     "correct": 204,
+     "wrong": 28,
+     "correct_K01": 15,
+     "correct_K02": 19,
+     "correct_K03": 3,
+     "correct_K04": 26,
+     "correct_K07": 20,
+     "correct_K06": 23,
+     "correct_K05": 10,
+     "correct_K08": 11,
+     "correct_K09": 14,
+     "correct_K10": 23,
+     "correct_K11": 19,
+     "correct_K12": 21
+    },
+    "v11": {
+     "n": 299,
+     "correct": 15,
+     "wrong": 61,
+     "correct_K01": 1,
+     "correct_K02": 0,
+     "correct_K03": 1,
+     "correct_K04": 2,
+     "correct_K07": 1,
+     "correct_K06": 1,
+     "correct_K05": 4,
+     "correct_K08": 3,
+     "correct_K09": 0,
+     "correct_K10": 0,
+     "correct_K11": 2,
+     "correct_K12": 0
+    }
+   },
+   "rotated|15": {
+    "nested": {
+     "n": 299,
+     "correct": 267,
+     "wrong": 16,
+     "correct_K01": 19,
+     "correct_K02": 24,
+     "correct_K03": 17,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 24,
+     "correct_K08": 21,
+     "correct_K09": 20,
+     "correct_K10": 25,
+     "correct_K11": 19,
+     "correct_K12": 24
+    },
+    "v11": {
+     "n": 299,
+     "correct": 155,
+     "wrong": 22,
+     "correct_K01": 8,
+     "correct_K02": 11,
+     "correct_K03": 14,
+     "correct_K04": 21,
+     "correct_K07": 16,
+     "correct_K06": 13,
+     "correct_K05": 6,
+     "correct_K08": 14,
+     "correct_K09": 8,
+     "correct_K10": 12,
+     "correct_K11": 12,
+     "correct_K12": 20
+    }
+   },
+   "rotated|30": {
+    "nested": {
+     "n": 299,
+     "correct": 261,
+     "wrong": 19,
+     "correct_K01": 18,
+     "correct_K02": 23,
+     "correct_K03": 15,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 23,
+     "correct_K05": 23,
+     "correct_K08": 22,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 143,
+     "wrong": 17,
+     "correct_K01": 9,
+     "correct_K02": 10,
+     "correct_K03": 13,
+     "correct_K04": 18,
+     "correct_K07": 14,
+     "correct_K06": 13,
+     "correct_K05": 5,
+     "correct_K08": 13,
+     "correct_K09": 8,
+     "correct_K10": 8,
+     "correct_K11": 12,
+     "correct_K12": 20
+    }
+   }
+  },
+  "shift_right": {
+   "portrait_crop|15": {
+    "nested": {
+     "n": 299,
+     "correct": 212,
+     "wrong": 54,
+     "correct_K01": 6,
+     "correct_K02": 24,
+     "correct_K03": 13,
+     "correct_K04": 25,
+     "correct_K07": 20,
+     "correct_K06": 7,
+     "correct_K05": 20,
+     "correct_K08": 21,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 18,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 31,
+     "wrong": 203,
+     "correct_K01": 0,
+     "correct_K02": 2,
+     "correct_K03": 0,
+     "correct_K04": 15,
+     "correct_K07": 5,
+     "correct_K06": 4,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 0,
+     "correct_K10": 1,
+     "correct_K11": 4,
+     "correct_K12": 0
+    }
+   },
+   "portrait_crop|30": {
+    "nested": {
+     "n": 299,
+     "correct": 212,
+     "wrong": 52,
+     "correct_K01": 6,
+     "correct_K02": 24,
+     "correct_K03": 13,
+     "correct_K04": 25,
+     "correct_K07": 19,
+     "correct_K06": 7,
+     "correct_K05": 20,
+     "correct_K08": 23,
+     "correct_K09": 15,
+     "correct_K10": 20,
+     "correct_K11": 18,
+     "correct_K12": 22
+    },
+    "v11": {
+     "n": 299,
+     "correct": 25,
+     "wrong": 205,
+     "correct_K01": 0,
+     "correct_K02": 1,
+     "correct_K03": 0,
+     "correct_K04": 14,
+     "correct_K07": 5,
+     "correct_K06": 3,
+     "correct_K05": 0,
+     "correct_K08": 0,
+     "correct_K09": 0,
+     "correct_K10": 0,
+     "correct_K11": 2,
+     "correct_K12": 0
+    }
+   },
+   "rotated|15": {
+    "nested": {
+     "n": 299,
+     "correct": 269,
+     "wrong": 16,
+     "correct_K01": 18,
+     "correct_K02": 23,
+     "correct_K03": 22,
+     "correct_K04": 25,
+     "correct_K07": 25,
+     "correct_K06": 21,
+     "correct_K05": 23,
+     "correct_K08": 24,
+     "correct_K09": 19,
+     "correct_K10": 25,
+     "correct_K11": 19,
+     "correct_K12": 25
+    },
+    "v11": {
+     "n": 299,
+     "correct": 188,
+     "wrong": 22,
+     "correct_K01": 11,
+     "correct_K02": 14,
+     "correct_K03": 16,
+     "correct_K04": 22,
+     "correct_K07": 18,
+     "correct_K06": 20,
+     "correct_K05": 2,
+     "correct_K08": 13,
+     "correct_K09": 19,
+     "correct_K10": 14,
+     "correct_K11": 14,
+     "correct_K12": 25
+    }
+   },
+   "rotated|30": {
+    "nested": {
+     "n": 299,
+     "correct": 268,
+     "wrong": 14,
+     "correct_K01": 19,
+     "correct_K02": 23,
+     "correct_K03": 23,
+     "correct_K04": 26,
+     "correct_K07": 25,
+     "correct_K06": 19,
+     "correct_K05": 23,
+     "correct_K08": 24,
+     "correct_K09": 20,
+     "correct_K10": 24,
+     "correct_K11": 19,
+     "correct_K12": 23
+    },
+    "v11": {
+     "n": 299,
+     "correct": 175,
+     "wrong": 17,
+     "correct_K01": 8,
+     "correct_K02": 15,
+     "correct_K03": 16,
+     "correct_K04": 19,
+     "correct_K07": 17,
+     "correct_K06": 21,
+     "correct_K05": 1,
+     "correct_K08": 14,
+     "correct_K09": 15,
+     "correct_K10": 13,
+     "correct_K11": 11,
+     "correct_K12": 25
+    }
+   }
+  }
+ },
+ "criteria": {
+  "portrait_crop|15": {
+   "1_correct_gt_v11": true,
+   "2_unknown_le_10": true,
+   "3_wrong_le_15": true,
+   "4_variants_ge_v11": true
+  },
+  "portrait_crop|30": {
+   "1_correct_gt_v11": true,
+   "2_unknown_le_10": true,
+   "3_wrong_le_15": true,
+   "4_variants_ge_v11": true
+  },
+  "rotated|15": {
+   "1_correct_gt_v11": true,
+   "2_unknown_le_10": true,
+   "3_wrong_le_15": true,
+   "4_variants_ge_v11": true
+  },
+  "rotated|30": {
+   "1_correct_gt_v11": true,
+   "2_unknown_le_10": true,
+   "3_wrong_le_15": true,
+   "4_variants_ge_v11": true
+  }
+ },
+ "pass": true,
+ "all_in_sample": {
+  "portrait_crop|15": {
+   "n": 299,
+   "correct": 282,
+   "wrong": 7,
+   "correct_K01": 19,
+   "correct_K02": 24,
+   "correct_K03": 25,
+   "correct_K04": 26,
+   "correct_K07": 25,
+   "correct_K06": 25,
+   "correct_K05": 25,
+   "correct_K08": 24,
+   "correct_K09": 21,
+   "correct_K10": 25,
+   "correct_K11": 19,
+   "correct_K12": 24,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "portrait_crop|30": {
+   "n": 299,
+   "correct": 280,
+   "wrong": 9,
+   "correct_K01": 19,
+   "correct_K02": 23,
+   "correct_K03": 25,
+   "correct_K04": 26,
+   "correct_K07": 25,
+   "correct_K06": 25,
+   "correct_K05": 25,
+   "correct_K08": 24,
+   "correct_K09": 22,
+   "correct_K10": 24,
+   "correct_K11": 19,
+   "correct_K12": 23,
+   "unk_n": 210,
+   "unk": 4
+  },
+  "rotated|15": {
+   "n": 299,
+   "correct": 284,
+   "wrong": 6,
+   "correct_K01": 20,
+   "correct_K02": 24,
+   "correct_K03": 25,
+   "correct_K04": 26,
+   "correct_K07": 25,
+   "correct_K06": 25,
+   "correct_K05": 25,
+   "correct_K08": 24,
+   "correct_K09": 21,
+   "correct_K10": 25,
+   "correct_K11": 20,
+   "correct_K12": 24,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "rotated|30": {
+   "n": 299,
+   "correct": 279,
+   "wrong": 9,
+   "correct_K01": 19,
+   "correct_K02": 23,
+   "correct_K03": 25,
+   "correct_K04": 26,
+   "correct_K07": 25,
+   "correct_K06": 25,
+   "correct_K05": 25,
+   "correct_K08": 23,
+   "correct_K09": 22,
+   "correct_K10": 24,
+   "correct_K11": 19,
+   "correct_K12": 23,
+   "unk_n": 210,
+   "unk": 7
+  }
+ },
+ "all_real_label_check": {
+  "rows": 2036,
+  "same_as_fast": 2036
+ }
+}

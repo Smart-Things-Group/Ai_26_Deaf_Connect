@@ -1,0 +1,8 @@
+{
+  "name": "A5__41__S02",
+  "samples": 5132,
+  "train_accuracy": 1.0,
+  "guard_97_percent": true,
+  "tensor_sha256": "3526df9fc20897f61dade219e28f51ca35a452efa3cf2ea5ab886849652af0ae",
+  "sha256": "49c79d4a102ae59273a763005e60625b0a48b7bf49b91294fe62978ccd3eb188"
+}

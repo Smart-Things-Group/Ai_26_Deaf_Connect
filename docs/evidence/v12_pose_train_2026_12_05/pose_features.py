@@ -121,3 +121,48 @@ def features_a4(hand,xy,seen,shape,has_shoulders=True):
                 if target is not None:marks[i,side,k]=palm-target
     flags=np.column_stack([hv,seen[:,5]&seen[:,6]]).astype(np.float32)
     return np.concatenate([h.reshape(30,126),body[:,A4_BODY].reshape(30,18),marks.reshape(30,20),flags],1).astype(np.float32)
+
+
+# A5 (v12_round5_2026_12_07/criteria.md): 4 tham số ký hiệu. Pose theo IDS_A4.
+A5_SIZE=197
+FINGERS=[(2,3,4),(5,6,8),(9,10,12),(13,14,16),(17,18,20)]
+
+def _unit(v):
+    n=float(np.linalg.norm(v))
+    return v/n if n>1e-9 else np.zeros_like(v)
+
+def features_a5(hand,xy,seen,shape,has_shoulders=True):
+    """97 số mỗi tay (hình dạng 60, gập 5, hướng 6, vị trí 24, chuyển động 2) × 2 + 3 cờ = 197."""
+    if not has_shoulders:return None
+    height,width=shape;pixel=np.array([width,height]);p=xy*pixel
+    mid=(p[:,5]+p[:,6])/2;origin=np.median(mid,axis=0);unit=float(np.median(np.linalg.norm(p[:,5]-p[:,6],axis=1)))
+    if not np.isfinite(unit) or unit<=1e-6:return None
+    h=hand.reshape(30,2,21,3).astype(np.float64);hv=(np.count_nonzero(h,axis=(2,3))>=30)
+    px=h*np.array([width,height,width])  # điểm ảnh; z theo cùng thang x
+    body=(p-origin)/unit;body[~seen]=0
+    out=np.zeros((30,2,97),np.float64)
+    for side in range(2):
+        prev=None
+        for i in range(30):
+            if not hv[i,side]:prev=None;continue
+            q=px[i,side];size=float(np.linalg.norm(q[9,:2]-q[0,:2]))
+            if size<=1e-6:prev=None;continue
+            rel=(q[1:]-q[0])/size;f=out[i,side]
+            f[:60]=rel.reshape(60)
+            for k,(a,b,c) in enumerate(FINGERS):
+                u,w=q[b]-q[a],q[c]-q[b];d=np.linalg.norm(u)*np.linalg.norm(w)
+                f[60+k]=float(np.arccos(np.clip(np.dot(u,w)/d,-1,1))/np.pi) if d>1e-12 else 0.
+            f[65:68]=_unit(np.cross(q[5]-q[0],q[17]-q[0]));f[68:71]=_unit(q[8]-q[5])
+            local=(q[:,:2]-origin)/unit;palm=local[PALM].mean(0);tip=local[8]
+            eye=body[i,1:3].mean(0) if seen[i,1:3].all() else None
+            mouth=body[i,11:13].mean(0) if seen[i,11:13].all() else None
+            ears=[body[i,k] for k in (3,4) if seen[i,k]]
+            nose=body[i,0] if seen[i,0] else None
+            for j,point in enumerate((palm,tip)):
+                ear=min(ears,key=lambda e:float(np.linalg.norm(point-e))) if ears else None
+                for k,target in enumerate((eye,nose,mouth,ear,CHEST,BELLY)):
+                    if target is not None:f[71+j*12+k*2:73+j*12+k*2]=point-target
+            if prev is not None:f[95:97]=palm-prev
+            prev=palm
+    flags=np.column_stack([hv,seen[:,5]&seen[:,6]])
+    return np.concatenate([out.reshape(30,194),flags],1).astype(np.float32)

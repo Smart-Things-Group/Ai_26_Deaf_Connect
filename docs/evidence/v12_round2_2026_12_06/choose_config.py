@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE.parents[2]))  # jetson/
 import numpy as np
 from server.recognition.rolling_decoder import LOCKED, DecoderConfig, RollingDecoder
 
-ARMS = ("A1", "A2", "A3", "A4")
+ARMS = tuple(os.environ.get("V12_ARMS", "A1,A2,A3,A4").split(","))  # v12_round5: V12_ARMS=A5
 SIGNS = tuple("K%02d" % i for i in range(1, 13))
 LABELS = SIGNS + ("UNKNOWN",)
 VIEWS = ("portrait_crop", "rotated")
@@ -27,7 +27,7 @@ RATES = (15, 30)
 CONDS = [(v, r) for v in VIEWS for r in RATES]
 FOLDS = ("S01", "S02", "S03", "S04", "S05")
 VARIANTS = ("zoom_080", "zoom_120", "shift_left", "shift_right")
-SUBSETS = [s for n in range(1, 5) for s in itertools.combinations(range(4), n)]
+SUBSETS = [s for n in range(1, len(ARMS) + 1) for s in itertools.combinations(range(len(ARMS)), n)]
 VALUES = (.4, .5, .6, .7, .8, .9, .97)
 UNIFORM = (.6, .7, .8, .9, .97)
 SELECT_UNK, SELECT_WRONG, PASSES = .035, 12, 3

@@ -20,13 +20,13 @@ import numpy as np
 import torch
 import k12_v11_demo as old
 from model import VSLBiLSTM
-from pose_features import features, features_a4, mirror_pose, sample_pose, IDS, IDS_A4, SWAP, SWAP_A4
+from pose_features import features, features_a4, features_a5, mirror_pose, sample_pose, IDS, IDS_A4, SWAP, SWAP_A4
 from server.recognition import rolling_decoder as rd
 from server.recognition.hand_policy import canonical, mirror, two_handed
 from server.recognition.rolling_recognizer import RollingRecognizer
 
-ARMS = ("A1", "A2", "A3", "A4")
-SIZES = {"A1": 128, "A2": 151, "A3": 179, "A4": 167}
+ARMS = ("A1", "A2", "A3", "A4")  # --arms đổi được (v12_round5: A5)
+SIZES = {"A1": 128, "A2": 151, "A3": 179, "A4": 167, "A5": 197}
 LABELS = tuple(old.SIGNS) + ("UNKNOWN",)
 POSE = V12.parent / "pose_feasibility_2026_12_05/frames"
 OFFSET_MS = 1000
@@ -63,10 +63,10 @@ class RecordingDecoder(rd.RollingDecoder):
 
 
 def record(job):
-    variant, view, fold, limit, mirror2, out_dir, ckpt_dir = job
+    variant, view, fold, limit, mirror2, out_dir, ckpt_dir, arms = job
     torch.set_num_threads(1)
     models = {}
-    for arm in ARMS:
+    for arm in arms:
         ck = torch.load(Path(ckpt_dir) / f"{arm}__41__{fold}.pt", map_location="cpu", weights_only=True)
         m = VSLBiLSTM(input_size=SIZES[arm], num_classes=13)
         m.load_state_dict(ck["state_dict"])
@@ -105,9 +105,10 @@ def record(job):
             base = canonical(x)
             flipped = not np.array_equal(base, x)
             stacked = []
-            for arm in ARMS:
-                ids, swap = (IDS_A4, SWAP_A4) if arm == "A4" else (IDS, SWAP)
+            for arm in arms:
+                ids, swap = (IDS_A4, SWAP_A4) if arm in ("A4", "A5") else (IDS, SWAP)
                 make = ((lambda h, a, b, c: features_a4(h, a, b, (640, 360), c)) if arm == "A4"
+                        else (lambda h, a, b, c: features_a5(h, a, b, (640, 360), c)) if arm == "A5"
                         else (lambda h, a, b, c, arm=arm: features(h, a, b, (640, 360), arm, c)))
                 xy, seen, ok = sample_pose(pose_clock, pose, target, ids)
                 if flipped:
@@ -168,7 +169,7 @@ def record(job):
             out.append(dict(id=m["id"], group=m["group"], expected=m["label"], hz=hz, shown_a1=shown,
                             steps=np.array(steps, np.float64).reshape(-1, 2),
                             lengths=np.array(lengths, np.float32),
-                            probs=np.array(probs, np.float32).reshape(-1, len(ARMS), 13),
+                            probs=np.array(probs, np.float32).reshape(-1, len(arms), 13),
                             hands=np.array(hand, np.float32)))
     dest = Path(out_dir)
     dest.mkdir(exist_ok=True)
@@ -189,9 +190,10 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int)
     ap.add_argument("--no-two-hand-mirror", action="store_true")  # v12_round3 criteria
     ap.add_argument("--out", default=str(HERE / "records"))
+    ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--checkpoints", default=str(V12 / "checkpoints"))  # v12_round4: model train lại
     args = ap.parse_args()
-    jobs = [(v, view, fold, args.limit, not args.no_two_hand_mirror, args.out, args.checkpoints) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
+    jobs = [(v, view, fold, args.limit, not args.no_two_hand_mirror, args.out, args.checkpoints, tuple(args.arms.split(","))) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
     with ProcessPoolExecutor(args.jobs) as pool:
         for name, n in pool.map(record, jobs):
             print(json.dumps({"file": name, "videos": n}), flush=True)

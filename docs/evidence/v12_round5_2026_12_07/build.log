@@ -1,0 +1,5 @@
+{"fold": "S01", "samples": 5348, "A0_exact": true, "skipped_no_shoulders": 12, "skipped_sign": 0, "skipped_unknown": 12, "sha256": "81ac9f744bad2a008d86311bc2122f021f28c74a8a8e8ab23fb25469147a73c7"}
+{"fold": "S02", "samples": 5143, "A0_exact": true, "skipped_no_shoulders": 11, "skipped_sign": 0, "skipped_unknown": 11, "sha256": "3526df9fc20897f61dade219e28f51ca35a452efa3cf2ea5ab886849652af0ae"}
+{"fold": "S03", "samples": 4828, "A0_exact": true, "skipped_no_shoulders": 17, "skipped_sign": 0, "skipped_unknown": 17, "sha256": "4f2ab08b5517d0469e2149bcca9decfabec9b805a6a219ea1fd01a453834617c"}
+{"fold": "S04", "samples": 4545, "A0_exact": true, "skipped_no_shoulders": 6, "skipped_sign": 0, "skipped_unknown": 6, "sha256": "44e835e43258e0da525093dbaa09f8789496b3c1d9139a56ac6e39c57c120c9c"}
+{"fold": "S05", "samples": 4728, "A0_exact": true, "skipped_no_shoulders": 14, "skipped_sign": 0, "skipped_unknown": 14, "sha256": "f9b0f76d9856d9e4afea386c4aefe232fc32cc6eb99ff866f66297cb1c969ca3"}

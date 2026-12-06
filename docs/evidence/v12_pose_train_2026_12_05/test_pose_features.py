@@ -44,4 +44,37 @@ class FeaturesTest(unittest.TestCase):
   np.testing.assert_allclose(y[:,:126],hx.reshape(30,126),atol=2e-5)
   mx=x[:,144:164].reshape(30,2,5,2)[:,::-1].copy();mx[:,:,:,0]*=-1
   np.testing.assert_allclose(y[:,144:164],mx.reshape(30,20),atol=2e-5)
+ def _a5_input(self):
+  from pose_features import IDS_A4
+  rng=np.random.default_rng(5);t=np.arange(40)/30.;target=np.linspace(t[0],t[-1],30)
+  p=np.zeros((40,33,5),np.float32);p[:,:,3]=1;p[:,:,:2]=rng.uniform(.3,.7,(40,33,2))
+  p[:,11,:2]=[.3,.4];p[:,12,:2]=[.7,.4]
+  xy,seen,ok=sample_pose(t,p,target,IDS_A4)
+  hand=rng.uniform(.3,.7,(30,126)).astype(np.float32);hand[:,63:]=0;hand[10:12,:63]=0
+  return hand,xy,seen,ok
+ def test_a5_shape_missing_and_invariance(self):
+  from pose_features import features_a5
+  hand,xy,seen,ok=self._a5_input();x=features_a5(hand,xy,seen,(640,360),ok)
+  self.assertEqual(x.shape,(30,197));self.assertTrue(np.isfinite(x).all())
+  self.assertTrue((x[:,97:194]==0).all());self.assertTrue((x[10:12,:97]==0).all())
+  visible=((np.arange(30)<10)|(np.arange(30)>11)).astype(np.float32)
+  np.testing.assert_array_equal(x[:,194],visible);self.assertTrue((x[:,195]==0).all());self.assertTrue((x[:,196]==1).all())
+  self.assertTrue((x[12,95:97]==0).all())  # mẫu ngay sau khi mất tay: không có chuyển động
+  # Dời + thu phóng tay quanh cổ tay: hình dạng, gập, hướng không đổi
+  h=hand.reshape(30,2,21,3).copy();w=h[:,:1].copy();h2=(h-w)*1.3+w+np.array([.05,-.03,0]);h2[10:12]=0;h2[:,1]=0
+  y=features_a5(h2.reshape(30,126).astype(np.float32),xy,seen,(640,360),ok)
+  np.testing.assert_allclose(y[:,:71],x[:,:71],atol=2e-4)
+  self.assertIsNone(features_a5(hand,xy,seen,(640,360),False))
+ def test_a5_mirror(self):
+  from pose_features import features_a5,SWAP_A4
+  hand,xy,seen,ok=self._a5_input();x=features_a5(hand,xy,seen,(640,360),ok)
+  mh=hand.reshape(30,2,21,3)[:,::-1].copy();mh[:,1,:,0]=1-mh[:,1,:,0];mh[:,0]=0
+  mxy,mseen=mirror_pose(xy,seen,SWAP_A4);y=features_a5(mh.reshape(30,126),mxy,mseen,(640,360),ok)
+  a,b=x[:,:97],y[:,97:194]
+  np.testing.assert_allclose(b[:,:60].reshape(30,20,3),a[:,:60].reshape(30,20,3)*[-1,1,1],atol=2e-4)
+  np.testing.assert_allclose(b[:,60:65],a[:,60:65],atol=2e-4)
+  np.testing.assert_allclose(b[:,65:68],a[:,65:68]*[1,-1,-1],atol=2e-4)
+  np.testing.assert_allclose(b[:,68:71],a[:,68:71]*[-1,1,1],atol=2e-4)
+  np.testing.assert_allclose(b[:,71:97].reshape(30,13,2),a[:,71:97].reshape(30,13,2)*[-1,1],atol=2e-4)
+  self.assertTrue((y[:,:97]==0).all())
 if __name__=='__main__':unittest.main()
