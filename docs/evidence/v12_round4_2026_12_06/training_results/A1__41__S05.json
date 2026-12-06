@@ -1,0 +1,11 @@
+{
+  "name": "A1__41__S05",
+  "old_samples": 4714,
+  "extra_samples": 2011,
+  "extra_unknown": 1308,
+  "train_accuracy": 0.9906319702602231,
+  "guard_97_percent": true,
+  "old_tensor_sha256": "1dcf0bce6dedc6f20d549049bc6c2fb1960fe8eacad4885b200a00a9b9c62b8b",
+  "extra_sha256": "58cf9c723eff0fe36eba319998bcf99a6ff56e6b6ee08420c0d3628e8b138e61",
+  "sha256": "2f10b8e490cddb181086c3779a798deb92e54fffa2f588901333a21b9459588a"
+}

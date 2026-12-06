@@ -1,0 +1,72 @@
+[
+  {
+    "fold": "S01",
+    "samples": 2019,
+    "unknown": 1313,
+    "sign": 706,
+    "invalid": 0,
+    "groups": [
+      "S02",
+      "S03",
+      "S04",
+      "S05"
+    ],
+    "sha256": "a086669b9a254e88f9312dc0490290044bbaf36e1b4dd0864130b8ed6b770649"
+  },
+  {
+    "fold": "S02",
+    "samples": 2019,
+    "unknown": 1313,
+    "sign": 706,
+    "invalid": 0,
+    "groups": [
+      "S01",
+      "S03",
+      "S04",
+      "S05"
+    ],
+    "sha256": "4f92312bb0c22933b8893d61d4d979f25f66284e65bd6203270139d322dd47c6"
+  },
+  {
+    "fold": "S03",
+    "samples": 2026,
+    "unknown": 1319,
+    "sign": 707,
+    "invalid": 0,
+    "groups": [
+      "S01",
+      "S02",
+      "S04",
+      "S05"
+    ],
+    "sha256": "34be8464a25b0cc7c8d74904e6ed2c7a9aa9a675f9660e5bccf7a688e2a24792"
+  },
+  {
+    "fold": "S04",
+    "samples": 2029,
+    "unknown": 1319,
+    "sign": 710,
+    "invalid": 0,
+    "groups": [
+      "S01",
+      "S02",
+      "S03",
+      "S05"
+    ],
+    "sha256": "83c5655cfb30925186bee33c190d0c415b25c21ab019bc8d99b4714dda9224b7"
+  },
+  {
+    "fold": "S05",
+    "samples": 2011,
+    "unknown": 1308,
+    "sign": 703,
+    "invalid": 0,
+    "groups": [
+      "S01",
+      "S02",
+      "S03",
+      "S04"
+    ],
+    "sha256": "58cf9c723eff0fe36eba319998bcf99a6ff56e6b6ee08420c0d3628e8b138e61"
+  }
+]

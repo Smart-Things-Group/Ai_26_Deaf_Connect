@@ -1,0 +1,11 @@
+{
+  "name": "A2__41__S01",
+  "old_samples": 5336,
+  "extra_samples": 2019,
+  "extra_unknown": 1313,
+  "train_accuracy": 0.9876274643099932,
+  "guard_97_percent": true,
+  "old_tensor_sha256": "46a2671f5c732691084091e6d592851478c6a8075643cb385bc8e4c627ac2bfa",
+  "extra_sha256": "a086669b9a254e88f9312dc0490290044bbaf36e1b4dd0864130b8ed6b770649",
+  "sha256": "0d3d03bf50d8169b7bdec0a152e0c6c391dbf3c07f05434d896331a33188a969"
+}

@@ -1,0 +1,21 @@
+{"arm": "A1", "fold": "S04", "returncode": 0}
+{"arm": "A1", "fold": "S05", "returncode": 0}
+{"arm": "A1", "fold": "S03", "returncode": 0}
+{"arm": "A2", "fold": "S02", "returncode": 0}
+{"arm": "A1", "fold": "S02", "returncode": 0}
+{"arm": "A1", "fold": "S01", "returncode": 0}
+{"arm": "A2", "fold": "S01", "returncode": 0}
+{"arm": "A2", "fold": "S04", "returncode": 0}
+{"arm": "A2", "fold": "S03", "returncode": 0}
+{"arm": "A2", "fold": "S05", "returncode": 0}
+{"arm": "A3", "fold": "S04", "returncode": 0}
+{"arm": "A3", "fold": "S03", "returncode": 0}
+{"arm": "A3", "fold": "S02", "returncode": 0}
+{"arm": "A3", "fold": "S01", "returncode": 0}
+{"arm": "A3", "fold": "S05", "returncode": 0}
+{"arm": "A4", "fold": "S02", "returncode": 0}
+{"arm": "A4", "fold": "S01", "returncode": 0}
+{"arm": "A4", "fold": "S04", "returncode": 0}
+{"arm": "A4", "fold": "S03", "returncode": 0}
+{"arm": "A4", "fold": "S05", "returncode": 0}
+DONE [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

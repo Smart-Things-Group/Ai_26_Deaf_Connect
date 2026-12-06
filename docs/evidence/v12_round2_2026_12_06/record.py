@@ -63,11 +63,11 @@ class RecordingDecoder(rd.RollingDecoder):
 
 
 def record(job):
-    variant, view, fold, limit, mirror2, out_dir = job
+    variant, view, fold, limit, mirror2, out_dir, ckpt_dir = job
     torch.set_num_threads(1)
     models = {}
     for arm in ARMS:
-        ck = torch.load(V12 / "checkpoints" / f"{arm}__41__{fold}.pt", map_location="cpu", weights_only=True)
+        ck = torch.load(Path(ckpt_dir) / f"{arm}__41__{fold}.pt", map_location="cpu", weights_only=True)
         m = VSLBiLSTM(input_size=SIZES[arm], num_classes=13)
         m.load_state_dict(ck["state_dict"])
         models[arm] = m.eval()
@@ -189,8 +189,9 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int)
     ap.add_argument("--no-two-hand-mirror", action="store_true")  # v12_round3 criteria
     ap.add_argument("--out", default=str(HERE / "records"))
+    ap.add_argument("--checkpoints", default=str(V12 / "checkpoints"))  # v12_round4: model train lại
     args = ap.parse_args()
-    jobs = [(v, view, fold, args.limit, not args.no_two_hand_mirror, args.out) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
+    jobs = [(v, view, fold, args.limit, not args.no_two_hand_mirror, args.out, args.checkpoints) for v in args.variants.split(",") for view in (0, 1) for fold in old.v.PEOPLE]
     with ProcessPoolExecutor(args.jobs) as pool:
         for name, n in pool.map(record, jobs):
             print(json.dumps({"file": name, "videos": n}), flush=True)

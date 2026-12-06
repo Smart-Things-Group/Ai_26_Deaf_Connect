@@ -1,0 +1,11 @@
+{
+  "name": "A4__41__S04",
+  "old_samples": 4539,
+  "extra_samples": 2029,
+  "extra_unknown": 1319,
+  "train_accuracy": 0.9899512789281364,
+  "guard_97_percent": true,
+  "old_tensor_sha256": "65ac6793691ab1a9b6bee586510d67abe6680b3ba6869ffeb1fc8750389e2983",
+  "extra_sha256": "83c5655cfb30925186bee33c190d0c415b25c21ab019bc8d99b4714dda9224b7",
+  "sha256": "4e50f187b7bcd47746a0d12b50f9ab49a39e862de4120defcc00810820224e0c"
+}
