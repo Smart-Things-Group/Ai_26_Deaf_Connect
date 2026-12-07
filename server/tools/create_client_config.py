@@ -16,10 +16,13 @@ WEB_CLIENT_CONFIG_PATH = ROOT / "dist" / "private" / "config.web.json"
 
 
 def write_client_config(config, server_ip, path=CLIENT_CONFIG_PATH, web=False, camera_index=0, port=None,
-                        frame="landscape", rotate="cw"):
+                        frame="landscape", rotate="cw", https=False, tls_ca_file=None):
     path = Path(path)
     client = json.loads((ROOT / "yanshee_client" / "config.example.json").read_text(encoding="utf-8"))
-    client["server_url"] = "http://%s:%d" % (ipaddress.IPv4Address(server_ip), port or config["port"])
+    client["server_url"] = "%s://%s:%d" % ("https" if https else "http",
+                                              ipaddress.IPv4Address(server_ip), port or config["port"])
+    if tls_ca_file:
+        client["tls_ca_file"] = str(tls_ca_file)
     client["token"] = config["token"]
     client["camera_index"] = camera_index
     client["frame"] = frame
@@ -37,6 +40,8 @@ def main():
     parser.add_argument("--web", action="store_true", help="web-UI demo on this machine: no client audio")
     parser.add_argument("--camera-index", type=int, default=0)
     parser.add_argument("--port", type=int, help="server port if started with python -m server --port")
+    parser.add_argument("--https", action="store_true", help="use HTTPS and verify the server certificate")
+    parser.add_argument("--tls-ca-file", help="trusted CA certificate PEM on the camera client machine")
     parser.add_argument("--frame", choices=("landscape", "portrait", "rotated"), default="landscape",
                         help="portrait: crop a centred 3:4 portrait from a 1280x720 webcam (plan B); "
                              "rotated: webcam mounted upright, image turned back to 9:16 like the training videos")
@@ -45,7 +50,8 @@ def main():
     path = write_client_config(load_or_create(), args.server_ip,
                                WEB_CLIENT_CONFIG_PATH if args.web else CLIENT_CONFIG_PATH,
                                web=args.web, camera_index=args.camera_index, port=args.port,
-                               frame=args.frame, rotate=args.rotate)
+                               frame=args.frame, rotate=args.rotate,
+                               https=args.https, tls_ca_file=args.tls_ca_file)
     print("Created %s (contains the token; do not share it)" % path)
 
 

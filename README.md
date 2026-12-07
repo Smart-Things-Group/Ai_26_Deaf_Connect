@@ -1,12 +1,34 @@
 # Demo K12 trên Jetson / laptop: giao diện web (DeafConnect)
 
-**Trạng thái:** ACTIVE, bản demo, không phải sản phẩm. **Nguồn:** [quyết định chủ dự án 02-12-2026](../docs/project/decisions.md). **Phụ trách:** chủ dự án / Claude. **Cập nhật:** 02-12-2026.
+**Trạng thái:** ACTIVE, bản demo, không phải sản phẩm. **Nguồn:** [quyết định chủ dự án 02-12 và 06-12-2026](../docs/project/decisions.md). **Phụ trách:** chủ dự án / Claude / Codex. **Cập nhật:** 07-12-2026.
 **Mục đích:** chạy nhận diện 12 ký hiệu (V11) trên Jetson Orin Nano hoặc laptop, hiển thị bằng trang web giống app Android. App Android giữ nguyên.
 **Giới hạn bằng chứng:** chỉ đã chạy trên laptop Windows với clip video thay camera. **Chưa chạy trên Jetson, chưa ký thật trước webcam (NOT_RUN).** Gate harness chưa mở và không đổi.
 
 Thư mục này được chép từ `../../Server_Yanshe` ngày 02-12-2026 (phần robot Yanshee bên dưới giữ nguyên để tham khảo). Thay đổi so với bản gốc:
 `web/` (giao diện), route `/`, `/web/*` trong `server/api/http_api.py`, `Hub.watch()`/`latest_frame()` trong `server/recognition/hub.py`,
 `--web` trong `server/tools/create_client_config.py`, `start_demo.sh`, `start_demo.ps1`, `tests/test_web.py`, và hai đường dẫn tới DeafConnect trong `tests/`.
+
+**06-12 — nhiều phiên và giao diện mới:** [thử nghiệm khả thi tách hai phiên và bản xem trước giao diện](docs/evidence/web_multi_session_spike_2026_12_06/README.md). Trước khi chủ dự án duyệt mở rộng phạm vi, hai bài test spike PASS với tracker/model giả lập; mã chạy chưa đổi.
+
+**Sau khi chủ dự án duyệt mở rộng ngoại lệ trước gate:** mã server/website/WebView đã có chế độ đa phiên **opt-in**, mặc định demo cũ không đổi. Hai phiên điện thoại được tách trong unit test HTTP; phiên USB được xem riêng trên kiosk. Chưa chạy trên Jetson/điện thoại thật, chưa đo tải, chưa bật trên hệ thống đang phục vụ. WebView nhận camera chỉ từ URL HTTPS tin cậy; bản HTTP IP cũ tiếp tục xem camera USB. Xem [giao thức](docs/protocol.md) và [bằng chứng triển khai](docs/evidence/web_multi_session_spike_2026_12_06/README.md).
+
+### Chạy pilot đa phiên qua HTTPS (chỉ sau khi cấu hình máy thử)
+
+1. Trên máy điều hành có `cryptography`, tạo CA và chứng chỉ server IP bằng `python -m server.tools.create_local_tls --server-ip 192.168.50.1`. File riêng nằm trong `dist/private/tls/` (đã bị Git bỏ qua). Giữ `ca.key` **ngoài Jetson**; chỉ chép `server.crt`/`server.key` lên Jetson. Cài **chỉ** `ca.crt` làm CA tin cậy trên từng điện thoại thử nghiệm, kiểm tra SHA256 của `ca.crt` trước khi cài. Không bỏ qua cảnh báo chứng chỉ trong trình duyệt.
+2. Trên Jetson, chạy `python -m server --port 8443 --multi-session --max-sessions 3 --tls-cert dist/private/tls/server.crt --tls-key dist/private/tls/server.key --public-view`. `3` là giới hạn thử gồm một camera USB và hai điện thoại; chưa phải năng lực đã đo. Không chạy song song `start_demo.sh` trên cùng cổng.
+3. Tạo config camera USB HTTPS: `python -m server.tools.create_client_config --server-ip 127.0.0.1 --web --port 8443 --https --tls-ca-file /duong/dan/ca.crt --frame rotated`, rồi chạy `python -m yanshee_client --no-ui --config dist/private/config.web.json`. Chứng chỉ server được tạo cho cả `192.168.50.1` và `127.0.0.1`.
+4. Kiosk USB mở `https://127.0.0.1:8443/` (máy kiosk cũng cần tin CA). Website trên từng điện thoại mở `https://192.168.50.1:8443/?camera=phone`; WebView riêng nhập URL tương tự bằng nhấn giữ nút Quay lại. Mỗi điện thoại phải cho phép camera. Nếu HTTPS/camera không sẵn sàng, giao diện báo lỗi và không gửi ảnh.
+
+Không đặt URL chứa token quản trị trong trình duyệt điện thoại. Màn Hội thoại nay có Nhập chữ, Mic, Câu nhanh, xem lại kết quả ký, lịch sử cục bộ và nút phát NOVA. NOVA chỉ hoạt động khi cấu hình riêng trên server như dưới đây; nhận diện giọng nói WebView dùng Android SpeechRecognizer, website dùng SpeechRecognition khi trình duyệt hỗ trợ. Chưa đo độ chính xác, độ trễ hoặc tiếng vọng trên điện thoại. Chỉ số FPS/độ trễ và hai điện thoại thật cùng ký: **NOT_RUN**.
+
+### Hội thoại, Mic và giọng NOVA trên website/WebView
+
+- Trang chủ → Hội thoại giữ ba nút Ký hiệu, Nhập chữ, Mic và lối vào Câu nhanh. Nhập chữ lưu bản nháp trên thiết bị; bấm Chốt mới thêm lượt. Mic hiện chữ tạm chưa lưu và lưu lượt sau kết quả cuối; WebView cần cấp `RECORD_AUDIO`. Câu nhanh hỗ trợ tìm, chọn, tạo/sửa/xóa câu cá nhân. Lịch sử phiên và câu riêng ở `localStorage` của từng trình duyệt/WebView, **không đồng bộ giữa thiết bị**.
+- Kết quả ký từ server là bản nháp; Dùng câu này, Sửa câu hoặc Bỏ kết quả quyết định việc đưa vào hội thoại. Bỏ ký hiệu cuối dùng danh sách từ ký của sự kiện; sau khi bỏ, người dùng cần kiểm tra câu ở dạng từ ký trước khi xác nhận. Không tự phát hoặc lưu bản nháp ký thành lượt.
+- Để bật NOVA trên máy thử, sao chép `server/.env.example` thành `server/.env`, điền `OPENAI_API_KEY` và đặt `NOVA_TTS_DATA_PROCESSING_APPROVED=true` sau khi được chấp thuận gửi nội dung câu tới OpenAI. Key chỉ ở server; thiếu một trong hai thì route trả 503. Nút Phát gửi câu đã chốt tới `/v1/voice/nova`; tự phát mặc định tắt. Giọng dùng `gpt-4o-mini-tts`/`nova` và hiện thông báo là giọng AI. Model API này đã có lịch ngừng 06-01-2027, cần chuyển API và kiểm tra lại trước sử dụng lâu dài. Âm thanh của đường nhận diện USB cũ giữ cơ chế Edge nếu không bật NOVA.
+- Build WebView: trong `jetson/`, chạy `.\android_webview\build.ps1`. Trang và microphone/camera thật cần kiểm tra trên điện thoại với URL HTTPS tin cậy; build và mô phỏng callback không chứng minh thu âm hoặc nhận diện thật.
+
+**Kiểm tra tiếp 07-12:** chức năng “Bỏ ký hiệu cuối” xử lý theo sự kiện cuối, giữ nguyên các đoạn trước dù server có hoặc không có `words`. Ba bài test Node và toàn bộ 300 test Python đạt. APK WebView riêng mới có SHA-256 `B8C44C311F957DFE222E5B0456ECC99E217CEE1943133ABA97CBE75A65FB9346`, đã cài và kéo lại từ SM-G986B để đối chiếu hash. Qua ADB reverse, WebView từ chối đúng chứng chỉ HTTPS pilot chưa tin cậy (`net_error -202`) và nay hiển thị hướng dẫn thay vì trang lỗi mặc định. Chưa cài CA lên điện thoại; mic, camera, hai điện thoại, độ trễ và tiếng vọng vẫn **NOT_RUN**. Xem [bằng chứng và lệnh](docs/evidence/web_multi_session_spike_2026_12_06/README.md).
 
 ## Cách chạy
 

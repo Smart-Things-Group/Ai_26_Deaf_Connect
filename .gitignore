@@ -7,9 +7,10 @@ __pycache__/
 # Bí mật: tạo trên từng máy (xem server/.env.example; config.local.json tự tạo khi chạy lần đầu)
 server/.env
 server/config.local.json
-# App APK thử trước đây, không dùng cho demo
-android_webview/
+# Mã nguồn WebView pilot được theo dõi; android_webview/.gitignore giữ build/cache ngoài Git.
 # Ảnh trích từ video người ký trong bộ dữ liệu: có khuôn mặt, chỉ giữ trên máy, không đưa lên git
 docs/sign_reference/
 # Pose Lite cho k12_a5: chép tay vào máy chạy (nguồn và SHA256 trong server/recognition/classifier.py), không đưa lên git
 server/models/mediapipe/pose_landmarker_lite.task
+# Hồ sơ trình duyệt dùng khi chụp màn hình bằng chứng: có dữ liệu đăng nhập/bộ nhớ đệm, không đưa lên git
+docs/evidence/**/.chrome-*/

@@ -40,13 +40,14 @@ def is_mp3(data):
     return len(data) > 500 and (data[:3] == b"ID3" or (data[0] == 0xFF and data[1] & 0xE0 == 0xE0))
 
 
-def audio_id(text):
-    return hashlib.sha256((VOICE + "\n" + text).encode("utf-8")).hexdigest()[:32]
+def audio_id(text, voice=VOICE):
+    return hashlib.sha256((voice + "\n" + text).encode("utf-8")).hexdigest()[:32]
 
 
 class AudioStore:
-    def __init__(self, fixed_texts, folder, synthesize=edge_synthesize, retry_s=60.0):
-        self._fixed = {audio_id(text): text for text in fixed_texts}
+    def __init__(self, fixed_texts, folder, synthesize=edge_synthesize, retry_s=60.0, voice=VOICE):
+        self._voice = voice
+        self._fixed = {audio_id(text, voice): text for text in fixed_texts}
         self._folder = Path(folder)
         self._synthesize = synthesize
         self._retry_s = retry_s
@@ -74,7 +75,7 @@ class AudioStore:
 
     def request(self, text):
         """Xếp câu vào hàng chờ và trả về đường dẫn ngay, không đợi tạo xong."""
-        name = audio_id(text)
+        name = audio_id(text, self._voice)
         with self._condition:
             if name in self._memory:
                 self._memory.move_to_end(name)

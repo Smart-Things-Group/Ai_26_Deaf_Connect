@@ -1,13 +1,13 @@
 /* Theo màn hình "Nhận diện ký hiệu" của app Android K12 (Theme.Material.Light, layout dọc mặc định). */
 :root {
-  --bg: #fafafa;
-  --ink: #212121;
-  --muted: #757575;
-  --button: #d6d7d7;
+  --bg: #f4f8f6;
+  --ink: #19363b;
+  --muted: #587277;
+  --button: #e3f2ed;
   --accent: #006368;
   --amber: #814808;
   /* Đơn vị co giãn: điện thoại ~1px, màn hình 1920x1080 ~1,08px, để cả màn hình vừa một trang. */
-  --u: clamp(0.85px, min(100vw / 420, 100vh / 1000), 1.6px);
+  --u: clamp(0.85px, min(100vw / 420, 100vh / 900), 1.3px);
   font-family: Roboto, "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -19,7 +19,7 @@ p { margin: 0; }
 button { font: inherit; cursor: pointer; }
 
 .screen {
-  width: min(100%, calc(560 * var(--u)));
+  width: min(100%, calc(420 * var(--u)));
   height: 100vh; margin: 0 auto;
   display: flex; flex-direction: column;
   padding: calc(16 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u));
@@ -70,11 +70,13 @@ h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242
 
 /* Nút Material mặc định: nền xám, chữ in hoa, đổ bóng nhẹ. */
 .android-button {
-  margin-top: calc(12 * var(--u)); width: 100%; padding: calc(14 * var(--u)); border: 0; border-radius: 2px;
-  background: var(--button); color: var(--ink); font-size: calc(17 * var(--u)); font-weight: 500;
-  text-transform: uppercase; letter-spacing: .03em; box-shadow: 0 2px 3px rgba(0, 0, 0, .25);
+  margin-top: calc(12 * var(--u)); width: 100%; padding: calc(14 * var(--u)); border: 1px solid #c5ded8; border-radius: 12px;
+  background: var(--button); color: var(--accent); font-size: calc(15 * var(--u)); font-weight: 750;
+  letter-spacing: .01em; box-shadow: 0 2px 4px rgba(0, 0, 0, .08);
 }
 .android-button:active { box-shadow: 0 4px 8px rgba(0, 0, 0, .3); }
+.phone-link { margin-top: calc(8 * var(--u)); text-align: center; font-size: calc(13 * var(--u)); color: var(--muted); }
+.phone-link a { color: var(--accent); text-underline-offset: 3px; }
 .foot { margin-top: calc(6 * var(--u)); color: #9e9e9e; font-size: calc(11 * var(--u)); text-align: center; }
 .conn.ok { color: var(--accent); }
 .conn.bad { color: var(--amber); font-weight: 600; }
@@ -84,3 +86,56 @@ h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242
   padding: calc(14 * var(--u)) calc(24 * var(--u)); border: 0; border-radius: 999px; background: #fff3de;
   color: var(--amber); font-size: calc(18 * var(--u)); font-weight: 700; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
 }
+
+/* Trang chủ và Hội thoại dùng cùng trục dọc của Android; chỉ có nút Ký hiệu vì web hiện chưa có nhập chữ/Mic/Câu nhanh. */
+.page { width:min(100%,420px); height:100dvh; min-height:560px; margin:0 auto; display:flex; flex-direction:column; background:var(--bg); }
+.page-scroll { flex:1; min-height:0; overflow:auto; padding:24px 19px; }
+.home-brand { color:var(--accent); font-size:13px; font-weight:800; letter-spacing:.1em; margin-bottom:28px; }
+.eyebrow { color:var(--accent); font-size:12px; font-weight:800; letter-spacing:.1em; margin:0 0 8px; }
+.page h1 { color:var(--ink); font-size:28px; font-weight:750; letter-spacing:-.035em; margin:0; line-height:1.18; }
+.page-subtitle { color:var(--muted); margin:8px 0 0; font-size:15px; }
+.home-card { color:white; background:#08656a; border-radius:17px; padding:20px 17px; margin-top:21px; }
+.home-card h2 { font-size:23px; margin:19px 0 7px; }
+.home-card p { color:#e4f3f0; margin:0; font-size:15px; }
+.home-tag { font-size:12px; font-weight:800; letter-spacing:.06em; }
+.home-action { width:100%; min-height:48px; background:white; border:0; border-radius:13px; color:var(--accent); font-weight:750; text-align:left; padding:10px 15px; margin-top:18px; }
+.home-action span { margin-left:14px; }
+.conversation-head { display:flex; align-items:center; gap:12px; padding:12px 19px; }
+.conversation-head h1 { font-size:21px; }
+.conversation-head p { font-size:12px; color:var(--muted); margin-top:3px; }
+.head-button { width:43px; height:43px; border:1px solid #d7e8e3; border-radius:13px; color:var(--accent); background:#e8f5f1; font-size:21px; }
+.conversation-scroll { padding-top:0; }
+.latest-card { min-height:min(49vh,370px); border-radius:15px; background:white; padding:20px 18px; display:flex; flex-direction:column; }
+.latest-card h2 { color:var(--accent); font-size:13px; margin:0; }
+.latest-card p { color:#63777b; font-size:clamp(25px,6vw,35px); line-height:1.22; margin:auto 0; }
+.previous-heading { color:#425d61; font-size:14px; margin:17px 0 7px; }
+.previous-turns { color:var(--muted); font-size:13px; }
+.previous-item { background:white; border-radius:12px; padding:10px 12px; margin-bottom:7px; color:var(--ink); }
+.previous-item small { display:block; color:var(--muted); }
+.conversation-dock { border-top:1px solid #e3eae7; padding:13px 19px max(18px,env(safe-area-inset-bottom)); background:white; }
+.sign-action { display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%; min-height:76px; border:0; border-radius:13px; background:#e5f4ef; color:var(--accent); }
+.sign-action span { font-size:19px; line-height:1; }.sign-action strong { font-size:15px; }.sign-action small { font-size:12px; }
+.home-shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+.home-shortcuts button { min-height:75px; border:0; border-radius:14px; background:white; text-align:left; padding:12px; color:var(--ink); font-weight:750; }
+.home-shortcuts small { display:block; font-size:12px; color:var(--muted); font-weight:400; margin-top:4px; }
+.menu-button { margin-left:auto; }.conversation-menu { position:absolute; z-index:4; top:62px; left:50%; transform:translateX(-50%); width:min(calc(100% - 38px),382px); padding:8px; background:white; border:1px solid #d3e5df; border-radius:13px; box-shadow:0 12px 30px #173c3830; }
+.conversation-menu button { display:block; width:100%; border:0; background:white; text-align:left; padding:12px; border-radius:9px; color:var(--ink); }
+.conversation-menu button:hover { background:#e9f5f1; }
+.latest-actions { display:flex; gap:8px; margin-top:12px; }.latest-actions button { flex:1; min-height:48px; border:1px solid #bcd8d0; border-radius:12px; background:#e8f5f1; color:var(--accent); font-weight:750; }
+.nova-disclosure { display:block; color:var(--muted); font-size:11px; margin-top:6px; }
+.sign-review-actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:12px; }.sign-review-actions button { min-height:45px; border:1px solid #bcd8d0; border-radius:11px; background:#e8f5f1; color:var(--accent); font-weight:700; }.sign-review-actions button:first-child { background:var(--accent); color:white; }.sign-review-actions button:last-child { grid-column:span 2; }
+.composer-row { display:flex; gap:8px; align-items:flex-end; }.composer-row textarea { flex:1; min-width:0; min-height:58px; max-height:135px; resize:vertical; border:1px solid #c9ddd6; border-radius:12px; background:#f4f8f6; padding:10px; }.composer-row button { min-height:58px; border:0; border-radius:12px; background:var(--accent); color:white; padding:0 16px; font-weight:750; }
+.quick-link { display:block; width:100%; min-height:47px; border:0; background:white; text-align:left; color:var(--accent); font-size:14px; font-weight:800; }
+.communication-tools { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }.communication-tool { min-height:76px; border:1px solid #d7e9e3; border-radius:14px; background:#e8f5f0; color:var(--accent); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:5px 2px; }.communication-tool span { font-size:17px; line-height:1; }.communication-tool strong { font-size:13px; font-weight:650; }.communication-tool small { font-size:11px; }.communication-tool[aria-pressed="true"] { background:var(--accent); color:white; }
+.conversation-status { min-height:0; color:var(--muted); font-size:12px; margin:5px 0 0; }.conversation-status:empty { display:none; }
+.input { display:block; width:100%; border:1px solid #c5dcd5; border-radius:12px; background:white; color:var(--ink); min-height:48px; padding:10px 12px; margin:8px 0 12px; font:inherit; }.phrase-card { background:white; border-radius:17px; padding:17px; margin-top:17px; }.phrase-card h2 { margin:0 0 12px; font-size:21px; }.phrase-card p { color:var(--accent); font-size:12px; font-weight:800; margin:15px 0 7px; }.phrase-item { display:block; width:100%; border:1px solid #d5e6e0; border-radius:12px; background:#eaf5f1; padding:12px; margin:6px 0; text-align:left; color:var(--ink); }.phrase-personal { display:flex; gap:5px; }.phrase-personal .phrase-item { flex:1; }.phrase-personal .phrase-more { width:45px; border:0; background:transparent; color:var(--accent); font-size:21px; }
+.phrase-options { display:flex; gap:7px; margin:4px 0 11px; }.phrase-options button { flex:1; min-height:40px; border:1px solid #c5dcd5; border-radius:9px; background:white; color:var(--accent); }
+.full-action { width:100%; min-height:50px; margin-top:15px; border:0; border-radius:12px; background:var(--accent); color:white; font-weight:750; }.phrase-editor-text { min-height:130px; resize:vertical; }.history-item { width:100%; text-align:left; border:0; border-radius:13px; padding:14px; background:white; margin-bottom:8px; color:var(--ink); }.history-item small { display:block; color:var(--muted); margin-top:5px; }.history-actions { display:flex; gap:7px; margin-bottom:12px; }.history-actions button { flex:1; border:1px solid #c4ddd5; background:white; border-radius:9px; color:var(--accent); min-height:40px; }.presenter-text { flex:1; display:grid; place-items:center; padding:25px; text-align:center; background:var(--accent); color:white; font-size:clamp(27px,7vw,43px); font-weight:750; transform:rotate(180deg); }
+#sign-page { background:#fafafa; }
+#sign-page .head { padding-top:calc(14 * var(--u)); }
+#sign-page h1 { font-size:calc(25 * var(--u)); font-weight:500; color:var(--ink); }
+#sign-page .hint { font-size:calc(14 * var(--u)); }
+#sign-page .camera { border-radius:12px; background:#e4eeeb; }
+#sign-page .camera video,#sign-page .camera img { object-fit:cover; }
+#sign-page .translate:has(.ai.empty) { display:none; }
+@media(min-width:700px){.page,#sign-page{height:min(900px,100dvh);margin:18px auto;box-shadow:0 10px 40px #163c3830;border-radius:20px;overflow:hidden}}

@@ -6,8 +6,10 @@ import re
 import logging
 import math
 import socket
+import ssl
 import threading
 import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -21,6 +23,7 @@ MAX_INTEGER = 2 ** 53
 MAX_CONNECTIONS = 32
 DISCARD_LIMIT = 65536  # thân request bị từ chối nhỏ hơn mức này thì đọc bỏ trước khi đóng (tránh RST)
 MAX_PREVIEWS = 4  # luồng ảnh xem trước giữ kết nối lâu: giới hạn riêng để không chiếm hết chỗ của camera và API
+MAX_VOICE_BODY = 2500
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
 WEB_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
@@ -83,14 +86,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"status": "ok", "protocol": 2})
         if self.command == "GET" and self.server.web_root is not None and parts[0] in ("", "web"):
             return self._web(parts)
+        if self.command == "POST" and parts == ["v1", "voice", "nova"]:
+            return self._nova_voice()
         if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
+        hub = self.server.hub
+        if self.command == "POST" and parts == ["v1", "phone-sessions"] and hasattr(hub, "open_phone_session"):
+            if not self._same_origin_phone():
+                raise ApiError(403, "phone_origin_forbidden")
+            session_id, token = hub.open_phone_session(self._client_id())
+            return self._json(201, {"session_id": session_id, "session_token": token}, cache=False)
         expected = ("Bearer " + self.server.token).encode("utf-8")
         given = (self.headers.get("Authorization") or "").encode("utf-8", "surrogateescape")
-        if not hmac.compare_digest(given, expected):
+        admin = hmac.compare_digest(given, expected)
+        phone_route = len(parts) >= 3 and parts[:2] == ["v1", "sessions"]
+        phone_token = given[7:].decode("utf-8", "replace") if given.startswith(b"Bearer ") else ""
+        if not admin and not (phone_route and hasattr(hub, "authorize")
+                              and hub.authorize(parts[2], phone_token)):
             raise ApiError(401, "invalid_token")
-
-        hub = self.server.hub
         if self.command == "POST" and parts == ["v1", "sessions"]:
             return self._json(201, {"session_id": hub.open_session(self._client_id())})
         if len(parts) >= 3 and parts[:2] == ["v1", "sessions"]:
@@ -106,6 +119,23 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])
         raise ApiError(404, "not_found")
+
+    def _same_origin_phone(self):
+        """Only a browser on this private-IP server origin may request a camera session."""
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin", "")
+        if not _literal_host(host):
+            return False
+        parsed = urlsplit(origin)
+        if parsed.scheme not in ("http", "https") or parsed.netloc != host or parsed.path:
+            return False
+        try:
+            address = ipaddress.ip_address(self.client_address[0])
+        except ValueError:
+            return False
+        if not (address.is_private or address.is_loopback):
+            return False
+        return address.is_loopback or (parsed.scheme == "https" and isinstance(self.connection, ssl.SSLSocket))
 
     def _client_id(self):
         try:
@@ -154,6 +184,40 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(503, "audio_not_ready")
         self._send(200, "audio/mpeg", data)
 
+    def _nova_voice(self):
+        # Browser same-origin on a private address only; no API key ever reaches the browser.
+        if not self._same_origin_phone() or self.headers.get("X-Requested-With") != "DeafConnect":
+            raise ApiError(403, "voice_origin_forbidden")
+        if self.server.nova_synth is None:
+            raise ApiError(503, "nova_not_configured")
+        try:
+            body = json.loads(self._read_body(MAX_VOICE_BODY).decode("utf-8"))
+            value = body["text"]
+        except (ValueError, KeyError, TypeError, UnicodeError):
+            raise ApiError(400, "invalid_voice_text") from None
+        if not isinstance(value, str) or not 0 < len(value.strip()) <= 500:
+            raise ApiError(400, "invalid_voice_text")
+        address = self.client_address[0]
+        with self.server.voice_lock:
+            history = self.server.voice_history.setdefault(address, deque())
+            current = time.monotonic()
+            while history and current - history[0] > 60:
+                history.popleft()
+            if len(history) >= 10:
+                raise ApiError(429, "voice_rate_limited")
+            history.append(current)
+        if not self.server.voice_slots.acquire(blocking=False):
+            raise ApiError(429, "voice_busy")
+        try:
+            try:
+                data = self.server.nova_synth(value.strip())
+            except Exception as exc:
+                log.warning("nova_failed type=%s; text still works", type(exc).__name__)
+                raise ApiError(503, "nova_unavailable") from None
+            self._send(200, "audio/mpeg", data, cache=False)
+        finally:
+            self.server.voice_slots.release()
+
     def _web(self, parts):
         """Giao diện web. Token chỉ trao cho trình duyệt chạy trên chính máy này."""
         if parts == [""]:
@@ -161,7 +225,7 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["web", "config.json"]:
             if not self._is_local():
                 raise ApiError(403, "token_only_for_local_browser")
-            return self._json(200, {"token": self.server.token})
+            return self._json(200, {"token": self.server.token}, cache=False)
         if parts in (["web", "state"], ["web", "preview.mjpg"]):
             # Xem kết quả và hình camera: máy này, hoặc máy khác có token trong ?t=.
             query = parse_qs(urlsplit(self.path).query)
@@ -237,8 +301,9 @@ class Handler(BaseHTTPRequestHandler):
                              + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
             self.wfile.flush()
 
-    def _json(self, status, value):
-        self._send(status, "application/json; charset=utf-8", json.dumps(value, ensure_ascii=False).encode("utf-8"))
+    def _json(self, status, value, cache=True):
+        self._send(status, "application/json; charset=utf-8", json.dumps(value, ensure_ascii=False).encode("utf-8"),
+                   cache=cache)
 
     def _send(self, status, content_type, data, cache=True):
         # Chưa đọc hết thân request thì không được dùng lại kết nối này.
@@ -323,7 +388,7 @@ def _literal_host(host):
 
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
-                max_previews=MAX_PREVIEWS):
+                max_previews=MAX_PREVIEWS, nova_synth=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -339,4 +404,8 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
     server.preview_slots = threading.BoundedSemaphore(max_previews)
+    server.nova_synth = nova_synth
+    server.voice_slots = threading.BoundedSemaphore(2)
+    server.voice_lock = threading.Lock()
+    server.voice_history = {}
     return server

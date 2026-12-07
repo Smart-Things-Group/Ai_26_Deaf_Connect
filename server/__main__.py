@@ -3,6 +3,7 @@ import argparse
 import logging
 import logging.handlers
 import socket
+import ssl
 import sys
 
 from .api.http_api import make_server
@@ -13,10 +14,12 @@ from .language.gemini import GeminiWriter, load_settings
 from .language.templates import common_sentences
 from .recognition.classifier import MODELS, pose_task_path, preflight, task_path
 from .recognition.hub import Hub
+from .recognition.session_pool import LockedClassifier, SessionPool
 from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
 from .recognition.landmarks import HandPoseTracker, HandTracker
 from .speech.tts import AudioStore
+from .speech.nova import load_settings as load_nova_settings, synthesize as nova_synthesize, MODEL as NOVA_MODEL
 
 
 def setup_logging():
@@ -57,7 +60,15 @@ def main():
                              "recognizer's own candidates, declared and checked (owner decision 04-12-2026)")
     parser.add_argument("--public-view", action="store_true", default=config.get("web_public_view", False),
                         help="anyone on the network can view the web UI, preview and audio without a token")
+    parser.add_argument("--multi-session", action="store_true",
+                        help="enable independent USB and phone camera sessions (opt-in pilot)")
+    parser.add_argument("--max-sessions", type=int, default=2,
+                        help="maximum concurrent camera sessions when --multi-session is enabled")
+    parser.add_argument("--tls-cert", help="trusted TLS certificate PEM with the server IP in SAN")
+    parser.add_argument("--tls-key", help="private key PEM for --tls-cert")
     args = parser.parse_args()
+    if bool(args.tls_cert) != bool(args.tls_key):
+        parser.error("--tls-cert and --tls-key must be supplied together")
     setup_logging()
     log = logging.getLogger("server")
 
@@ -90,14 +101,36 @@ def main():
         def composer_factory():
             return k12_composer(writer, pause_s=config["phrase_pause_s"])
 
-    audio = AudioStore(fixed, ROOT / "audio" / "cache")
-    hub = Hub(classifier, make_tracker, config["sample_interval_ms"],
-              composer_factory=composer_factory,
-              speak=(lambda text: None) if args.no_tts else audio.request,
-              record=RecognitionLog(ROOT / "logs" / "recognized.csv").write)
+    nova_key = load_nova_settings(ENV_PATH)
+    nova_voice = (lambda text: nova_synthesize(text, nova_key)) if nova_key else None
+    audio = (AudioStore(fixed, ROOT / "audio" / "cache", synthesize=nova_voice,
+                        voice="openai:nova:" + NOVA_MODEL) if nova_voice
+             else AudioStore(fixed, ROOT / "audio" / "cache"))
+    record = RecognitionLog(ROOT / "logs" / "recognized.csv").write
+    if args.multi_session:
+        shared = LockedClassifier(classifier)
+        hub = SessionPool(
+            lambda source: Hub(shared, make_tracker, config["sample_interval_ms"],
+                               composer_factory=composer_factory,
+                               speak=(lambda text: None) if args.no_tts or source == "phone" else audio.request,
+                               record=record),
+            max_sessions=args.max_sessions)
+    else:
+        hub = Hub(classifier, make_tracker, config["sample_interval_ms"],
+                  composer_factory=composer_factory,
+                  speak=(lambda text: None) if args.no_tts else audio.request,
+                  record=record)
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
-                         trusted_networks=args.trust_web_network, public_view=args.public_view)
-    hub.start()
+                         trusted_networks=args.trust_web_network, public_view=args.public_view,
+                         nova_synth=nova_voice)
+    log.info("NOVA voice endpoint: %s", "configured" if nova_voice else "unavailable (key/approval missing)")
+    if args.tls_cert:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(args.tls_cert, args.tls_key)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+    if not args.multi_session:
+        hub.start()
     if writer:
         writer.start()
     if not args.no_tts:

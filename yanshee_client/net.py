@@ -2,9 +2,11 @@
 """Gửi ảnh mới nhất, nhận sự kiện và tự kết nối lại."""
 import http.client
 import json
+import ssl
 import threading
 import time
 import uuid
+from urllib.parse import urlsplit
 
 from .camera import FrameSlot, encode_jpeg
 from .log import log
@@ -25,12 +27,19 @@ class ApiClient(object):
     """Mỗi đối tượng chỉ dùng trong một luồng (riêng download() mở kết nối mới nên dùng ở đâu cũng được)."""
 
     def __init__(self, config):
-        self._address = config["server_url"][len("http://"):]
+        parsed = urlsplit(config["server_url"])
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.path not in ("", "/"):
+            raise ValueError("server_url must be an HTTP(S) origin")
+        self._address = parsed.netloc
+        self._tls_context = (ssl.create_default_context(cafile=config.get("tls_ca_file"))
+                             if parsed.scheme == "https" else None)
         self._token = config["token"]
         self._connection = None
 
     def _connect(self):
         # http.client không dùng proxy hệ thống nên ảnh chỉ đi trong mạng LAN.
+        if self._tls_context:
+            return http.client.HTTPSConnection(self._address, timeout=TIMEOUT_S, context=self._tls_context)
         return http.client.HTTPConnection(self._address, timeout=TIMEOUT_S)
 
     def _exchange(self, connection, method, path, body, headers):

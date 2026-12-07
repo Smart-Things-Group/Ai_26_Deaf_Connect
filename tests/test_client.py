@@ -77,6 +77,12 @@ class ConfigTest(unittest.TestCase):
         config = self.load(b"\xef\xbb\xbf" + b'{"server_url":"http://10.0.0.5:8000/","token":"abc"}')
         self.assertEqual((config["server_url"], config["camera_index"]), ("http://10.0.0.5:8000", 0))
 
+    def test_https_camera_client_accepts_certificate_path(self):
+        config = self.load(b'{"server_url":"https://127.0.0.1:8443/","token":"abc",'
+                           b'"tls_ca_file":"cert.pem"}')
+        self.assertEqual((config["server_url"], config["tls_ca_file"]),
+                         ("https://127.0.0.1:8443", "cert.pem"))
+
     def test_mistakes_are_reported_clearly(self):
         for content in (b"{", b"[]", b'{"server_url":"http://x:1"}', b'{"server_url":"https://x","token":"a"}',
                         b'{"server_url":"http://x:1","token":"a","send_fps":0}',

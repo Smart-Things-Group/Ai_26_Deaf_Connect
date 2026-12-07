@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 """Đọc config.json. Địa chỉ server chỉ khai báo ở file đó, không nằm trong mã."""
 import json
+from urllib.parse import urlsplit
 
 DEFAULTS = {
     "server_url": None,
     "token": None,
+    "tls_ca_file": None,
     "camera_index": 0,
     "send_fps": 30,
     "jpeg_quality": 80,
@@ -47,9 +49,19 @@ def load_config(path):
     config.update(values)
 
     url, token = config["server_url"], config["token"]
-    if not isinstance(url, str) or not url.startswith("http://") or len(url) <= len("http://"):
-        raise ConfigError("server_url must look like http://LAPTOP_IP:8000")
+    try:
+        parsed = urlsplit(url) if isinstance(url, str) else None
+        valid_url = (parsed is not None and parsed.scheme in ("http", "https")
+                     and parsed.hostname and parsed.port and parsed.path in ("", "/")
+                     and not parsed.query and not parsed.fragment)
+    except ValueError:
+        valid_url = False
+    if not valid_url:
+        raise ConfigError("server_url must look like http(s)://SERVER_IP:PORT")
     config["server_url"] = url.rstrip("/")
+    if config["tls_ca_file"] is not None and (not isinstance(config["tls_ca_file"], str)
+                                               or not config["tls_ca_file"].strip()):
+        raise ConfigError("tls_ca_file must be a certificate path")
     if not isinstance(token, str) or not token:
         raise ConfigError("token is missing; copy it from the laptop config")
     _number(config, "camera_index", 0, 64)

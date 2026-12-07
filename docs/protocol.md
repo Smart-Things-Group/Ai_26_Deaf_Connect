@@ -3,10 +3,13 @@
 HTTP/1.1 trong mạng LAN, giữ kết nối giữa các yêu cầu. Nội dung JSON dùng UTF-8.
 Trừ `/v1/health`, mọi yêu cầu phải có `Authorization: Bearer <token>`.
 
+**Chế độ đa phiên opt-in (`--multi-session`):** quy tắc token chung ở trên vẫn áp dụng cho camera USB và API quản trị. Website điện thoại gọi `POST /v1/phone-sessions` từ đúng origin HTTPS của server IP, nhận `session_id` và `session_token` ngẫu nhiên. Các yêu cầu `/v1/sessions/{id}/frames`, `/events` và `DELETE` của điện thoại dùng token riêng đó; token phiên A không truy cập được phiên B. Server chỉ chấp nhận cấp phiên từ địa chỉ mạng riêng/loopback với Host là IP hoặc localhost; mạng riêng cần TLS thật. Camera điện thoại không nhận MP3 từ server trong bản pilot này. `/web/state` và `/web/preview.mjpg` chỉ phản ánh phiên camera USB, không hiển thị phiên điện thoại. Chế độ cũ giữ nguyên khi không bật `--multi-session`.
+
 | Yêu cầu | Kết quả |
 |---|---|
 | `GET /v1/health` | 200 `{"status":"ok","protocol":2}` |
 | `POST /v1/sessions` với `{"client_id":"..."}` (1–64 ký tự) | 201 `{"session_id":"..."}` |
+| `POST /v1/phone-sessions` (chỉ khi bật đa phiên), cùng body, từ website cùng origin HTTPS | 201 `{"session_id":"...","session_token":"..."}`; token chỉ trả một lần, không ghi log |
 | `POST /v1/sessions/{id}/frames?after=N` với JPEG | 200, trạng thái và sự kiện |
 | `GET /v1/sessions/{id}/events?after=N` | 200, trạng thái và sự kiện. Client gọi khi không có ảnh mới |
 | `DELETE /v1/sessions/{id}` | 200, giải phóng phiên khi client thoát |
@@ -14,7 +17,7 @@ Trừ `/v1/health`, mọi yêu cầu phải có `Authorization: Bearer <token>`.
 
 ## Gửi ảnh
 
-JPEG 640×480, tối đa 1.000.000 byte, không lật gương.
+JPEG 640×480 từ webcam ngang hoặc 480×640 từ điện thoại dọc, tối đa 1.000.000 byte, không lật gương.
 
 | Header | Ý nghĩa |
 |---|---|

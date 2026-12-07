@@ -8,9 +8,91 @@
 <link rel="stylesheet" href="/web/app.css">
 </head>
 <body>
-<div class="screen">
-  <!-- Bố cục theo màn hình "Nhận diện ký hiệu" của app Android bản K12 mới nhất (K12SignActivity, 30-11-2026),
-       thêm khối "Phiên dịch" cho câu AI (quyết định chủ dự án 04-12-2026). -->
+<main id="home-page" class="page">
+  <div class="page-scroll">
+    <div class="home-brand">DEAF CONNECT VIETNAM</div>
+    <p class="eyebrow">TRANG CHỦ</p>
+    <h1>Giao tiếp bằng ký hiệu</h1>
+    <p class="page-subtitle">Chọn cách giao tiếp phù hợp trong một cuộc hội thoại.</p>
+    <section class="home-card">
+      <div class="home-tag">✋ &nbsp; GIAO TIẾP</div>
+      <h2>Hội thoại</h2>
+      <p>Ký hiệu, nhập chữ, lời nói và câu nhanh trong cùng một phiên.</p>
+      <button id="open-conversation" class="home-action" type="button">Bắt đầu hội thoại <span aria-hidden="true">→</span></button>
+    </section>
+    <div class="home-shortcuts">
+      <button id="home-quick" type="button">▤ &nbsp; Câu nhanh<small>Chọn hoặc tạo câu riêng</small></button>
+      <button id="home-history" type="button">◷ &nbsp; Lịch sử<small>Xem phiên đã lưu</small></button>
+    </div>
+  </div>
+</main>
+
+<main id="conversation-page" class="page" hidden>
+  <header class="conversation-head">
+    <button id="conversation-back" class="head-button" type="button" aria-label="Về trang chủ">←</button>
+    <div><h1>Hội thoại</h1><p>Phiên khách · đang mở</p></div>
+    <button id="conversation-menu-button" class="head-button menu-button" type="button" aria-label="Tùy chọn hội thoại">⋮</button>
+  </header>
+  <div id="conversation-menu" class="conversation-menu" hidden>
+    <button id="auto-speak" type="button">Tự phát sau khi chốt: Tắt</button>
+    <button id="end-conversation" type="button">Kết thúc phiên</button>
+  </div>
+  <div class="page-scroll conversation-scroll">
+    <section class="latest-card" aria-live="polite">
+      <h2 id="latest-heading">Lượt mới nhất</h2>
+      <p id="latest-turn">Bắt đầu bằng một cách giao tiếp.</p>
+      <div id="latest-actions" class="latest-actions" hidden>
+        <button id="play-latest" type="button">Phát</button>
+        <button id="show-opposite" type="button">Đối diện</button>
+      </div>
+      <small id="nova-disclosure" class="nova-disclosure" hidden>Khi phát: giọng NOVA do AI tạo.</small>
+      <div id="sign-review-actions" class="sign-review-actions" hidden>
+        <button id="use-sign-result" type="button">Dùng câu này</button>
+        <button id="edit-sign-result" type="button">Sửa câu</button>
+        <button id="discard-sign-result" type="button">Bỏ kết quả</button>
+        <button id="remove-last-sign" type="button">Bỏ ký hiệu cuối</button>
+      </div>
+    </section>
+    <h2 id="previous-heading" class="previous-heading">Các lượt trước · 0 lượt</h2>
+    <div id="previous-turns" class="previous-turns">Chưa có lượt trước.</div>
+  </div>
+  <div class="conversation-dock">
+    <div id="composer-row" class="composer-row" hidden>
+      <textarea id="text-draft" maxlength="500" placeholder="Nhập câu để chốt…" aria-label="Nội dung đang soạn"></textarea>
+      <button id="commit-text" type="button">Chốt</button>
+    </div>
+    <button id="conversation-quick" class="quick-link" type="button">Câu nhanh &nbsp;→</button>
+    <div class="communication-tools">
+      <button id="open-sign" class="communication-tool" type="button"><span aria-hidden="true">▣</span><strong>Ký hiệu</strong><small>Chạm để bắt đầu</small></button>
+      <button id="open-text" class="communication-tool" type="button"><span aria-hidden="true">▤</span><strong>Nhập chữ</strong><small id="text-button-state">Mở bàn phím</small></button>
+      <button id="open-mic" class="communication-tool" type="button"><span aria-hidden="true">♬</span><strong>Mic</strong><small id="mic-button-state">Nghe lời nói</small></button>
+    </div>
+    <p id="conversation-status" class="conversation-status" role="status"></p>
+  </div>
+</main>
+
+<main id="quick-page" class="page" hidden>
+  <header class="conversation-head"><button id="quick-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Câu nhanh</h1><p>Chọn câu để trở lại hội thoại</p></div></header>
+  <div class="page-scroll"><label for="phrase-search">Tìm và lọc</label><input id="phrase-search" class="input" type="search" placeholder="Tìm trong câu nhanh"><select id="phrase-context" class="input" aria-label="Bối cảnh"><option value="default">Đời sống</option><option value="hospital">Bệnh viện</option><option value="restaurant">Nhà hàng</option><option value="transport">Giao thông</option><option value="school">Trường học</option></select><section class="phrase-card"><h2>Chọn một câu</h2><p>CÂU MẪU · CÓ SẴN NGOẠI TUYẾN</p><div id="sample-phrases"></div><p>CÂU CÁ NHÂN · LƯU TRÊN THIẾT BỊ</p><div id="personal-phrases"></div></section><button id="add-phrase" class="full-action" type="button">＋ Thêm câu</button></div>
+</main>
+
+<main id="phrase-editor-page" class="page" hidden>
+  <header class="conversation-head"><button id="phrase-editor-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1 id="phrase-editor-title">Thêm câu cá nhân</h1><p>Lưu trên thiết bị · tối đa 300 ký tự</p></div></header>
+  <div class="page-scroll"><textarea id="phrase-editor-text" class="input phrase-editor-text" maxlength="300" aria-label="Nội dung câu riêng"></textarea><p id="phrase-counter" class="conversation-status">0 / 300</p><button id="save-phrase" class="full-action" type="button">Lưu câu</button></div>
+</main>
+
+<main id="history-page" class="page" hidden>
+  <header class="conversation-head"><button id="history-back" class="head-button" type="button" aria-label="Về trang chủ">←</button><div><h1>Lịch sử</h1><p>Cuộc trò chuyện trên trình duyệt này</p></div></header>
+  <div class="page-scroll"><div id="history-list"></div></div>
+</main>
+
+<main id="presenter-page" class="page" hidden>
+  <header class="conversation-head"><button id="presenter-back" class="head-button" type="button" aria-label="Về hội thoại">←</button><div><h1>Chế độ đối diện</h1></div></header>
+  <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure">Khi phát: giọng NOVA do AI tạo.</small><button id="presenter-play" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
+</main>
+
+<div id="sign-page" class="screen" hidden>
+  <!-- Luồng camera riêng theo AutoSignActivity: vào màn để mở camera, quay lại Hội thoại bằng nút dưới. -->
   <header class="head">
     <div class="titles">
       <h1>Nhận diện ký hiệu</h1>
@@ -43,12 +125,13 @@
     <p id="source" class="note"></p>
   </section>
 
-  <button id="toggle" class="android-button" type="button">Bắt đầu</button>
+  <button id="toggle" class="android-button" type="button">Về hội thoại</button>
   <p class="foot"><span id="subtitle" hidden></span><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
 </div>
 
 <button id="sound-hint" class="sound-hint" type="button" hidden>Chạm vào màn hình để bật tiếng</button>
 <canvas id="canvas" width="640" height="480" hidden></canvas>
+<script src="/web/sign_review.js"></script>
 <script src="/web/app.js"></script>
 </body>
 </html>

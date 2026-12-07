@@ -87,15 +87,17 @@ function setConn(text, kind) {
 }
 
 async function openSession() {
-  var res = await fetch("/v1/sessions", {
-    method: "POST", headers: auth({ "Content-Type": "application/json" }),
+  var res = await fetch(PHONE_MODE ? "/v1/phone-sessions" : "/v1/sessions", {
+    method: "POST", headers: PHONE_MODE ? { "Content-Type": "application/json" } : auth({ "Content-Type": "application/json" }),
     body: JSON.stringify({ client_id: "web-" + Math.random().toString(36).slice(2, 10) })
   });
   if (res.status === 401) throw httpError(401);
   if (res.status === 423) throw httpError(423);
   if (!res.ok) throw httpError(res.status);
   endSession();             // cụm của phiên cũ không còn câu nào đến
-  sessionId = (await res.json()).session_id;
+  var opened = await res.json();
+  sessionId = opened.session_id;
+  if (PHONE_MODE) token = opened.session_token;
   cursor = 0;
   setConn("Đã kết nối", "ok");
 }
@@ -114,7 +116,9 @@ async function openCamera() {
   setCameraNote(null);
   stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
+    video: PHONE_MODE
+      ? { facingMode: "user", width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } }
+      : { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
   });
   var video = $("video");
   video.srcObject = stream;
@@ -140,7 +144,7 @@ function closeCamera() {
   setHands(false);
 }
 
-// Ảnh gửi đi: 640×480, cắt giữa nếu camera không phải 4:3, KHÔNG lật gương (protocol.md).
+// Ảnh gửi đi: 640×480 (webcam) hoặc 480×640 (điện thoại), cắt giữa, KHÔNG lật gương.
 function capture() {
   var video = $("video");
   var w = video.videoWidth, h = video.videoHeight;
@@ -148,8 +152,9 @@ function capture() {
   var canvas = $("canvas");
   var ctx = canvas.getContext("2d");
   var sw = w, sh = h;
-  if (w / h > 4 / 3) sw = Math.round(h * 4 / 3); else sh = Math.round(w * 3 / 4);
-  ctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 640, 480);
+  var canvasW = canvas.width, canvasH = canvas.height, ratio = canvasW / canvasH;
+  if (w / h > ratio) sw = Math.round(h * ratio); else sh = Math.round(w / ratio);
+  ctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, canvasW, canvasH);
   var at = Math.max(Math.round(now()), lastCapture + 1);
   lastCapture = at;
   return new Promise(function (resolve) {
@@ -325,7 +330,15 @@ function accept(item, ageS) {
     remember(finished, key, SEEN_SIZE);
   }
   addHistory(item.text, item.source, item.words || [], !!item.incomplete, item.ai_corrections || [], item.ai_confidence || "");
-  speak(item, ageS);
+  if (signCaptureActive) {
+    signDraftParts.push({ id: item.event_id, text: item.text, words: Array.isArray(item.words) ? item.words.slice() : [] });
+    if (currentPage === "conversation") {
+      pendingSign = { parts: signDraftParts.slice(),
+        id: signDraftParts.map(function (x) { return x.id; }).join("|"),
+        text: signDraftParts.map(function (x) { return x.text; }).join(" ") };
+    }
+    renderConversation();
+  }
 }
 
 function keepWords(p) {
@@ -366,6 +379,303 @@ function render() {
   sentence.className = "ai" + (last ? "" : " empty");
   // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
   $("source").textContent = last && last.incomplete ? "Có thể thiếu ký hiệu" : "";
+  renderConversation();
+}
+
+// Dữ liệu Hội thoại ở mỗi trình duyệt. Video/landmark vẫn chỉ đi theo phiên camera server.
+var CHAT_KEY = "dcv_web_conversations_v1";
+var currentPage = "home", quickFromConversation = false, composing = false;
+var signDraftParts = [], pendingSign = null, composerSource = "manual";
+var signCaptureActive = false, signDrainTimer = null;
+var micRequested = false, micStopping = false, micRecognition = null, micPartial = "";
+var micGeneration = 0, micCommitted = new Set(), micStopTimer = null, micRestartTimer = null;
+var editingPhraseId = null, editingPhraseOriginal = "", presenterText = "";
+function loadChat() {
+  try {
+    var value = JSON.parse(localStorage.getItem(CHAT_KEY) || "{}");
+    if (value && Array.isArray(value.sessions) && Array.isArray(value.personal)) {
+      return { sessions: value.sessions, personal: value.personal,
+               activeId: value.activeId || null, draft: value.draft || "",
+               autoSpeak: !!value.autoSpeak };
+    }
+  } catch (e) { /* Private browsing may reject storage. The UI still works in memory. */ }
+  return { sessions: [], personal: [], activeId: null, draft: "", autoSpeak: false };
+}
+var chat = loadChat();
+function saveChat() {
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); }
+  catch (e) { $("conversation-status").textContent = "Không lưu được trên trình duyệt này; hãy kiểm tra dung lượng hoặc chế độ riêng tư."; }
+}
+function newId() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2); }
+function activeChat() { return chat.sessions.find(function (x) { return x.id === chat.activeId && x.lifecycle === "active"; }) || null; }
+function ensureChat() {
+  var session = activeChat();
+  if (session) return session;
+  session = { id: newId(), createdAt: Date.now(), lifecycle: "active", turns: [] };
+  chat.sessions.unshift(session); chat.activeId = session.id; chat.draft = "";
+  saveChat(); return session;
+}
+function addChatTurn(text, source, role, id) {
+  text = String(text || "").trim();
+  if (!text) return false;
+  var session = ensureChat();
+  id = id || newId();
+  if (session.turns.some(function (x) { return x.id === id; })) return false;
+  session.turns.push({ id: id, text: text, source: source, role: role, at: Date.now() });
+  saveChat(); renderConversation();
+  if (chat.autoSpeak && role === "me") speakNova(text);
+  return true;
+}
+function sourceLabel(turn) {
+  return turn.source === "sign" ? "Ký hiệu" : turn.source === "quick" ? "Câu nhanh"
+       : turn.source === "speech_partial" ? "Lời nói · chốt từ chữ tạm"
+       : turn.source === "speech" ? "Lời nói" : "Nhập chữ";
+}
+function showPage(page) {
+  currentPage = page;
+  ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter"].forEach(function (id) {
+    $(id + "-page").hidden = id !== page;
+  });
+  if (page === "home") $("open-conversation").firstChild.textContent = activeChat() ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
+  if (page === "conversation") renderConversation();
+  if (page === "quick") renderQuick();
+  if (page === "history") renderHistory();
+}
+function setChatStatus(message) {
+  $("conversation-status").textContent = message || "";
+  $("presenter-status").textContent = message || "";
+}
+function renderConversation() {
+  var session = activeChat(), turns = session ? session.turns : [];
+  var last = turns.length ? turns[turns.length - 1] : null;
+  var partial = micRequested && micPartial.trim();
+  $("latest-heading").textContent = partial ? "Lời nói · nghe tạm · chưa lưu"
+    : composing ? "Đang soạn · chưa lưu"
+    : pendingSign ? "Kết quả ký hiệu · chưa lưu"
+    : last ? (last.role === "partner" ? "Người đối diện" : "Bạn") + " · " + sourceLabel(last) + " · Đã chốt"
+    : "Lượt mới nhất";
+  $("latest-turn").textContent = partial || (composing && chat.draft) || (pendingSign && pendingSign.text) || (last && last.text) || "Bắt đầu bằng một cách giao tiếp.";
+  $("latest-actions").hidden = !last || !!partial || composing || !!pendingSign;
+  $("nova-disclosure").hidden = $("latest-actions").hidden;
+  $("sign-review-actions").hidden = !pendingSign || !!partial || composing;
+  if (pendingSign) $("remove-last-sign").textContent = pendingSign.parts[pendingSign.parts.length - 1].words.length
+    ? "Bỏ ký hiệu cuối" : "Bỏ đoạn cuối";
+  $("composer-row").hidden = !composing;
+  $("open-text").setAttribute("aria-pressed", String(composing));
+  $("open-mic").setAttribute("aria-pressed", String(micRequested));
+  $("text-button-state").textContent = composing ? "Đang nhập" : "Mở bàn phím";
+  $("mic-button-state").textContent = micStopping ? "Đang chốt" : micRequested ? "Đang nghe" : "Nghe lời nói";
+  var previous = turns.slice(0, -1).reverse();
+  $("previous-heading").textContent = "Các lượt trước · " + previous.length + " lượt";
+  var host = $("previous-turns");
+  host.textContent = "";
+  if (!previous.length) { host.textContent = "Chưa có lượt trước."; return; }
+  previous.forEach(function (turn) {
+    var row = document.createElement("div"); row.className = "previous-item";
+    var label = document.createElement("small");
+    label.textContent = (turn.role === "partner" ? "Người đối diện" : "Bạn") + " · " + sourceLabel(turn);
+    var value = document.createElement("span"); value.textContent = turn.text;
+    row.append(label, value); host.appendChild(row);
+  });
+}
+function renderHistory() {
+  var host = $("history-list"); host.textContent = "";
+  if (!chat.sessions.length) { host.textContent = "Chưa có cuộc trò chuyện."; return; }
+  chat.sessions.forEach(function (session) {
+    var card = document.createElement("div");
+    var open = document.createElement("button"); open.className = "history-item";
+    var date = new Date(session.createdAt).toLocaleString("vi-VN");
+    open.textContent = date + " · " + (session.lifecycle === "active" ? "Đang mở" : "Đã kết thúc");
+    var meta = document.createElement("small");
+    meta.textContent = session.turns.length + " lượt" + (session.turns.length ? " · " + session.turns[0].text : "");
+    open.appendChild(meta);
+    open.onclick = function () {
+      if (session.lifecycle === "active") { chat.activeId = session.id; saveChat(); showPage("conversation"); }
+      else {
+        host.textContent = "";
+        var back = document.createElement("button"); back.className = "full-action"; back.textContent = "← Lịch sử";
+        back.onclick = renderHistory; host.appendChild(back);
+        session.turns.forEach(function (turn) {
+          var row = document.createElement("div"); row.className = "previous-item";
+          row.textContent = sourceLabel(turn) + " · " + turn.text; host.appendChild(row);
+        });
+      }
+    };
+    var actions = document.createElement("div"); actions.className = "history-actions";
+    var remove = document.createElement("button"); remove.textContent = "Xóa phiên";
+    remove.onclick = function () {
+      if (!confirm("Xóa phiên này và mọi lượt trên trình duyệt này?")) return;
+      chat.sessions = chat.sessions.filter(function (x) { return x.id !== session.id; });
+      if (chat.activeId === session.id) chat.activeId = null;
+      saveChat(); renderHistory();
+    };
+    actions.appendChild(remove); card.append(open, actions); host.appendChild(card);
+  });
+}
+var quickContext = "default";
+var samplePhrases = {
+  default: ["Xin chào, tôi giao tiếp bằng chữ.", "Vui lòng nói chậm hoặc viết giúp tôi."],
+  hospital: ["Tôi cần hỗ trợ giao tiếp bằng chữ.", "Vui lòng cho tôi biết bước tiếp theo."],
+  restaurant: ["Cho tôi xem thực đơn, xin cảm ơn.", "Vui lòng ghi giúp tôi món này có thành phần gì."],
+  transport: ["Vui lòng chỉ giúp tôi đường đi.", "Khi nào chúng ta đến nơi?"],
+  school: ["Vui lòng viết lại nội dung quan trọng.", "Tôi cần thêm thời gian để đọc."]
+};
+function choosePhrase(text) {
+  if (quickFromConversation) { addChatTurn(text, "quick", "me"); showPage("conversation"); }
+  else { presenterText = text; $("presenter-text").textContent = text; showPage("presenter"); }
+}
+function renderQuick() {
+  var query = $("phrase-search").value.trim().toLocaleLowerCase("vi");
+  quickContext = $("phrase-context").value;
+  var sample = $("sample-phrases"), personal = $("personal-phrases");
+  sample.textContent = ""; personal.textContent = "";
+  samplePhrases[quickContext].filter(function (x) { return x.toLocaleLowerCase("vi").includes(query); }).forEach(function (text) {
+    var button = document.createElement("button"); button.className = "phrase-item"; button.textContent = text;
+    button.onclick = function () { choosePhrase(text); }; sample.appendChild(button);
+  });
+  chat.personal.filter(function (x) { return x.context === quickContext && x.text.toLocaleLowerCase("vi").includes(query); }).forEach(function (phrase) {
+    var wrapper = document.createElement("div");
+    var row = document.createElement("div"); row.className = "phrase-personal";
+    var button = document.createElement("button"); button.className = "phrase-item"; button.textContent = phrase.text;
+    button.onclick = function () { choosePhrase(phrase.text); };
+    var more = document.createElement("button"); more.className = "phrase-more"; more.textContent = "⋮";
+    more.setAttribute("aria-label", "Tùy chọn câu cá nhân");
+    var options = document.createElement("div"); options.className = "phrase-options"; options.hidden = true;
+    var edit = document.createElement("button"); edit.textContent = "Sửa câu";
+    edit.onclick = function () { openPhraseEditor(phrase); };
+    var remove = document.createElement("button"); remove.textContent = "Xóa câu";
+    remove.onclick = function () {
+      if (confirm("Xóa câu cá nhân này?")) {
+        chat.personal = chat.personal.filter(function (x) { return x.id !== phrase.id; });
+        saveChat(); renderQuick();
+      }
+    };
+    options.append(edit, remove);
+    more.onclick = function () { options.hidden = !options.hidden; };
+    row.append(button, more); wrapper.append(row, options); personal.appendChild(wrapper);
+  });
+  if (!sample.childNodes.length) sample.textContent = "Không tìm thấy câu mẫu phù hợp.";
+  if (!personal.childNodes.length) personal.textContent = "Chưa có câu cá nhân trong bối cảnh này.";
+}
+function openPhraseEditor(phrase) {
+  editingPhraseId = phrase ? phrase.id : null;
+  editingPhraseOriginal = phrase ? phrase.text : "";
+  $("phrase-editor-title").textContent = phrase ? "Sửa câu cá nhân" : "Thêm câu cá nhân";
+  $("phrase-editor-text").value = editingPhraseOriginal;
+  $("phrase-counter").textContent = editingPhraseOriginal.length + " / 300";
+  showPage("phrase-editor"); $("phrase-editor-text").focus();
+}
+
+// Web Speech chỉ chốt kết quả final. Chữ interim được hiện lớn nhưng chưa lưu.
+// Khi người dùng chủ động dừng, chờ final trước; chỉ dùng partial nếu dịch vụ kết thúc mà không có final.
+function finishMicFromPartial() {
+  var text = micPartial.trim(); micPartial = ""; micStopping = false;
+  if (text) addChatTurn(text, "speech_partial", "partner");
+  renderConversation();
+}
+function stopMic() {
+  if (!micRequested && !micStopping) return;
+  micRequested = false; micStopping = true;
+  clearTimeout(micRestartTimer);
+  if (window.DeafSpeech) {
+    window.DeafSpeech.stop();
+    clearTimeout(micStopTimer);
+    micStopTimer = setTimeout(function () { if (micStopping) finishMicFromPartial(); }, 1800);
+    renderConversation(); return;
+  }
+  try { if (micRecognition) micRecognition.stop(); else finishMicFromPartial(); }
+  catch (e) { finishMicFromPartial(); }
+  clearTimeout(micStopTimer);
+  micStopTimer = setTimeout(function () {
+    if (micStopping) { try { if (micRecognition) micRecognition.abort(); } catch (e) {} finishMicFromPartial(); }
+  }, 1600);
+  renderConversation();
+}
+function startMic() {
+  if (window.DeafSpeech) {
+    if (composing) composing = false;
+    micRequested = true; micStopping = false; micPartial = "";
+    setChatStatus("Đang mở Mic…"); renderConversation();
+    window.DeafSpeech.start(); return;
+  }
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) { setChatStatus("Trình duyệt này chưa hỗ trợ nhận lời nói; bạn vẫn có thể nhập chữ."); return; }
+  if (composing) { composing = false; saveChat(); }
+  micRequested = true; micStopping = false; micPartial = "";
+  var generation = ++micGeneration;
+  function begin() {
+    if (!micRequested || generation !== micGeneration || currentPage !== "conversation") return;
+    var recognizer = new Recognition(); micRecognition = recognizer;
+    micCommitted = new Set();
+    recognizer.lang = "vi-VN"; recognizer.continuous = true;
+    recognizer.interimResults = true; recognizer.maxAlternatives = 1;
+    recognizer.onstart = function () { if (generation === micGeneration) setChatStatus("Đang nghe lời nói…"); };
+    recognizer.onresult = function (event) {
+      if (generation !== micGeneration) return;
+      var provisional = "";
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var result = event.results[i], text = result[0] && result[0].transcript.trim();
+        if (!text) continue;
+        if (result.isFinal) {
+          if (!micCommitted.has(i)) {
+            micCommitted.add(i); micPartial = "";
+            addChatTurn(text, "speech", "partner");
+          }
+        } else provisional += (provisional ? " " : "") + text;
+      }
+      micPartial = provisional; renderConversation();
+    };
+    recognizer.onerror = function (event) {
+      if (generation !== micGeneration) return;
+      var fatal = event.error === "not-allowed" || event.error === "service-not-allowed";
+      setChatStatus(fatal ? "Mic chưa có quyền hoặc dịch vụ nhận lời nói bị từ chối." : "Mic gián đoạn · đang thử nghe lại.");
+      if (fatal) { micRequested = false; micStopping = false; micPartial = ""; renderConversation(); }
+    };
+    recognizer.onend = function () {
+      if (generation !== micGeneration) return;
+      micRecognition = null;
+      if (micStopping) { clearTimeout(micStopTimer); finishMicFromPartial(); setChatStatus("Mic đã dừng. Phiên hội thoại vẫn mở."); return; }
+      if (micRequested) micRestartTimer = setTimeout(begin, 450);
+    };
+    try { recognizer.start(); }
+    catch (e) { micRequested = false; micRecognition = null; setChatStatus("Không mở được Mic; bạn vẫn có thể nhập chữ."); renderConversation(); }
+  }
+  begin(); renderConversation();
+}
+window.deafNativeSpeech = {
+  onStatus: function (message) {
+    setChatStatus(message);
+    if (message.includes("chưa có quyền") || message.includes("chưa có dịch vụ") || message.includes("Không mở được")) {
+      micRequested = false; micStopping = false; micPartial = "";
+    }
+    if (message.startsWith("Mic đã dừng")) { micRequested = false; micStopping = false; clearTimeout(micStopTimer); }
+    renderConversation();
+  },
+  onPartial: function (text) { if (micRequested || micStopping) { micPartial = text; renderConversation(); } },
+  onFinal: function (text) {
+    if (!micRequested && !micStopping) return;
+    clearTimeout(micStopTimer); micPartial = "";
+    addChatTurn(text, "speech", "partner");
+    if (micStopping) micStopping = false;
+    renderConversation();
+  }
+};
+function speakNova(text) {
+  if (!text) return;
+  if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic trước khi phát để tránh thu lại tiếng."); return; }
+  setChatStatus("Đang yêu cầu giọng NOVA…");
+  fetch("/v1/voice/nova", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+    body: JSON.stringify({ text: text }) }).then(function (response) {
+    if (!response.ok) throw new Error(response.status === 403 ? "Cần HTTPS cùng server để phát NOVA trên điện thoại."
+      : response.status === 503 ? "NOVA chưa được cấu hình hoặc dịch vụ chưa sẵn sàng trên server."
+      : response.status === 429 ? "NOVA đang bận; hãy thử lại sau." : "Không tạo được giọng NOVA.");
+    return response.blob();
+  }).then(function (blob) {
+    var url = URL.createObjectURL(blob), audio = new Audio(url);
+    audio.onended = audio.onerror = function () { URL.revokeObjectURL(url); };
+    return audio.play().catch(function (error) { URL.revokeObjectURL(url); throw error; });
+  }).then(function () { setChatStatus("Đang phát giọng NOVA do AI tạo."); })
+    .catch(function (error) { setChatStatus(error.message || "Không phát được giọng NOVA; chữ vẫn dùng được."); });
 }
 
 // ---------- âm thanh ----------
@@ -409,7 +719,9 @@ async function playNext() {
 
 // ---------- chế độ xem: camera do yanshee_client đọc, trang chỉ hiển thị ----------
 // Mặc định. Client Python gửi ảnh đều 30 ảnh/giây; trình duyệt không phải nén ảnh.
-var CLIENT_MODE = new URLSearchParams(location.search).get("camera") !== "browser";
+var CAMERA_MODE = new URLSearchParams(location.search).get("camera");
+var PHONE_MODE = CAMERA_MODE === "phone";
+var CLIENT_MODE = CAMERA_MODE !== "browser" && !PHONE_MODE;
 var watchedSession = null;
 
 function viewerQuery() {
@@ -467,18 +779,27 @@ async function startViewer() {
   // báo đang tải mãi và WebView không gọi onPageFinished.
   var openPreview = function () { img.src = "/web/preview.mjpg?" + viewerQuery() + "r=" + Date.now(); };
   // Server giới hạn số luồng xem trước; bị từ chối hoặc luồng đứt thì 5 giây sau thử lại.
-  img.addEventListener("error", function () { setTimeout(openPreview, 5000); });
+  img.onerror = function () {
+    img.classList.remove("on");
+    $("video-empty").hidden = false;
+    if (running && currentPage === "sign") setTimeout(function () { if (running && currentPage === "sign") openPreview(); }, 5000);
+  };
   // Ảnh dọc (khung dọc cắt từ webcam): đổi khung camera sang 3:4 dọc như màn hình Android.
   // Luồng MJPEG không chắc có sự kiện load: kiểm tra cỡ ảnh mỗi giây.
-  setInterval(function () {
-    if (img.naturalWidth) document.querySelector(".camera").classList.toggle("portrait", img.naturalHeight > img.naturalWidth);
-  }, 1000);
+  if (!img.dataset.orientationWatch) {
+    img.dataset.orientationWatch = "1";
+    setInterval(function () {
+      if (img.naturalWidth) {
+        document.querySelector(".camera").classList.toggle("portrait", img.naturalHeight > img.naturalWidth);
+        img.classList.add("on");
+        $("video-empty").hidden = true;
+      }
+    }, 1000);
+  }
   if (document.readyState === "complete") openPreview();
   else window.addEventListener("load", openPreview, { once: true });
-  img.classList.add("on");
-  $("video-empty").hidden = true;
-  $("toggle").textContent = "Xoá";
-  $("toggle").classList.add("stop");
+  img.classList.remove("on");
+  $("video-empty").hidden = false;
   $("subtitle").textContent = "Nhận diện ký hiệu · đang mở";
   render();
   loopToken += 1;
@@ -496,7 +817,12 @@ function clearScreen() {
 
 // ---------- nút ----------
 async function start() {
-  if (!token) {
+  if (PHONE_MODE && (!navigator.mediaDevices || !window.isSecureContext)) {
+    setConn("Cần HTTPS để dùng camera điện thoại", "bad");
+    $("guidance").textContent = "Mở bản HTTPS có chứng chỉ được điện thoại tin cậy để dùng camera riêng.";
+    return;
+  }
+  if (!token && !PHONE_MODE) {
     try { token = await loadToken(); }
     catch (e) {
       // Chế độ xem công khai: không có token vẫn xem được; server báo lỗi nếu cần token.
@@ -512,9 +838,8 @@ async function start() {
     return;
   }
   running = true;
+  if (PHONE_MODE) { $("canvas").width = 480; $("canvas").height = 640; }
   draining = false;
-  $("toggle").textContent = "Dừng";
-  $("toggle").classList.add("stop");
   $("subtitle").textContent = "Nhận diện ký hiệu · đang mở";
   render();
   loopToken += 1;
@@ -525,15 +850,112 @@ function stop() {
   running = false;
   draining = true;          // vòng lặp tự đóng phiên khi câu cuối đến hoặc hết hạn
   closeCamera();
-  $("toggle").textContent = "Bắt đầu";
-  $("toggle").classList.remove("stop");
   $("guidance").textContent = phrases.length ? "Đang chờ câu cuối cùng…" : "Đã dừng.";
   $("subtitle").textContent = "Nhận diện ký hiệu · đang dừng";
 }
 
+$("open-conversation").addEventListener("click", function () { ensureChat(); showPage("conversation"); });
+$("conversation-back").addEventListener("click", function () { stopMic(); showPage("home"); });
+$("home-quick").addEventListener("click", function () { quickFromConversation = false; showPage("quick"); });
+$("home-history").addEventListener("click", function () { showPage("history"); });
+$("conversation-menu-button").addEventListener("click", function () { $("conversation-menu").hidden = !$("conversation-menu").hidden; });
+$("auto-speak").addEventListener("click", function () {
+  chat.autoSpeak = !chat.autoSpeak; saveChat();
+  this.textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
+  $("conversation-menu").hidden = true;
+});
+$("end-conversation").addEventListener("click", function () {
+  if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic và chờ chốt lượt cuối trước khi kết thúc phiên."); return; }
+  if (!confirm("Kết thúc phiên? Phiên sẽ chỉ còn trong Lịch sử.")) return;
+  var session = activeChat(); if (session) session.lifecycle = "complete";
+  chat.activeId = null; chat.draft = ""; composing = false; saveChat();
+  $("conversation-menu").hidden = true; showPage("history");
+});
+$("open-text").addEventListener("click", function () {
+  if (micRequested || micStopping) stopMic();
+  composing = true; composerSource = "manual"; $("text-draft").value = chat.draft;
+  setChatStatus(""); renderConversation(); $("text-draft").focus();
+});
+$("text-draft").addEventListener("input", function () {
+  chat.draft = this.value; saveChat(); renderConversation();
+});
+$("commit-text").addEventListener("click", function () {
+  var text = $("text-draft").value.trim();
+  if (!text) { setChatStatus("Hãy nhập câu trước khi chốt."); return; }
+  if (text.length > 500) { setChatStatus("Câu tối đa 500 ký tự."); return; }
+  composing = false; chat.draft = ""; $("text-draft").value = ""; saveChat();
+  if (composerSource === "sign") pendingSign = null;
+  addChatTurn(text, composerSource, "me"); setChatStatus(""); renderConversation();
+});
+$("open-mic").addEventListener("click", function () { if (micRequested) stopMic(); else startMic(); });
+$("conversation-quick").addEventListener("click", function () { stopMic(); quickFromConversation = true; showPage("quick"); });
+$("quick-back").addEventListener("click", function () { showPage(quickFromConversation ? "conversation" : "home"); });
+$("phrase-search").addEventListener("input", renderQuick);
+$("phrase-context").addEventListener("change", function () { $("phrase-search").value = ""; renderQuick(); });
+$("add-phrase").addEventListener("click", function () { openPhraseEditor(null); });
+$("phrase-editor-text").addEventListener("input", function () { $("phrase-counter").textContent = this.value.length + " / 300"; });
+$("phrase-editor-back").addEventListener("click", function () {
+  if ($("phrase-editor-text").value !== editingPhraseOriginal && !confirm("Bỏ thay đổi chưa lưu?")) return;
+  showPage("quick");
+});
+$("save-phrase").addEventListener("click", function () {
+  var text = $("phrase-editor-text").value.trim();
+  if (!text || text.length > 300) { $("phrase-counter").textContent = "Câu phải có 1–300 ký tự."; return; }
+  var existing = chat.personal.find(function (x) { return x.id === editingPhraseId; });
+  if (existing) existing.text = text;
+  else chat.personal.push({ id: newId(), context: quickContext, text: text });
+  saveChat(); showPage("quick");
+});
+$("history-back").addEventListener("click", function () { showPage("home"); });
+$("presenter-back").addEventListener("click", function () { showPage(quickFromConversation ? "conversation" : "quick"); });
+$("presenter-play").addEventListener("click", function () { speakNova(presenterText); });
+$("play-latest").addEventListener("click", function () { var s = activeChat(); if (s && s.turns.length) speakNova(s.turns[s.turns.length - 1].text); });
+$("show-opposite").addEventListener("click", function () {
+  var s = activeChat(); if (!s || !s.turns.length) return;
+  presenterText = s.turns[s.turns.length - 1].text;
+  $("presenter-text").textContent = presenterText; quickFromConversation = true; showPage("presenter");
+});
+$("use-sign-result").addEventListener("click", function () {
+  if (!pendingSign) return;
+  var text = pendingSign.text, id = pendingSign.id;
+  pendingSign = null; signDraftParts = []; signCaptureActive = false;
+  addChatTurn(text, "sign", "me", id); renderConversation();
+});
+$("edit-sign-result").addEventListener("click", function () {
+  if (!pendingSign) return;
+  composerSource = "sign"; composing = true; chat.draft = pendingSign.text;
+  $("text-draft").value = chat.draft; saveChat(); renderConversation(); $("text-draft").focus();
+});
+$("discard-sign-result").addEventListener("click", function () { pendingSign = null; signDraftParts = []; signCaptureActive = false; renderConversation(); });
+$("remove-last-sign").addEventListener("click", function () {
+  if (!pendingSign) return;
+  var removedWord = pendingSign.parts[pendingSign.parts.length - 1].words.length > 0;
+  pendingSign = window.DcvSignReview.removeLastSign(pendingSign);
+  if (removedWord && pendingSign) setChatStatus("Đã bỏ ký hiệu cuối. Đoạn vừa sửa hiện ở dạng từ ký; hãy kiểm tra trước khi dùng.");
+  signCaptureActive = false; signDraftParts = [];
+  renderConversation();
+});
+$("open-sign").addEventListener("click", function () {
+  stopMic(); composing = false; renderConversation();
+  clearTimeout(signDrainTimer); signDraftParts = []; pendingSign = null; signCaptureActive = true;
+  showPage("sign");
+  if (!running) start();
+});
 $("toggle").addEventListener("click", function () {
-  if (CLIENT_MODE) return running ? clearScreen() : start();
-  running ? stop() : start();
+  if (!CLIENT_MODE && running) stop();
+  if (signDraftParts.length) {
+    pendingSign = { id: signDraftParts.map(function (x) { return x.id; }).join("|"),
+      parts: signDraftParts.slice(), text: signDraftParts.map(function (x) { return x.text; }).join(" ") };
+  }
+  signDrainTimer = setTimeout(function () {
+    signCaptureActive = false;
+    if (CLIENT_MODE && currentPage !== "sign") {
+      running = false; loopToken += 1;
+      $("preview").src = ""; $("preview").classList.remove("on");
+      $("video-empty").hidden = false;
+    }
+  }, DRAIN_S * 1000);
+  showPage("conversation");
 });
 $("sound").addEventListener("click", function () {
   soundOn = !soundOn;
@@ -544,11 +966,11 @@ $("fullscreen").addEventListener("click", function () {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(function () {});
 });
-window.addEventListener("pagehide", closeSession);
+window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
 // Trình duyệt chỉ cho phát tiếng sau lần chạm/bấm đầu tiên vào trang.
 document.addEventListener("pointerdown", function () { $("sound-hint").hidden = true; });
+if (PHONE_MODE) $("sound").hidden = true;  // phiên điện thoại chưa có TTS riêng
 render();
-// Chế độ xem tự chạy: màn hình kiosk không cần ai bấm. Nếu trình duyệt chặn tự phát tiếng,
-// lần bấm đầu tiên (nút bất kỳ) sẽ mở khóa âm thanh.
-if (CLIENT_MODE) start();
+$("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
+showPage("home");
 })();
