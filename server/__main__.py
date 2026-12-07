@@ -18,7 +18,7 @@ from .recognition.session_pool import LockedClassifier, SessionPool
 from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
 from .recognition.landmarks import HandPoseTracker, HandTracker
-from .speech.tts import AudioStore
+from .speech.tts import AudioStore, edge_synthesize
 from .speech.nova import load_settings as load_nova_settings, synthesize as nova_synthesize, MODEL as NOVA_MODEL
 
 
@@ -122,8 +122,10 @@ def main():
                   record=record)
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
-                         nova_synth=nova_voice)
-    log.info("NOVA voice endpoint: %s", "configured" if nova_voice else "unavailable (key/approval missing)")
+                         nova_synth=nova_voice or (None if args.no_tts else edge_synthesize),
+                         voice_name="nova" if nova_voice else "edge")
+    log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
+             else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2

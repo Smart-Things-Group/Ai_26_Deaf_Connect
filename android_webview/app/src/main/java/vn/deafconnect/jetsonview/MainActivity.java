@@ -144,11 +144,27 @@ public final class MainActivity extends Activity {
         root.addView(status);
         setContentView(root);
         hideSystemBars();
+        keepAboveKeyboard(root);
 
         showStatus("Đang tìm WiFi “DeafConnect”…");
         bindToWifi();
         // Không có WiFi (ví dụ đang thử qua cáp USB): vẫn tải bằng mạng mặc định.
         main.postDelayed(() -> { if (!loadedOnce && !pageFailed) loadServer(); }, WIFI_WAIT_MS);
+    }
+
+    /**
+     * Toàn màn hình (ẩn thanh hệ thống) làm adjustResize không co WebView khi bàn phím mở: ô Nhập chữ ở đáy trang
+     * bị bàn phím che. Đo phần cửa sổ còn nhìn thấy và chừa đáy đúng bằng chiều cao bàn phím.
+     */
+    private void keepAboveKeyboard(View root) {
+        android.graphics.Rect visible = new android.graphics.Rect();
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            root.getWindowVisibleDisplayFrame(visible);
+            int height = root.getRootView().getHeight();
+            int covered = height - visible.bottom;
+            int padding = covered > height * 0.15 ? covered : 0;  // < 15% màn hình: thanh hệ thống, không phải bàn phím
+            if (root.getPaddingBottom() != padding) root.setPadding(0, 0, 0, padding);
+        });
     }
 
     /** Buộc mọi kết nối của app đi qua WiFi, kể cả WiFi không có Internet. */
@@ -314,7 +330,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
-        if (speechBridge != null) speechBridge.dispose();
+        if (speechBridge != null) speechBridge.shutdown();
         if (pendingCameraRequest != null) { pendingCameraRequest.deny(); pendingCameraRequest = null; }
         if (wifiCallback != null) {
             try { connectivity.unregisterNetworkCallback(wifiCallback); } catch (IllegalArgumentException ignored) { }

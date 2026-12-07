@@ -59,3 +59,20 @@ class NovaVoiceTest(unittest.TestCase):
         self.assertEqual(request("Xin chào.", marker=False)[0], 403)
         self.assertEqual(request("x" * 501)[0], 400)
         self.assertEqual(request("Xin chào."), (200, MP3))
+
+    def test_say_route_uses_server_voice_and_names_it(self):
+        spoken = []
+        server = make_server("127.0.0.1", 0, object(), lambda name: (False, None), "admin",
+                             nova_synth=lambda text: spoken.append(text) or MP3, voice_name="edge")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("POST", "/v1/voice/say", json.dumps({"text": " Tôi cần bác sĩ. "}),
+                     {"Content-Type": "application/json", "Origin": "http://127.0.0.1:%d" % port,
+                      "X-Requested-With": "DeafConnect"})
+        response = conn.getresponse()
+        self.assertEqual((response.status, response.getheader("X-Voice"), response.read()), (200, "edge", MP3))
+        conn.close()
+        self.assertEqual(spoken, ["Tôi cần bác sĩ."])

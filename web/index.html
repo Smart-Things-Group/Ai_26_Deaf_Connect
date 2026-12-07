@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Deaf Connect · Nhận diện ký hiệu</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/app.css">
@@ -45,7 +45,7 @@
         <button id="play-latest" type="button">Phát</button>
         <button id="show-opposite" type="button">Đối diện</button>
       </div>
-      <small id="nova-disclosure" class="nova-disclosure" hidden>Khi phát: giọng NOVA do AI tạo.</small>
+      <small id="nova-disclosure" class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
       <div id="sign-review-actions" class="sign-review-actions" hidden>
         <button id="use-sign-result" type="button">Dùng câu này</button>
         <button id="edit-sign-result" type="button">Sửa câu</button>
@@ -88,7 +88,7 @@
 
 <main id="presenter-page" class="page" hidden>
   <header class="conversation-head"><button id="presenter-back" class="head-button" type="button" aria-label="Về hội thoại">←</button><div><h1>Chế độ đối diện</h1></div></header>
-  <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure">Khi phát: giọng NOVA do AI tạo.</small><button id="presenter-play" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
+  <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small><button id="presenter-play" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
 </main>
 
 <div id="sign-page" class="screen" hidden>

@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"status": "ok", "protocol": 2})
         if self.command == "GET" and self.server.web_root is not None and parts[0] in ("", "web"):
             return self._web(parts)
-        if self.command == "POST" and parts == ["v1", "voice", "nova"]:
+        if self.command == "POST" and parts[:2] == ["v1", "voice"] and parts[2:] in (["nova"], ["say"]):
             return self._nova_voice()
         if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
@@ -185,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, "audio/mpeg", data)
 
     def _nova_voice(self):
+        """Đọc một câu đã chốt (/v1/voice/say; /v1/voice/nova là tên cũ). Giọng: NOVA nếu đã cấu hình, nếu không thì
+        giọng đọc của server (Edge, như câu ký hiệu). Header X-Voice cho trang biết giọng nào để ghi đúng thông báo."""
         # Browser same-origin on a private address only; no API key ever reaches the browser.
         if not self._same_origin_phone() or self.headers.get("X-Requested-With") != "DeafConnect":
             raise ApiError(403, "voice_origin_forbidden")
@@ -212,9 +214,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data = self.server.nova_synth(value.strip())
             except Exception as exc:
-                log.warning("nova_failed type=%s; text still works", type(exc).__name__)
+                log.warning("voice_failed voice=%s type=%s; text still works", self.server.voice_name, type(exc).__name__)
                 raise ApiError(503, "nova_unavailable") from None
-            self._send(200, "audio/mpeg", data, cache=False)
+            self._send(200, "audio/mpeg", data, cache=False, extra={"X-Voice": self.server.voice_name})
         finally:
             self.server.voice_slots.release()
 
@@ -305,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, "application/json; charset=utf-8", json.dumps(value, ensure_ascii=False).encode("utf-8"),
                    cache=cache)
 
-    def _send(self, status, content_type, data, cache=True):
+    def _send(self, status, content_type, data, cache=True, extra=None):
         # Chưa đọc hết thân request thì không được dùng lại kết nối này.
         has_body = self.headers.get("Content-Length", "0") != "0" or "Transfer-Encoding" in self.headers
         if has_body and not self._body_read:
@@ -316,6 +318,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         if not cache:
             self.send_header("Cache-Control", "no-store")
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         if self.close_connection:
             self.send_header("Connection", "close")
         # Gộp header và thân vào một lần ghi để không bị trễ do delayed ACK.
@@ -388,7 +392,7 @@ def _literal_host(host):
 
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
-                max_previews=MAX_PREVIEWS, nova_synth=None):
+                max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova"):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -405,6 +409,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.public_view = public_view
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth
+    server.voice_name = voice_name  # "nova" (OpenAI, giọng AI) hoặc "edge" (giọng đọc của server)
     server.voice_slots = threading.BoundedSemaphore(2)
     server.voice_lock = threading.Lock()
     server.voice_history = {}

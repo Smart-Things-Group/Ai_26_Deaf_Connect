@@ -423,7 +423,7 @@ function addChatTurn(text, source, role, id) {
   if (session.turns.some(function (x) { return x.id === id; })) return false;
   session.turns.push({ id: id, text: text, source: source, role: role, at: Date.now() });
   saveChat(); renderConversation();
-  if (chat.autoSpeak && role === "me") speakNova(text);
+  if (chat.autoSpeak && role === "me") speakText(text);
   return true;
 }
 function sourceLabel(turn) {
@@ -454,9 +454,10 @@ function renderConversation() {
     : pendingSign ? "Kết quả ký hiệu · chưa lưu"
     : last ? (last.role === "partner" ? "Người đối diện" : "Bạn") + " · " + sourceLabel(last) + " · Đã chốt"
     : "Lượt mới nhất";
-  $("latest-turn").textContent = partial || (composing && chat.draft) || (pendingSign && pendingSign.text) || (last && last.text) || "Bắt đầu bằng một cách giao tiếp.";
+  $("latest-turn").textContent = partial || (composing ? chat.draft || "Gõ câu ở ô bên dưới rồi bấm Chốt."
+    : (pendingSign && pendingSign.text) || (last && last.text) || "Bắt đầu bằng một cách giao tiếp.");
   $("latest-actions").hidden = !last || !!partial || composing || !!pendingSign;
-  $("nova-disclosure").hidden = $("latest-actions").hidden;
+  $("nova-disclosure").hidden = $("latest-actions").hidden || voiceName !== "nova";
   $("sign-review-actions").hidden = !pendingSign || !!partial || composing;
   if (pendingSign) $("remove-last-sign").textContent = pendingSign.parts[pendingSign.parts.length - 1].words.length
     ? "Bỏ ký hiệu cuối" : "Bỏ đoạn cuối";
@@ -599,7 +600,12 @@ function startMic() {
     window.DeafSpeech.start(); return;
   }
   var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) { setChatStatus("Trình duyệt này chưa hỗ trợ nhận lời nói; bạn vẫn có thể nhập chữ."); return; }
+  // Theo quyết định 07-12: Mic chỉ dùng trong app WebView Android (SpeechRecognizer như APK). Trình duyệt chỉ thử
+  // khi có HTTPS hoặc chạy trên chính máy (secure context); http://IP thì trình duyệt luôn từ chối mic.
+  if (!Recognition || !window.isSecureContext) {
+    setChatStatus("Mic dùng được trong app Deaf Connect trên Android. Trên trình duyệt, hãy dùng Nhập chữ.");
+    return;
+  }
   if (composing) { composing = false; saveChat(); }
   micRequested = true; micStopping = false; micPartial = "";
   var generation = ++micGeneration;
@@ -660,22 +666,52 @@ window.deafNativeSpeech = {
     renderConversation();
   }
 };
-function speakNova(text) {
+// Phát câu đã chốt. App WebView: giọng Android (TextToSpeech, như APK). Trình duyệt: giọng của server
+// (/v1/voice/say: NOVA nếu server có cấu hình, nếu không thì giọng đọc Edge như câu ký hiệu);
+// server không phát được thì dùng giọng đọc tiếng Việt của trình duyệt nếu máy có.
+var voiceName = null;   // giọng server vừa dùng: "nova" thì phải hiện thông báo giọng AI
+function showVoiceNote() {
+  var nova = voiceName === "nova";
+  document.querySelectorAll(".nova-disclosure").forEach(function (el) { el.hidden = !nova; });
+  if (nova) $("nova-disclosure").hidden = $("latest-actions").hidden;
+}
+function browserSpeak(text) {
+  var synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return false;
+  var voice = synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0];
+  if (!voice) return false;
+  var utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "vi-VN"; utterance.voice = voice;
+  utterance.onend = function () { setChatStatus("Đã phát xong."); };
+  utterance.onerror = function () { setChatStatus("Không phát được tiếng; chữ vẫn dùng được."); };
+  synth.cancel(); synth.speak(utterance);
+  setChatStatus("Đang phát bằng giọng đọc của máy.");
+  return true;
+}
+function speakText(text) {
   if (!text) return;
   if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic trước khi phát để tránh thu lại tiếng."); return; }
-  setChatStatus("Đang yêu cầu giọng NOVA…");
-  fetch("/v1/voice/nova", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+  if (window.DeafSpeech && window.DeafSpeech.speak) { window.DeafSpeech.speak(text); return; }
+  setChatStatus("Đang tạo giọng đọc…");
+  fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
     body: JSON.stringify({ text: text }) }).then(function (response) {
-    if (!response.ok) throw new Error(response.status === 403 ? "Cần HTTPS cùng server để phát NOVA trên điện thoại."
-      : response.status === 503 ? "NOVA chưa được cấu hình hoặc dịch vụ chưa sẵn sàng trên server."
-      : response.status === 429 ? "NOVA đang bận; hãy thử lại sau." : "Không tạo được giọng NOVA.");
+    if (!response.ok) throw new Error(response.status === 429 ? "Giọng đọc đang bận; hãy thử lại sau."
+      : "Server chưa tạo được giọng đọc.");
+    voiceName = response.headers.get("X-Voice") || "edge";
     return response.blob();
   }).then(function (blob) {
     var url = URL.createObjectURL(blob), audio = new Audio(url);
-    audio.onended = audio.onerror = function () { URL.revokeObjectURL(url); };
+    audio.onended = function () { URL.revokeObjectURL(url); setChatStatus("Đã phát xong."); };
+    audio.onerror = function () { URL.revokeObjectURL(url); };
     return audio.play().catch(function (error) { URL.revokeObjectURL(url); throw error; });
-  }).then(function () { setChatStatus("Đang phát giọng NOVA do AI tạo."); })
-    .catch(function (error) { setChatStatus(error.message || "Không phát được giọng NOVA; chữ vẫn dùng được."); });
+  }).then(function () {
+    showVoiceNote();
+    setChatStatus(voiceName === "nova" ? "Đang phát giọng NOVA do AI tạo." : "Đang phát.");
+  }).catch(function (error) {
+    if (browserSpeak(text)) return;
+    setChatStatus((error && error.message && error.message.indexOf("giọng") >= 0 ? error.message
+      : "Không phát được tiếng") + " Chữ vẫn dùng được.");
+  });
 }
 
 // ---------- âm thanh ----------
@@ -875,6 +911,14 @@ $("open-text").addEventListener("click", function () {
   if (micRequested || micStopping) stopMic();
   composing = true; composerSource = "manual"; $("text-draft").value = chat.draft;
   setChatStatus(""); renderConversation(); $("text-draft").focus();
+  keepComposerVisible();
+});
+function keepComposerVisible() {
+  setTimeout(function () { $("composer-row").scrollIntoView({ block: "end" }); }, 350);
+}
+$("text-draft").addEventListener("focus", keepComposerVisible);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", function () {
+  if (composing && document.activeElement === $("text-draft")) keepComposerVisible();
 });
 $("text-draft").addEventListener("input", function () {
   chat.draft = this.value; saveChat(); renderConversation();
@@ -908,8 +952,8 @@ $("save-phrase").addEventListener("click", function () {
 });
 $("history-back").addEventListener("click", function () { showPage("home"); });
 $("presenter-back").addEventListener("click", function () { showPage(quickFromConversation ? "conversation" : "quick"); });
-$("presenter-play").addEventListener("click", function () { speakNova(presenterText); });
-$("play-latest").addEventListener("click", function () { var s = activeChat(); if (s && s.turns.length) speakNova(s.turns[s.turns.length - 1].text); });
+$("presenter-play").addEventListener("click", function () { speakText(presenterText); });
+$("play-latest").addEventListener("click", function () { var s = activeChat(); if (s && s.turns.length) speakText(s.turns[s.turns.length - 1].text); });
 $("show-opposite").addEventListener("click", function () {
   var s = activeChat(); if (!s || !s.turns.length) return;
   presenterText = s.turns[s.turns.length - 1].text;

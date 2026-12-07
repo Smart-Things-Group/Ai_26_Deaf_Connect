@@ -10,14 +10,21 @@ import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.content.Intent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import org.json.JSONObject;
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Supplier;
 
-/** Foreground Vietnamese STT for WebView versions without the browser SpeechRecognition API. */
+/**
+ * Foreground Vietnamese STT for WebView versions without the browser SpeechRecognition API, and Vietnamese TTS with
+ * Android TextToSpeech (as android_app ProductActivity.speakCommitted): Mic pauses while the app speaks.
+ */
 final class WebViewSpeechBridge {
     static final int PERMISSION_REQUEST = 43;
     private final Activity activity;
@@ -29,13 +36,59 @@ final class WebViewSpeechBridge {
     private boolean foreground = true;
     private long generation;
     private String partial = "";
+    private TextToSpeech tts;
+    private boolean ttsReady, resumeMicAfterTts;
+    private String activeUtterance;
 
     WebViewSpeechBridge(Activity activity, WebView web, Supplier<String> expectedUrl) {
         this.activity = activity; this.web = web; this.expectedUrl = expectedUrl;
+        tts = new TextToSpeech(activity, result -> main.post(() -> {
+            ttsReady = result == TextToSpeech.SUCCESS && tts != null
+                    && tts.setLanguage(new Locale("vi", "VN")) >= TextToSpeech.LANG_AVAILABLE;
+            if (ttsReady) tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { main.post(() -> ttsUpdate(id, "Đang phát bằng giọng đọc của máy.", true)); }
+                @Override public void onDone(String id) { main.post(() -> ttsUpdate(id, "Đã phát xong.", false)); }
+                @Override public void onError(String id) { main.post(() -> ttsUpdate(id, "Không phát được tiếng; chữ vẫn dùng được.", false)); }
+            });
+        }));
     }
 
     @JavascriptInterface public void start() { main.post(this::requestStart); }
     @JavascriptInterface public void stop() { main.post(this::requestStop); }
+    @JavascriptInterface public void speak(String text) { main.post(() -> requestSpeak(text)); }
+    @JavascriptInterface public void stopSpeaking() { main.post(this::stopTts); }
+
+    private void requestSpeak(String text) {
+        if (!foreground || !trustedPage() || text == null || text.trim().isEmpty()) return;
+        if (!ttsReady) { emit("onStatus", "Máy chưa có giọng đọc tiếng Việt; chữ vẫn dùng được."); return; }
+        if (desired || stopping) {  // như APK: tạm dừng Mic khi phát để không thu lại tiếng của chính máy
+            resumeMicAfterTts = desired;
+            desired = false; stopping = false; generation++; partial = "";
+            main.removeCallbacksAndMessages(null); releaseRecognizer();
+        }
+        String id = "say-" + UUID.randomUUID();
+        activeUtterance = id;
+        Bundle params = new Bundle();
+        if (tts.speak(text.trim(), TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) {
+            ttsUpdate(id, "Không phát được tiếng; chữ vẫn dùng được.", false);
+        }
+    }
+
+    private void ttsUpdate(String id, String message, boolean speaking) {
+        if (id == null || !id.equals(activeUtterance)) return;
+        emit("onStatus", message);
+        if (speaking) return;
+        activeUtterance = null;
+        if (resumeMicAfterTts && foreground) {
+            resumeMicAfterTts = false;
+            main.postDelayed(this::requestStart, 450);
+        }
+    }
+
+    private void stopTts() {
+        if (tts != null) tts.stop();
+        if (activeUtterance != null) ttsUpdate(activeUtterance, "Đã dừng phát.", false);
+    }
 
     private boolean trustedPage() {
         Uri expected = Uri.parse(expectedUrl.get()), actual = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
@@ -162,15 +215,27 @@ final class WebViewSpeechBridge {
 
     void pause() {
         foreground = false;
+        resumeMicAfterTts = false;
+        if (tts != null) tts.stop();
+        activeUtterance = null;
         if (desired || stopping) emit("onStatus", "Mic đã dừng. Phiên hội thoại vẫn mở.");
         desired = false; stopping = false; generation++; partial = "";
         main.removeCallbacksAndMessages(null); releaseRecognizer();
     }
 
     void dispose() {
+        resumeMicAfterTts = false;
+        if (tts != null) tts.stop();
+        activeUtterance = null;
         if (desired || stopping) emit("onStatus", "Mic đã dừng. Phiên hội thoại vẫn mở.");
         desired = false; stopping = false; pendingPermission = false;
         generation++; partial = "";
         main.removeCallbacksAndMessages(null); releaseRecognizer();
+    }
+
+    /** Gọi khi Activity bị huỷ: giải phóng TextToSpeech. */
+    void shutdown() {
+        dispose();
+        if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; }
     }
 }
