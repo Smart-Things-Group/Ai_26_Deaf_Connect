@@ -192,6 +192,49 @@ class RotatedTest(unittest.TestCase):
             ConfigTest.load(self, frame="rotated", rotate="up")
 
 
+class UpsideDownTest(unittest.TestCase):
+    """07-12: webcam lắp ngược thì quay ảnh 180° trước khi cắt dọc; ảnh 4 lựa chọn để chọn hướng trên Jetson."""
+
+    def marked(self):
+        image = np.zeros((720, 1280, 3), np.uint8)
+        image[:120] = 255  # cạnh TRÊN của ảnh gốc (dày hơn dải nhãn 44 px của ảnh 4 lựa chọn)
+        return image
+
+    def test_worker_turns_the_image_before_the_portrait_crop(self):
+        stop, slot, state = threading.Event(), Slot(), State()
+        config = {"camera_index": 0, "frame": "portrait", "rotate": "cw", "upside_down": True,
+                  "capture_width": 1280, "capture_height": 720}
+        capture = FakeCapture(self.marked())
+        worker = CameraWorker(config, slot, state, stop, opener=lambda index: capture, retry_s=0.01)
+        worker.start()
+        for _ in range(200):
+            if slot.frames:
+                break
+            stop.wait(0.01)
+        stop.set()
+        worker.join(2)
+        out = slot.frames[0].image
+        self.assertEqual(out.shape, (640, 480, 3))
+        self.assertGreater(out[-15:].mean(), 200)  # cạnh trên xuống dưới
+        self.assertLess(out[:15].mean(), 50)
+
+    def test_config_flag_defaults_off_and_must_be_bool(self):
+        self.assertIs(ConfigTest.load(self, frame="portrait")["upside_down"], False)
+        self.assertIs(ConfigTest.load(self, frame="portrait", upside_down=True)["upside_down"], True)
+        with self.assertRaises(ConfigError):
+            ConfigTest.load(self, frame="portrait", upside_down="yes")
+
+    def test_snapshot_shows_four_options_side_by_side(self):
+        from yanshee_client.camera_snapshot import OPTIONS, TILE, contact_sheet
+        sheet = contact_sheet(self.marked())
+        self.assertEqual(sheet.shape, (TILE[1], TILE[0] * 4, 3))
+        self.assertEqual([o[0] for o in OPTIONS], ["A", "B", "C", "D"])
+        # A giữ cạnh trên ở trên, B đưa xuống dưới (bỏ dải nhãn 44 px ở đầu ô).
+        a, b = sheet[:, :TILE[0]], sheet[:, TILE[0]:2 * TILE[0]]
+        self.assertGreater(a[50:70].mean(), 200)
+        self.assertGreater(b[-15:].mean(), 200)
+
+
 class ScannerChoiceTest(unittest.TestCase):
     def test_default_is_the_locked_v11_and_the_candidate_only_drops_hand_poor_windows(self):
         from dataclasses import replace

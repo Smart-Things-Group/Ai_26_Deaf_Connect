@@ -10,6 +10,8 @@
 # Tuỳ chọn: SCANNER=v11|v11_hands80|v11_class, FRAME=rotated|portrait|landscape, ROTATE=cw|ccw, CAMERA_INDEX=0, PORT=8090
 #   FRAME=rotated (mặc định, quyết định 04-12): webcam DỰNG DỌC, ảnh xoay lại thành 9:16 như video train.
 #   Ảnh trên màn hình bị ngược đầu thì cài lại với ROTATE=ccw. Webcam chưa dựng dọc thì dùng FRAME=portrait.
+#   Không chắc hướng nào: dừng camera rồi chạy python3 -m yanshee_client.camera_snapshot (ảnh 4 lựa chọn A-D).
+#   UPSIDE_DOWN=1: webcam lắp ngược, quay ảnh 180° (dùng với FRAME=portrait).
 set -euo pipefail
 cd "$(dirname "$0")"
 DIR="$PWD"
@@ -44,7 +46,7 @@ chmod +x kiosk.sh start_demo.sh setup_jetson.sh network/install_ap.sh network/90
 echo "== 1. Token và cấu hình camera (tạo một lần, server và camera dùng chung)"
 as_user mkdir -p logs
 as_user .venv/bin/python -m server.tools.create_client_config --server-ip 127.0.0.1 --web \
-    --port "$PORT" --frame "$FRAME" --rotate "$ROTATE" --camera-index "$CAMERA_INDEX"
+    --port "$PORT" --frame "$FRAME" --rotate "$ROTATE" --camera-index "$CAMERA_INDEX" ${UPSIDE_DOWN:+--upside-down}
 [ "$FRAME" = "rotated" ] && echo "   Khung: webcam DỰNG DỌC, xoay ảnh $ROTATE. Ảnh ngược đầu: ROTATE=ccw. Webcam để ngang: FRAME=portrait."
 
 echo "== 2. WiFi DeafConnect tự theo kênh"

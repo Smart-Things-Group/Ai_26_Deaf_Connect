@@ -26,7 +26,7 @@ VIEW_FLAG=""; [ "$PUBLIC_VIEW" = "1" ] && VIEW_FLAG="--public-view"
 URL="http://127.0.0.1:${PORT}/"
 mkdir -p logs
 
-"$SERVER_PY" -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index "$CAMERA_INDEX" --port "$PORT" --frame "$FRAME" --rotate "$ROTATE"
+"$SERVER_PY" -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index "$CAMERA_INDEX" --port "$PORT" --frame "$FRAME" --rotate "$ROTATE" ${UPSIDE_DOWN:+--upside-down}
 
 PIDS=()
 cleanup() { for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done; }

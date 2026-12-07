@@ -55,6 +55,12 @@ def rotate_upright(image, direction):
     return cv2.resize(upright, ROTATED_SIZE, interpolation=cv2.INTER_AREA)
 
 
+def turn_180(image):
+    """Webcam lắp ngược: quay ảnh 180° (không lật gương)."""
+    import cv2
+    return cv2.rotate(image, cv2.ROTATE_180)
+
+
 def crop_portrait(image):
     """Cắt vùng dọc 3:4 ở giữa ảnh rồi đưa về 480x640. Người cần đứng giữa khung. Không lật gương."""
     import cv2
@@ -83,6 +89,7 @@ class CameraWorker(threading.Thread):
         self._frame = config.get("frame", "landscape")
         self._portrait = self._frame == "portrait"
         self._rotate = config.get("rotate", "cw")
+        self._upside_down = bool(config.get("upside_down", False))
         self._capture_size = (config.get("capture_width", 1280), config.get("capture_height", 720))
         self._slot = slot
         self._state = state
@@ -119,6 +126,8 @@ class CameraWorker(threading.Thread):
             at = time.monotonic()
             if not ok or image is None:
                 return "error"
+            if self._upside_down:
+                image = turn_180(image)
             if self._frame == "rotated":
                 if image.shape[0] < 480 or image.shape[1] < image.shape[0]:
                     return "wrong_size"  # webcam phải trả ảnh ngang (nó đang dựng dọc nên ảnh nằm nghiêng)

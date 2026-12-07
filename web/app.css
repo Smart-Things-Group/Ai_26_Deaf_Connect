@@ -139,3 +139,21 @@ h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242
 #sign-page .camera video,#sign-page .camera img { object-fit:cover; }
 #sign-page .translate:has(.ai.empty) { display:none; }
 @media(min-width:700px){.page,#sign-page{height:min(900px,100dvh);margin:18px auto;box-shadow:0 10px 40px #163c3830;border-radius:20px;overflow:hidden}}
+/* 07-12: màn ký theo đúng ảnh Android đã chốt (K12SignActivity/AutoSignActivity): chữ hệ thống, tiêu đề xám mảnh,
+   camera tràn ngang không bo góc, trạng thái và câu ngay trên nút xám viết hoa có bóng (Button mặc định của Android). */
+#sign-page { background:#fafafa; font-family:Roboto,"Segoe UI",system-ui,sans-serif; padding:calc(12 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u)); }
+#sign-page .head { padding-top:0; }
+#sign-page .tools { display:none; }
+#sign-page h1 { font-size:calc(24 * var(--u)); font-weight:400; color:#616161; line-height:1.2; }
+#sign-page .hint { margin-top:calc(2 * var(--u)); font-size:calc(13 * var(--u)); color:#757575; }
+#sign-page .camera { margin:calc(10 * var(--u)) 0 calc(8 * var(--u)); border-radius:0; background:transparent; }
+#sign-page .camera video,#sign-page .camera img { object-fit:contain; }
+#sign-page .camera-empty { display:none; }
+#sign-page .status { font-size:calc(14 * var(--u)); color:#757575; min-height:1.3em; }
+#sign-page .sentence { margin-top:calc(4 * var(--u)); font-size:calc(24 * var(--u)); color:#212121; }
+#sign-page .translate { margin-top:calc(6 * var(--u)); padding-top:calc(6 * var(--u)); border-top:1px solid #eeeeee; }
+#sign-page .translate h2 { font-size:calc(12 * var(--u)); font-weight:400; color:#757575; letter-spacing:.02em; }
+#sign-page .ai { font-size:calc(22 * var(--u)); font-weight:400; color:#212121; }
+#sign-page .android-button { margin-top:calc(12 * var(--u)); padding:calc(12 * var(--u)); border:0; border-radius:2px; background:#d6d7d7; color:#212121; font-size:calc(14 * var(--u)); font-weight:500; text-transform:uppercase; letter-spacing:.03em; box-shadow:0 2px 3px rgba(0,0,0,.25); }
+#sign-page .android-button:active { background:#c4c5c5; box-shadow:0 4px 8px rgba(0,0,0,.3); }
+#sign-page .foot { font-size:calc(10 * var(--u)); color:#bdbdbd; }

@@ -29,8 +29,9 @@
       "K09": 0.4,
       "K10": 0.5,
       "K11": 0.4,
-      "K12": 0.7
+      "K12": 0.6
     },
+    "owner_change_2026_12_07": "K12 0.7 -> 0.6 by owner; replay on A5 records: no change in shown words (all 5 variants)",
     "decoder": "rolling_decoder LOCKED except class_thresholds (STEP .15 s, LENGTHS .4-2.0 s, mean)"
   },
   "input": {

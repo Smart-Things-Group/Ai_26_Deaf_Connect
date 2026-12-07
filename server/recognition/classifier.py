@@ -50,7 +50,7 @@ MODELS = {
     # Bản chính thức từ 07-12-2026 (chủ dự án quyết định). Kết quả: docs/evidence/v12_round5_2026_12_07/result.md.
     "k12_a5": ModelSpec(
         "k12_a5.onnx", "97736ebcda30bc9e1d30b9031bd3d5ba7435948769660edd7e6d03adbc2ca401",
-        "candidate_metadata.json", "ab5d4302ef1344bf4473ba757b646bcfb19de17068b568ba50302c5777e5ece9",
+        "candidate_metadata.json", "59edf55d1ee993bb76e7aacab750660633dc0f7721d62758908ba2626b91a18e",
         "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True, rolling=True, pose=True, input_size=197),
     "k12_v11": ModelSpec(
         "k12_demo_v11.onnx", "e4c9151a49674be52f6ea2149052ac21ed5a293a6d0fb5032d5e5c3b2a8b4b16",

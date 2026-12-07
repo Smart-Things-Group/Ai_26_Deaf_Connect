@@ -18,6 +18,8 @@ DEFAULTS = {
     # "rotated": webcam dựng DỌC (xoay 90°): xoay ảnh lại thành 720x1280 = 9:16 như video train, gửi 360x640.
     "frame": "landscape",
     "rotate": "cw",  # chiều xoay ảnh lại khi frame = "rotated": "cw" (theo kim đồng hồ) hoặc "ccw"
+    # true: webcam lắp ngược (ảnh lộn đầu): quay ảnh gốc 180° trước khi cắt/xoay. Dùng với "portrait"/"landscape".
+    "upside_down": False,
     "capture_width": 1280,
     "capture_height": 720,
 }
@@ -72,6 +74,8 @@ def load_config(path):
         raise ConfigError('frame must be "landscape", "portrait" or "rotated"')
     if config["rotate"] not in ("cw", "ccw"):
         raise ConfigError('rotate must be "cw" or "ccw"')
+    if not isinstance(config["upside_down"], bool):
+        raise ConfigError("upside_down must be true or false")
     _number(config, "capture_width", 320, 4096)
     _number(config, "capture_height", 240, 4096)
     if not isinstance(config["audio_enabled"], bool):

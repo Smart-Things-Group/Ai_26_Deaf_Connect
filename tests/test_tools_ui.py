@@ -56,6 +56,34 @@ class HandoffTest(TempCase):
             check_hashes(self.tmp)
 
 
+class ClientConfigCliTest(TempCase):
+    """07-12: tạo config web bằng tay mà quên --frame thì ảnh webcam dựng dọc không được xoay (hiện nằm nghiêng)."""
+
+    def run_cli(self, *args):
+        from unittest import mock
+        from server.tools import create_client_config as tool
+        config = {"port": 8090, "token": "t" * 40}
+        with mock.patch.object(tool, "load_or_create", return_value=config),                 mock.patch.object(tool, "WEB_CLIENT_CONFIG_PATH", self.tmp / "web.json"),                 mock.patch.object(tool, "CLIENT_CONFIG_PATH", self.tmp / "robot.json"),                 mock.patch.object(sys, "argv", ["x", "--server-ip", "127.0.0.1"] + list(args)),                 mock.patch("builtins.print"):
+            tool.main()
+
+    def test_web_config_defaults_to_rotated_upright_webcam(self):
+        self.run_cli("--web", "--port", "8090")
+        client = json.loads((self.tmp / "web.json").read_text(encoding="utf-8"))
+        self.assertEqual((client["frame"], client["rotate"]), ("rotated", "cw"))
+        self.assertIs(client["upside_down"], False)
+
+    def test_upside_down_flag_is_written(self):
+        self.run_cli("--web", "--frame", "portrait", "--upside-down")
+        client = json.loads((self.tmp / "web.json").read_text(encoding="utf-8"))
+        self.assertEqual((client["frame"], client["upside_down"]), ("portrait", True))
+
+    def test_explicit_frame_and_robot_default_are_kept(self):
+        self.run_cli("--web", "--frame", "portrait")
+        self.assertEqual(json.loads((self.tmp / "web.json").read_text(encoding="utf-8"))["frame"], "portrait")
+        self.run_cli()
+        self.assertEqual(json.loads((self.tmp / "robot.json").read_text(encoding="utf-8"))["frame"], "landscape")
+
+
 class ConfigTest(TempCase):
     def test_token_is_random_persistent_and_usable_by_the_client(self):
         first = load_or_create(self.tmp / "a.json")

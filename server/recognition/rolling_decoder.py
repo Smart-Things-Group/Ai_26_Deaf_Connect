@@ -72,9 +72,10 @@ V11_CLASS = DecoderConfig(class_thresholds=(("K01", .4), ("K02", .4), ("K03", .6
                           name="v11_class_experimental")
 SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80, "v11_class": V11_CLASS}
 # K12 A5 (07-12-2026): ngưỡng riêng chọn trên cả 5 người (docs/evidence/v12_round5_2026_12_07/result.json, "ALL").
+# K12 (Khó thở) 0,7 -> 0,6 theo chủ dự án 07-12; chấm lại trên bản ghi A5: không đổi từ hiện ra ở cả 5 biến thể.
 # Model k12_a5 đọc ngưỡng từ metadata đã khoá hash và test so khớp với hằng số này.
 A5_THRESHOLDS = (("K01", .5), ("K02", .4), ("K03", .7), ("K04", .5), ("K05", .5), ("K06", .4),
-                 ("K07", .7), ("K08", .6), ("K09", .4), ("K10", .5), ("K11", .4), ("K12", .7))
+                 ("K07", .7), ("K08", .6), ("K09", .4), ("K10", .5), ("K11", .4), ("K12", .6))
 
 
 def to_training_view(values, width, height):

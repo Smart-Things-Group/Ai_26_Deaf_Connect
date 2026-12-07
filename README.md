@@ -212,6 +212,17 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 - **Camera dựng dọc** (`FRAME=rotated`, mặc định trong `install_autostart.sh`/`start_demo.sh`): webcam xoay 90°, client xoay ảnh lại
   thành 9:16 như video train và gửi 360x640; server đổi khung với hệ số 1. Ảnh ngược đầu: `ROTATE=ccw`. Webcam còn để ngang: `FRAME=portrait`.
   Đã thử trên laptop bằng clip xoay nghiêng: client 26 ảnh/s, 3/3 từ đúng.
+  **07-12:** chủ dự án báo webcam dựng đứng mà hình vẫn nằm nghiêng, tức ảnh không được xoay (sai chiều xoay thì hình
+  ngược đầu, không nghiêng). `create_client_config --web` trước đây mặc định `landscape`, nên tạo config bằng tay mà
+  quên `--frame` sẽ gây lỗi này; nay `--web` mặc định `rotated` (robot vẫn `landscape`), lệnh in ra `frame=...`.
+  Sửa trên Jetson: tạo lại `dist/private/config.web.json` rồi `sudo systemctl restart deafconnect-camera`. Trên Jetson: NOT_RUN.
+  Chủ dự án chạy lại `rotated cw` thì hình vẫn nằm ngang, nên hướng thật chưa rõ. Thêm `python3 -m yanshee_client.camera_snapshot`
+  (dừng `deafconnect-camera` trước): ghi `logs/camera_options.jpg` gồm 4 ô A không xoay / B quay 180° / C xoay cw / D xoay ccw
+  và in lệnh tạo config cho từng ô. Thêm `--upside-down` (`UPSIDE_DOWN=1` trong script) cho webcam lắp ngược.
+- **Màn ký theo ảnh Android đã chốt (07-12):** tiêu đề xám mảnh, camera tràn ngang (không cắt ảnh, không bo góc), trạng thái
+  và câu ngay trên nút xám viết hoa có bóng; ẩn nút tiếng/toàn màn hình. Giữ khối "Phiên dịch". Chụp Chrome 500 px; điện thoại thật: NOT_RUN.
+- **Ngưỡng K12 Khó thở 0,7 → 0,6 (chủ dự án, 07-12):** sửa trong `k12_a5/candidate_metadata.json` (hash mới trong
+  `SHA256SUMS.txt` và `classifier.py`). Chấm lại trên bản ghi đánh giá A5 (5 biến thể × 4 điều kiện): không đổi từ nào hiện ra.
 - **Giao diện** theo màn hình "Nhận diện ký hiệu" của app Android K12 (không có "Dự đoán tạm"): tiêu đề, hướng dẫn, camera lớn,
   trạng thái, dòng các từ đã nhận, khối "Phiên dịch" (chỉ câu đã dịch, không ghi AI sửa hay can thiệp), nút XOÁ.
 - **AI phiên dịch `--llm assist`** (mặc định trong script): gửi kèm 3 ứng viên mỗi từ, các cặp hay nhầm, 3 câu trước. AI được sửa một ký
