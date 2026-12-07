@@ -13,6 +13,8 @@ from .hand_policy import canonical, mirror, two_handed
 
 log = logging.getLogger(__name__)
 TASK_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+# Pose Lite float16 v1, đúng file đã dùng để trích Pose lúc train A5 (pose_feasibility_2026_12_05).
+POSE_TASK_SHA256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
 MEDIAPIPE_VERSION = "0.10.31"
 # Bản khác được chủ dự án chấp nhận kèm mức lệch đã đo. 0.10.31 không có gói ARM64 cho Jetson.
 # Xem docs/evidence/mediapipe_parity_2026_12_02 và quyết định 03-12-2026 trong docs/project/decisions.md.
@@ -40,9 +42,16 @@ class ModelSpec:
     resample: Callable
     hand_rules: bool = False  # True: model bắt buộc có canonical() và chấm hai chiều ngoài ONNX
     rolling: bool = False     # True: model phải chạy cùng bộ quét cửa sổ (rolling_decoder.py)
+    pose: bool = False        # True: đầu vào là đặc trưng A5 (tay + Pose, pose_a5.py), ngưỡng riêng trong metadata
+    input_size: int = 126
 
 
 MODELS = {
+    # Bản chính thức từ 07-12-2026 (chủ dự án quyết định). Kết quả: docs/evidence/v12_round5_2026_12_07/result.md.
+    "k12_a5": ModelSpec(
+        "k12_a5.onnx", "97736ebcda30bc9e1d30b9031bd3d5ba7435948769660edd7e6d03adbc2ca401",
+        "candidate_metadata.json", "ab5d4302ef1344bf4473ba757b646bcfb19de17068b568ba50302c5777e5ece9",
+        "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True, rolling=True, pose=True, input_size=197),
     "k12_v11": ModelSpec(
         "k12_demo_v11.onnx", "e4c9151a49674be52f6ea2149052ac21ed5a293a6d0fb5032d5e5c3b2a8b4b16",
         "candidate_metadata.json", "4591b82ea6417435cb64e366b80ac670bc11242c7d21ce618fe4b0b7a0fa6603",
@@ -76,6 +85,10 @@ def sha256(path):
 
 def task_path(models):
     return Path(models) / "mediapipe" / "hand_landmarker_float16_v1.task"
+
+
+def pose_task_path(models):
+    return Path(models) / "mediapipe" / "pose_landmarker_lite.task"
 
 
 def softmax(logits):
@@ -124,7 +137,18 @@ class Classifier:
         meanings = meta["meanings"] if spec.composes else meta["label_text"]
         self.texts = {label: meanings[label] for label in self.labels if label != UNKNOWN}
         self.hand_rules = spec.hand_rules
-        if spec.hand_rules:
+        self.uses_pose = spec.pose
+        if spec.pose:
+            from .rolling_decoder import DecoderConfig
+
+            # Không lật để chấm lần hai khi ký hai tay (v12_round3 criteria); chỉ canonical().
+            if meta["selected"]["two_pass"] is not False or meta["input"]["shape"] != [1, 30, spec.input_size]:
+                raise HandoffError("%s: unexpected A5 metadata" % self._folder.name)
+            thresholds = meta["selected"]["class_thresholds"]
+            self.decoder_config = DecoderConfig(class_thresholds=tuple((k, float(thresholds[k])) for k in sorted(thresholds)),
+                                                name=self._folder.name)
+            self.threshold = None
+        elif spec.hand_rules:
             self.threshold = meta["selected"]["threshold"]
             if meta["selected"]["two_pass"] is not True:
                 raise HandoffError("%s: expected the two-pass rule" % self._folder.name)
@@ -139,10 +163,12 @@ class Classifier:
             raise HandoffError("model output size does not match its labels")
 
     def logits(self, tensor):
-        batch = np.asarray(tensor, np.float32).reshape(1, 30, 126)
+        batch = np.asarray(tensor, np.float32).reshape(1, 30, self._spec.input_size)
         return self._session.run(["logits"], {"input": batch})[0][0]
 
-    def probabilities(self, tensor):
+    def probabilities(self, tensor, window=None):
+        if self.uses_pose:
+            return self._pose_probabilities(tensor, window)
         if not self.hand_rules:
             return softmax(self.logits(tensor))
         x = canonical(np.asarray(tensor, np.float32))
@@ -153,6 +179,16 @@ class Classifier:
             if other[signs].max() > result[signs].max():
                 return other
         return result
+
+    def _pose_probabilities(self, tensor, window):
+        """Một cửa sổ của bộ quét: [(t, tay, thấy tay, Pose (33, 5))]. None khi không thấy vai (bỏ cửa sổ)."""
+        from .pose_a5 import window_features
+
+        x = np.asarray(tensor, np.float32)
+        hands = canonical(x)
+        poses = [np.zeros((33, 5), np.float32) if sample[3] is None else sample[3] for sample in window]
+        features = window_features(hands, [sample[0] for sample in window], poses, not np.array_equal(hands, x))
+        return None if features is None else softmax(self.logits(features))
 
     def predict(self, rows, tensor):
         """None khi quá ít mẫu có tay (khác với UNKNOWN do model trả về)."""
@@ -166,6 +202,8 @@ class Classifier:
     def check_parity(self):
         """So xác suất với đầu ra tham chiếu (PyTorch với K12); trả về sai số lớn nhất."""
         path = self._folder / self._spec.parity
+        if self.uses_pose:
+            return self._check_pose_parity(path)
         if path.suffix == ".npz":
             with np.load(path) as data:
                 cases = list(zip(data["x"], data["probabilities"]))
@@ -175,6 +213,27 @@ class Classifier:
         if not cases:
             raise HandoffError("parity fixture is empty")
         error = max(float(np.max(np.abs(self.probabilities(x) - expected))) for x, expected in cases)
+        if not error <= self._spec.tolerance:
+            raise HandoffError("%s: parity failed, max error %g" % (self._folder.name, error))
+        return error
+
+
+    def _check_pose_parity(self, path):
+        """Cửa sổ thật (tay, thời điểm, Pose) -> xác suất của PyTorch + pose_features gốc lúc train."""
+        with np.load(path) as data:
+            hands, times, poses = data["hands"], data["times"], data["poses"]
+            offsets, expected = data["offsets"], data["probabilities"]
+        if not len(hands):
+            raise HandoffError("parity fixture is empty")
+        error = 0.0
+        for i, x in enumerate(hands):
+            window = [(t, None, None, pose) for t, pose in zip(times[offsets[i]:offsets[i + 1]], poses[offsets[i]:offsets[i + 1]])]
+            got = self.probabilities(x, window)
+            if got is None or not np.all(np.isfinite(expected[i])):
+                if got is None and not np.all(np.isfinite(expected[i])):
+                    continue  # cửa sổ không thấy vai: cả hai bên đều bỏ
+                raise HandoffError("%s: parity failed, window %d skipped on one side only" % (self._folder.name, i))
+            error = max(error, float(np.max(np.abs(got - expected[i]))))
         if not error <= self._spec.tolerance:
             raise HandoffError("%s: parity failed, max error %g" % (self._folder.name, error))
         return error
@@ -201,5 +260,13 @@ def preflight(models, name):
         raise HandoffError("hand_landmarker task SHA256 mismatch")
     classifier = load_classifier(models, name)
     error = classifier.check_parity()
-    HandTracker(task).close()
+    if classifier.uses_pose:
+        from .landmarks import HandPoseTracker
+
+        pose = pose_task_path(models)
+        if sha256(pose) != POSE_TASK_SHA256:
+            raise HandoffError("pose_landmarker task SHA256 mismatch")
+        HandPoseTracker(task, pose).close()
+    else:
+        HandTracker(task).close()
     return classifier, error

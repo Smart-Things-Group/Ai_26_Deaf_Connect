@@ -1,0 +1,8 @@
+{
+  "windows": 192,
+  "flipped": 27,
+  "no_shoulders": 0,
+  "k12_a5.onnx": "97736ebcda30bc9e1d30b9031bd3d5ba7435948769660edd7e6d03adbc2ca401",
+  "candidate_metadata.json": "ab5d4302ef1344bf4473ba757b646bcfb19de17068b568ba50302c5777e5ece9",
+  "parity.npz": "a92e3ba08a58527371bd2a7525e3cd452fe2ac4f7b346f6f8c4106214b300ca7"
+}

@@ -99,7 +99,45 @@ class HandTracker:
         rgb = decode_rgb(jpeg)
         self.shape = rgb.shape[:2]
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
+        self._image = image
         return features(self._landmarker.detect_for_video(image, timestamp_ms))
 
     def close(self):
         self._landmarker.close()
+
+
+def pose_values(result):
+    """(33, 5): x, y, z, visibility, presence của người đầu tiên; không thấy người: toàn 0."""
+    p = np.zeros((33, 5), np.float32)
+    if result.pose_landmarks:
+        p[:] = [[q.x, q.y, q.z, q.visibility, q.presence] for q in result.pose_landmarks[0]]
+    return p
+
+
+class HandPoseTracker(HandTracker):
+    """Tay trên mọi ảnh như HandTracker; Pose Lite chỉ chạy khi bộ quét lấy mẫu (pose()), trên ảnh vừa theo dõi tay.
+
+    Cùng cài đặt với bản trích Pose lúc train (pose_feasibility_2026_12_05/extract_pose.py): VIDEO, 1 người, ngưỡng 0,5.
+    """
+
+    def __init__(self, task_path, pose_task_path):
+        super().__init__(task_path)
+        vision = self._mp.tasks.vision
+        with open(pose_task_path, "rb") as stream:
+            task = stream.read()
+        self._pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=self._mp.tasks.BaseOptions(model_asset_buffer=task),
+            running_mode=vision.RunningMode.VIDEO,
+        ))
+        self._image = None
+
+    def pose(self, timestamp_ms):
+        if self._image is None:
+            return np.zeros((33, 5), np.float32)
+        return pose_values(self._pose.detect_for_video(self._image, timestamp_ms))
+
+    def close(self):
+        try:
+            self._pose.close()
+        finally:
+            super().close()

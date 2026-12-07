@@ -7,7 +7,7 @@ import math
 from .horizon_segmenter import STILL, Rejection
 from .landmarks import FRAME_SHAPE, HAND_SLICES, hand_present
 from .recognizer import Outcome, Recognizer
-from .rolling_decoder import LENGTHS_S, LOCKED, RollingDecoder, to_training_view
+from .rolling_decoder import LENGTHS_S, LOCKED, RollingDecoder, to_training_pose, to_training_view
 from .segmenter import LOSS_MS, STALE_MS, Region, Sample
 
 # V11 chỉ được khóa và kiểm tra ở 7 và 10 mẫu/giây. MediaPipe vẫn theo dõi tay trên mọi ảnh.
@@ -30,8 +30,9 @@ class RollingRecognizer(Recognizer):
     def __init__(self, tracker, classifier, on_interrupt=lambda rejected: None):
         super().__init__(tracker, classifier, on_interrupt)
         # Cấu hình bộ quét do server chọn (--scanner); mặc định V11 đã khoá.
+        self._pose = bool(getattr(classifier, "uses_pose", False))
         self._decoder = RollingDecoder(classifier.probabilities, classifier.labels, self._on_step,
-                                       config=getattr(classifier, "decoder_config", LOCKED))
+                                       config=getattr(classifier, "decoder_config", LOCKED), windowed=self._pose)
         self._steps = []
         self._samples = []      # các mẫu đã đưa vào bộ quét, để ghi mốc của từ
         self._due = None
@@ -131,7 +132,10 @@ class RollingRecognizer(Recognizer):
         height, width = getattr(self._tracker, "shape", None) or FRAME_SHAPE
         values = to_training_view(x, width, height)
         self._samples = [s for s in self._samples if at - s.at <= KEEP_MS] + [Sample(at, values, any(self.hands), math.nan)]
-        shown = self._decoder.add(at / 1000, values)
+        if self._pose:
+            shown = self._decoder.add(at / 1000, values, to_training_pose(self._tracker.pose(at), width, height))
+        else:
+            shown = self._decoder.add(at / 1000, values)
         if not shown:
             return None
         sign, = shown  # sau khi hiện một từ phải qua thêm ít nhất SETTLE bước mới có từ tiếp theo

@@ -46,3 +46,23 @@ UNKNOWN thành từ (22 từ): K04 13, K10 4, K06 3, khác 2.
 - Vòng thứ 5 trên cùng 5 người; 82 video UNKNOWN (U-A, U-B) nằm trong nhiều fold (như các vòng trước).
 - Đây là đánh giá offline trên video quay sẵn. Theo mục 6 criteria: CHƯA đổi server. Tiếp theo: train FINAL, đo tốc độ
   Jetson (A5 cần Pose), ký thật `sign_session` so với V11.
+
+## Đưa vào server (07-12-2026): chủ dự án chọn A5 làm bản chính thức
+Chủ dự án quyết định dùng A5 làm bản chính thức trước khi đo Jetson và ký thật (ghi trong `docs/project/decisions.md`).
+Server: model `k12_a5` (mặc định), `server/recognition/pose_a5.py`, `HandPoseTracker` (Pose Lite chỉ chạy ở mẫu của
+bộ quét, 10 lần/giây), bộ quét chấm theo cửa sổ, ngưỡng từng lớp đọc từ metadata đã khoá hash. V11: `--model k12_v11`.
+- Xuất: `export_a5.py` -> `export_a5.json` (ONNX từ FINAL, metadata, parity 192 cửa sổ thật, 27 cửa sổ lật tay).
+  Parity server (bản port + ONNX) so với code lúc train + PyTorch: sai số lớn nhất 8,0e-7 (ngưỡng 1e-5).
+- Bản port đặc trưng (viết lại dạng mảng cho nhanh) trùng từng bit với `pose_features.py` (`tests/test_pose_a5.py`).
+- Đường server trên video: `replay_server_a5.py` -> `replay_server_a5.json`. Chạy đúng RollingRecognizer + Pose chỉ ở
+  mẫu, model fold (người được chấm không có trong train), cấu hình ALL: **2.036/2.036 lượt ra cùng chuỗi từ** với bản
+  ghi lúc đánh giá; đúng 282|280 ; 284|279 /299, nhầm 7|9 ; 6|9, UNKNOWN thành từ 6|4 ; 6|7 /210 (trùng `all_in_sample`).
+  Đây là cấu hình chọn trên cả 5 người chấm lại trên chính họ, không phải số lồng nhau.
+- Tốc độ laptop (Windows, CPU, `python -m server.tools.bench_recognition`, 370 ảnh dọc cắt từ video, chỉ phần server):
+  V11 45 ảnh/s; A5 31,6 ảnh/s (p50 21,8 ms, p95 62,9 ms). Trước khi viết lại dạng mảng, đặc trưng mất ~74 ms/cửa sổ.
+- Jetson: NOT_RUN (SSH 192.168.50.1 và 192.168.55.1 không mở từ laptop). Cần đo >= 12 ảnh/s bằng cùng công cụ.
+  Ký thật `sign_session` so với V11: NOT_RUN.
+- Triển khai: `server/models/mediapipe/pose_landmarker_lite.task` không có trong git. Chép từ laptop hoặc tải
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+  rồi kiểm SHA256 (`server/models/SHA256SUMS.txt`, `python -m server.tools.verify_models`). Thiếu file thì preflight
+  báo lỗi và server không chạy.

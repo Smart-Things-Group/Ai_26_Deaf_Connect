@@ -1,0 +1,65 @@
+{
+ "rows": 2036,
+ "same_as_recorded": 2036,
+ "server": {
+  "portrait_crop|15": {
+   "n": 299,
+   "correct": 282,
+   "wrong": 7,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "portrait_crop|30": {
+   "n": 299,
+   "correct": 280,
+   "wrong": 9,
+   "unk_n": 210,
+   "unk": 4
+  },
+  "rotated|15": {
+   "n": 299,
+   "correct": 284,
+   "wrong": 6,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "rotated|30": {
+   "n": 299,
+   "correct": 279,
+   "wrong": 9,
+   "unk_n": 210,
+   "unk": 7
+  }
+ },
+ "recorded": {
+  "portrait_crop|15": {
+   "n": 299,
+   "correct": 282,
+   "wrong": 7,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "portrait_crop|30": {
+   "n": 299,
+   "correct": 280,
+   "wrong": 9,
+   "unk_n": 210,
+   "unk": 4
+  },
+  "rotated|15": {
+   "n": 299,
+   "correct": 284,
+   "wrong": 6,
+   "unk_n": 210,
+   "unk": 6
+  },
+  "rotated|30": {
+   "n": 299,
+   "correct": 279,
+   "wrong": 9,
+   "unk_n": 210,
+   "unk": 7
+  }
+ },
+ "different": []
+}

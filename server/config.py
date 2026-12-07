@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "server" / "config.local.json"
 MODELS_PATH = ROOT / "server" / "models"
 ENV_PATH = ROOT / "server" / ".env"
-DEFAULTS = {"host": "0.0.0.0", "port": 8000, "sample_interval_ms": 25, "model": "k12_v11", "phrase_pause_s": 2.0}
+DEFAULTS = {"host": "0.0.0.0", "port": 8000, "sample_interval_ms": 25, "model": "k12_a5", "phrase_pause_s": 2.0}
 
 
 def load_or_create(path=CONFIG_PATH):

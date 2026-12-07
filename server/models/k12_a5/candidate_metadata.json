@@ -1,0 +1,88 @@
+{
+  "status": "DEMO_ONLY_NOT_PRODUCT",
+  "official_since": "2026-12-07 (owner decision)",
+  "train": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "U-A",
+    "U-B",
+    "U-C"
+  ],
+  "independent_test": null,
+  "evidence": "jetson/docs/evidence/v12_round5_2026_12_07 (result.md: nested by person, all 4 criteria passed offline)",
+  "checkpoint_sha256": "61b4076f4c8a53a0457341c3900e998fba664a9b950a60992825439674dfa38e",
+  "selected": {
+    "arm": "A5",
+    "two_pass": false,
+    "class_thresholds": {
+      "K01": 0.5,
+      "K02": 0.4,
+      "K03": 0.7,
+      "K04": 0.5,
+      "K05": 0.5,
+      "K06": 0.4,
+      "K07": 0.7,
+      "K08": 0.6,
+      "K09": 0.4,
+      "K10": 0.5,
+      "K11": 0.4,
+      "K12": 0.7
+    },
+    "decoder": "rolling_decoder LOCKED except class_thresholds (STEP .15 s, LENGTHS .4-2.0 s, mean)"
+  },
+  "input": {
+    "name": "input",
+    "shape": [
+      1,
+      30,
+      197
+    ],
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      1,
+      13
+    ]
+  },
+  "labels": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K08",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "UNKNOWN"
+  ],
+  "meanings": {
+    "K01": "Tôi",
+    "K02": "Giúp đỡ",
+    "K03": "Cấp cứu",
+    "K04": "Nguy hiểm",
+    "K07": "Bác sĩ",
+    "K06": "Chảy máu",
+    "K05": "Gọi điện",
+    "K08": "Chữ viết",
+    "K09": "Đau mắt",
+    "K10": "Đau bụng",
+    "K11": "Ốm đau",
+    "K12": "Khó thở"
+  },
+  "features": "server/recognition/pose_a5.py (port of v12_pose_train_2026_12_05/pose_features.features_a5, IDS_A4)",
+  "pose_task": {
+    "file": "mediapipe/pose_landmarker_lite.task",
+    "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    "mode": "VIDEO, defaults (1 pose, confidences 0.5), run on scanner samples"
+  },
+  "canonical_right_hand": "hand_policy.canonical() outside ONNX; Pose mirrored with it"
+}

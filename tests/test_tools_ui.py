@@ -38,7 +38,7 @@ class TempCase(unittest.TestCase):
 
 class HandoffTest(TempCase):
     def test_model_files_and_sign_vectors(self):
-        self.assertEqual(check_hashes(MODELS), 20)
+        self.assertEqual(check_hashes(MODELS), 24)  # gồm k12_a5 (3 file) và Pose Lite
         self.assertLessEqual(load_classifier(MODELS, "sign_candidate").check_parity(), 1e-6)
 
     def test_modified_model_is_refused(self):
@@ -62,7 +62,7 @@ class ConfigTest(TempCase):
         self.assertEqual(load_or_create(self.tmp / "a.json"), first)
         self.assertNotEqual(load_or_create(self.tmp / "b.json")["token"], first["token"])
         self.assertGreaterEqual(len(first["token"]), 32)
-        self.assertEqual(first["model"], "k12_v11")
+        self.assertEqual(first["model"], "k12_a5")
         path = write_client_config(first, "192.168.1.6", self.tmp / "private/config.json")
         config = load_config(str(path))
         self.assertEqual((config["server_url"], config["token"]),
@@ -74,7 +74,7 @@ class ConfigUpgradeTest(TempCase):
         path = self.tmp / "old.json"
         path.write_text(json.dumps({"host": "0.0.0.0", "port": 8000, "token": "t" * 40, "sample_interval_ms": 25}))
         config = load_or_create(path)
-        self.assertEqual((config["token"], config["model"], config["phrase_pause_s"]), ("t" * 40, "k12_v11", 2.0))
+        self.assertEqual((config["token"], config["model"], config["phrase_pause_s"]), ("t" * 40, "k12_a5", 2.0))
 
 
 class PackageTest(TempCase):

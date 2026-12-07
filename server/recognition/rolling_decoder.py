@@ -71,6 +71,10 @@ V11_CLASS = DecoderConfig(class_thresholds=(("K01", .4), ("K02", .4), ("K03", .6
                                             ("K07", .5), ("K08", .5), ("K09", .4), ("K10", .4)),
                           name="v11_class_experimental")
 SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80, "v11_class": V11_CLASS}
+# K12 A5 (07-12-2026): ngưỡng riêng chọn trên cả 5 người (docs/evidence/v12_round5_2026_12_07/result.json, "ALL").
+# Model k12_a5 đọc ngưỡng từ metadata đã khoá hash và test so khớp với hằng số này.
+A5_THRESHOLDS = (("K01", .5), ("K02", .4), ("K03", .7), ("K04", .5), ("K05", .5), ("K06", .4),
+                 ("K07", .7), ("K08", .6), ("K09", .4), ("K10", .5), ("K11", .4), ("K12", .7))
 
 
 def to_training_view(values, width, height):
@@ -82,6 +86,13 @@ def to_training_view(values, width, height):
             points[:, 0] = (points[:, 0] - .5) * k + .5
             points[:, 2] *= k
             out[hand] = points.ravel()
+    return out
+
+
+def to_training_pose(pose, width, height):
+    """Pose (33, 5) đổi x sang khung 9:16 như to_training_view (mọi điểm, như lúc chấm A5)."""
+    out = np.array(pose, np.float32)
+    out[:, 0] = (out[:, 0] - .5) * ((width / height) / TRAIN_ASPECT) + .5
     return out
 
 
@@ -113,10 +124,14 @@ class Sign:
 
 
 class RollingDecoder:
-    """score(tensor) trả về xác suất. on_step(now, label hoặc None, xác suất) chỉ để chẩn đoán."""
+    """score(tensor) trả về xác suất. on_step(now, label hoặc None, xác suất) chỉ để chẩn đoán.
 
-    def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED):
-        self._score, self._on_step, self.config = score, on_step, config
+    windowed=True (model dùng Pose): score(tensor, cửa sổ) với cửa sổ là các mẫu (t, tay, thấy tay, Pose);
+    score trả None khi cửa sổ không dùng được (không thấy vai) thì cửa sổ đó bị bỏ.
+    """
+
+    def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED, windowed=False):
+        self._score, self._on_step, self.config, self._windowed = score, on_step, config, windowed
         self._signs = [label for label in labels if label != UNKNOWN]
         if tuple(labels) != tuple(self._signs) + (UNKNOWN,) or not set(COMPOUND) <= set(labels):
             raise ValueError("unexpected label order for the rolling decoder")
@@ -141,7 +156,7 @@ class RollingDecoder:
     def _next_step(self):
         return self._first + LENGTHS_S[0] + self._tick * STEP_S
 
-    def add(self, t, values):
+    def add(self, t, values, pose=None):
         """Thêm một mẫu. Mỗi bước chỉ chạy khi có mẫu muộn hơn, tức là đã nhận đủ dữ liệu của bước đó."""
         if self._samples:
             if t <= self._samples[-1][0]:
@@ -153,7 +168,7 @@ class RollingDecoder:
         shown = []
         while self._next_step() + EPS < t:
             shown += self._step()
-        self._samples.append((t, values, tuple(hand_present(values[hand]) for hand in HAND_SLICES)))
+        self._samples.append((t, values, tuple(hand_present(values[hand]) for hand in HAND_SLICES), pose))
         while len(self._samples) > 1 and self._samples[0][0] < self._next_step() - LENGTHS_S[-1] - 1:
             self._samples.popleft()
         return shown
@@ -192,7 +207,12 @@ class RollingDecoder:
                 continue
             hands = sum(1 for s in window if any(s[2])) / len(window)
             if hands > 0 and hands + EPS >= config.min_hand_fraction:
-                scores.append((length, self._score(resample(window)), hands))
+                if not self._windowed:
+                    scores.append((length, self._score(resample(window)), hands))
+                    continue
+                p = self._score(resample(window), window)
+                if p is not None:
+                    scores.append((length, p, hands))
         return scores
 
     def _label(self, scores):

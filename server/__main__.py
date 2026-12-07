@@ -11,11 +11,11 @@ from . import trace
 from .language.composer import MISSING_NOTICE, k12_composer
 from .language.gemini import GeminiWriter, load_settings
 from .language.templates import common_sentences
-from .recognition.classifier import MODELS, preflight, task_path
+from .recognition.classifier import MODELS, pose_task_path, preflight, task_path
 from .recognition.hub import Hub
 from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
-from .recognition.landmarks import HandTracker
+from .recognition.landmarks import HandPoseTracker, HandTracker
 from .speech.tts import AudioStore
 
 
@@ -50,7 +50,8 @@ def main():
     parser.add_argument("--trust-web-network", action="append", default=config.get("web_trusted_networks", []),
                         metavar="CIDR", help="devices in this network get the web token, e.g. 192.168.50.0/24")
     parser.add_argument("--scanner", default=config.get("scanner", "v11"), choices=sorted(SCANNERS),
-                        help="rolling-window settings for K12 V11 (v11 = locked demo settings)")
+                        help="rolling-window settings for K12 V11 models (v11 = locked demo settings); "
+                             "k12_a5 always uses its own locked thresholds")
     parser.add_argument("--llm", default=config.get("llm_mode", "strict"), choices=("strict", "assist"),
                         help="strict: Gemini only rephrases; assist: Gemini may correct a sign to one of the "
                              "recognizer's own candidates, declared and checked (owner decision 04-12-2026)")
@@ -61,12 +62,21 @@ def main():
     log = logging.getLogger("server")
 
     classifier, error = preflight(MODELS_PATH, args.model)
-    if classifier.rolling:
+    if classifier.rolling and not classifier.uses_pose:
         classifier.decoder_config = SCANNERS[args.scanner]
         log.info("Scanner %s: %s", args.scanner, classifier.decoder_config)
     log.info("preflight PASS: model=%s, SHA256, metadata, MediaPipe; max error %.3g", args.model, error)
 
     task = task_path(MODELS_PATH)
+    if classifier.uses_pose:
+        pose_task = pose_task_path(MODELS_PATH)
+        log.info("Model %s: hands + Pose Lite, thresholds %s", args.model, classifier.decoder_config)
+
+        def make_tracker():
+            return HandPoseTracker(task, pose_task)
+    else:
+        def make_tracker():
+            return HandTracker(task)
     writer, composer_factory, fixed = None, None, list(classifier.texts.values())
     if classifier.composes:
         settings = None if args.no_gemini else load_settings(ENV_PATH)
@@ -81,7 +91,7 @@ def main():
             return k12_composer(writer, pause_s=config["phrase_pause_s"])
 
     audio = AudioStore(fixed, ROOT / "audio" / "cache")
-    hub = Hub(classifier, lambda: HandTracker(task), config["sample_interval_ms"],
+    hub = Hub(classifier, make_tracker, config["sample_interval_ms"],
               composer_factory=composer_factory,
               speak=(lambda text: None) if args.no_tts else audio.request,
               record=RecognitionLog(ROOT / "logs" / "recognized.csv").write)
