@@ -74,7 +74,13 @@ bộ quét, 10 lần/giây), bộ quét chấm theo cửa sổ, ngưỡng từng
 - Tăng tốc (07-12-2026): Pose chạy trên một luồng riêng song song với phần dò tay của cùng ảnh (`HandPoseTracker.want_pose`,
   bộ quét báo trước ảnh sẽ lấy mẫu). Cùng ảnh, cùng mốc nên cùng kết quả: `tests/test_pose_a5.py` so từng số tay và Pose
   giữa chạy nối tiếp và song song trên 45 ảnh video thật. Laptop (300 ảnh S01_K01_T01): A5 31,6 -> 39,6 ảnh/s, thời gian chờ
-  Pose ~0 ms (V11 46,1); ra cùng chuỗi từ với V11 (4 lần K01). Jetson: chưa đo lại.
+  Pose ~0 ms (V11 46,1); ra cùng chuỗi từ với V11 (4 lần K01).
+  Jetson sau khi đẩy 808c564 (cùng 300 ảnh cho cả hai model):
+  - không ai ký: V11 20,7, A5 20,1 ảnh/s (chờ Pose 4,7 ms/lần; trước đó A5 15,3);
+  - **có ký (ra K04 / K04, K10, K12): V11 11,8, A5 11,2 ảnh/s: cả hai KHÔNG ĐẠT >= 12.** `parts`: dò tay 80 ms/ảnh ở cả hai
+    (chiếm ~90% thời gian), chờ Pose 0,1 ms/lần, chấm cửa sổ A5 7,0 ms/lần (V11 3,0), 346 lần / 300 ảnh.
+  Phần riêng của A5 còn ~4,6 ms/ảnh (đặc trưng 197 số). Dù bỏ hết phần đó A5 cũng chỉ bằng V11, vẫn dưới 12: giới hạn là
+  MediaPipe Hands trên CPU Jetson 15W khi có tay trong khung, chung cho mọi model. Không hạ tiêu chí.
   Ký thật `sign_session` so với V11: NOT_RUN.
 - Triển khai: `server/models/mediapipe/pose_landmarker_lite.task` không có trong git. Chép từ laptop hoặc tải
   https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
