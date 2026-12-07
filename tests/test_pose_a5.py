@@ -12,6 +12,8 @@ from server.recognition.classifier import MODELS, load_classifier
 from server.recognition.rolling_decoder import A5_THRESHOLDS, RollingDecoder, to_training_pose, to_training_view
 
 TRAIN_CODE = Path(__file__).resolve().parents[1] / "docs/evidence/v12_pose_train_2026_12_05"
+VIDEO = (Path(__file__).resolve().parents[2] / "AI_edge/dataset/VSL_2011_12g_5p/Deaf_Contact_12K_IMG_7796_labeled_v1"
+         / "clips/S01/K01/S01_K01_T01.mp4")
 
 
 def _inputs(seed):
@@ -94,6 +96,68 @@ class WindowedDecoder(unittest.TestCase):
             decoder.add(i / 10, hand, "pose")
         self.assertTrue(calls)
         self.assertEqual(decoder.last_windows, 0)
+
+
+class ParallelPose(unittest.TestCase):
+    def test_recognizer_announces_exactly_the_frames_it_takes_pose_from(self):
+        from server.recognition.rolling_recognizer import RollingRecognizer
+
+        class Tracker:
+            shape = (640, 480)
+
+            def __init__(self):
+                self.wanted, self.asked, self.next = [], [], None
+
+            def want_pose(self, at):
+                self.next = at
+
+            def track(self, jpeg, at):
+                if self.next == at:
+                    self.wanted.append(at)
+                self.next = None
+                x = np.zeros(126, np.float32)
+                x[:63] = .4  # tay yên: bộ quét thôi chờ và bắt đầu lấy mẫu
+                return x
+
+            def pose(self, at):
+                self.asked.append(at)
+                return np.zeros((33, 5), np.float32)
+
+        tracker = Tracker()
+        recognizer = RollingRecognizer(tracker, load_classifier(MODELS_PATH, "k12_a5"))
+        for at in range(1000, 4000, 33):
+            recognizer.process(b"", at)
+        self.assertTrue(tracker.asked)
+        self.assertTrue(set(tracker.asked) <= set(tracker.wanted))
+
+    @unittest.skipUnless(VIDEO.is_file(), "sample video not on this machine")
+    def test_parallel_pose_equals_sequential_pose(self):
+        from server.recognition.classifier import pose_task_path, task_path
+        from server.recognition.landmarks import HandPoseTracker
+        from server.tools.bench_recognition import grab
+
+        frames = grab(str(VIDEO), 45)
+        results = []
+        for parallel in (False, True):
+            tracker = HandPoseTracker(task_path(MODELS_PATH), pose_task_path(MODELS_PATH))
+            try:
+                out = []
+                for i, jpeg in enumerate(frames):
+                    at = 1000 + i * 33
+                    if parallel and i % 3 == 0:
+                        tracker.want_pose(at)
+                    hands = tracker.track(jpeg, at)
+                    out.append((hands, tracker.pose(at) if i % 3 == 0 else None))
+            finally:
+                tracker.close()
+            results.append(out)
+        seen = 0
+        for (h1, p1), (h2, p2) in zip(*results):
+            np.testing.assert_array_equal(h1, h2)
+            if p1 is not None:
+                np.testing.assert_array_equal(p1, p2)
+                seen += bool(p1.any())
+        self.assertGreater(seen, 5)
 
 
 if __name__ == "__main__":

@@ -99,6 +99,11 @@ class RollingRecognizer(Recognizer):
         if self._last_at is not None and at - self._last_at > STALE_MS:
             self.interrupt()
         self._segmenter.tick(at)
+        if self._pose and (self._due is None or at >= self._due):
+            # Ảnh này sẽ là mẫu của bộ quét (trừ khi đang chờ tay yên): cho Pose chạy song song với phần dò tay.
+            want = getattr(self._tracker, "want_pose", None)
+            if want:
+                want(at)
         x = self._tracker.track(jpeg, at)
         self.hands = tuple(hand_present(x[hand]) for hand in HAND_SLICES)
         seen = self.hands_visible = any(self.hands)

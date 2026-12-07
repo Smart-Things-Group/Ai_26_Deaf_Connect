@@ -7,6 +7,7 @@ python -m server.tools.bench_recognition --video a.mp4 --models k12_a5 --frames 
 giải mã, MediaPipe Hands (mọi ảnh), Pose (A5, mỗi lần lấy mẫu), đặc trưng, ONNX và bộ quét.
 Không cần dừng server đang chạy nếu dùng --video; webcam thì phải dừng client đang giữ camera.
 Ra JSON: ms mỗi ảnh (p50, p95, max) và số ảnh/giây xử lý được. Tiêu chí V12: >= 12 ảnh/s.
+"parts": ms trung bình mỗi lần gọi và số lần gọi của từng bước (tay, Pose, chấm cửa sổ), để biết chậm ở đâu.
 """
 import argparse
 import json
@@ -59,10 +60,29 @@ def grab(source, count):
     return frames
 
 
+def timed(obj, name, spent):
+    """Bọc obj.name để cộng thời gian mỗi lần gọi vào spent[name] (giữ nguyên kết quả)."""
+    inner = getattr(obj, name)
+
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return inner(*args, **kwargs)
+        finally:
+            spent.setdefault(name, []).append((time.perf_counter() - start) * 1000)
+
+    setattr(obj, name, wrapper)
+
+
 def run(name, frames, fps):
     classifier, _ = preflight(MODELS_PATH, name)
     tracker = (HandPoseTracker(task_path(MODELS_PATH), pose_task_path(MODELS_PATH)) if classifier.uses_pose
                else HandTracker(task_path(MODELS_PATH)))
+    spent = {}
+    timed(tracker, "track", spent)
+    if classifier.uses_pose:
+        timed(tracker, "pose", spent)
+    timed(classifier, "probabilities", spent)
     recognizer = RollingRecognizer(tracker, classifier)
     times, words = [], []
     try:
@@ -77,7 +97,8 @@ def run(name, frames, fps):
     ms = np.array(times[30:])  # bỏ 30 ảnh khởi động
     return {"model": name, "frames": len(ms), "ms_p50": round(float(np.percentile(ms, 50)), 1),
             "ms_p95": round(float(np.percentile(ms, 95)), 1), "ms_max": round(float(ms.max()), 1),
-            "frames_per_s": round(1000 / float(ms.mean()), 1), "words": words}
+            "frames_per_s": round(1000 / float(ms.mean()), 1), "words": words,
+            "parts": {k: {"calls": len(v), "ms_mean": round(float(np.mean(v)), 1)} for k, v in spent.items()}}
 
 
 def main():

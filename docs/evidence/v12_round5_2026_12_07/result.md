@@ -60,7 +60,21 @@ bộ quét, 10 lần/giây), bộ quét chấm theo cửa sổ, ngưỡng từng
   Đây là cấu hình chọn trên cả 5 người chấm lại trên chính họ, không phải số lồng nhau.
 - Tốc độ laptop (Windows, CPU, `python -m server.tools.bench_recognition`, 370 ảnh dọc cắt từ video, chỉ phần server):
   V11 45 ảnh/s; A5 31,6 ảnh/s (p50 21,8 ms, p95 62,9 ms). Trước khi viết lại dạng mảng, đặc trưng mất ~74 ms/cửa sổ.
-- Jetson: NOT_RUN (SSH 192.168.50.1 và 192.168.55.1 không mở từ laptop). Cần đo >= 12 ảnh/s bằng cùng công cụ.
+- Jetson (07-12-2026, chủ dự án chạy tại máy `ailab`, Linux 5.10.192-tegra aarch64, MediaPipe 0.10.18):
+  `verify_models` ĐẠT (24/24 SHA256, k12_a5 parity 6,85e-7, Pose Lite mở được).
+  `bench_recognition` webcam 0, 270 ảnh đo: V11 13,3 ảnh/s (p50 87,6, p95 111,1 ms); **A5 11,1 ảnh/s (p50 87,3, p95
+  170,8, max 216,9 ms): KHÔNG ĐẠT tiêu chí >= 12 ảnh/s** (criteria.md mục 0.2). Cả hai không ra từ nào trong lần đo.
+  Đo lại cùng ngày (Jetson 6 nhân, `nvpmodel` 15W, chưa chạy `jetson_clocks`): không ai ký trước camera V11 19,7, A5 15,3
+  ảnh/s; **có ký (ra K03 / K03, K04) V11 13,5, A5 10,6 ảnh/s (p95 181,8, max 341 ms)**. Lúc ký mới là lúc dùng thật,
+  nên vẫn KHÔNG ĐẠT. Tay trong khung làm phần dò tay chậm gần gấp đôi (p50 48 -> 80-87 ms) ở cả hai model.
+  Pose đã chỉ chạy ở mẫu của bộ quét (1/3 số ảnh ở 30 ảnh/s), tức đã thưa hơn phương án "Pose cách một ảnh" của mục 0.2.
+  Trên laptop, phần tách thời gian (`parts`, 120 ảnh S01_K01_T01) cho thấy phần thêm của A5 gồm Pose ~16 ms/lần (1/3 số
+  ảnh) và chấm cửa sổ 4,4 ms/lần thay vì 1,4 ms (3 cửa sổ mỗi mẫu). Cần đo `parts` trên Jetson trước khi chọn cách tăng tốc.
+  Jetson chỉ có chế độ 15W và 7W (`/etc/nvpmodel.conf`), đang ở 15W: không tăng được bằng công suất.
+- Tăng tốc (07-12-2026): Pose chạy trên một luồng riêng song song với phần dò tay của cùng ảnh (`HandPoseTracker.want_pose`,
+  bộ quét báo trước ảnh sẽ lấy mẫu). Cùng ảnh, cùng mốc nên cùng kết quả: `tests/test_pose_a5.py` so từng số tay và Pose
+  giữa chạy nối tiếp và song song trên 45 ảnh video thật. Laptop (300 ảnh S01_K01_T01): A5 31,6 -> 39,6 ảnh/s, thời gian chờ
+  Pose ~0 ms (V11 46,1); ra cùng chuỗi từ với V11 (4 lần K01). Jetson: chưa đo lại.
   Ký thật `sign_session` so với V11: NOT_RUN.
 - Triển khai: `server/models/mediapipe/pose_landmarker_lite.task` không có trong git. Chép từ laptop hoặc tải
   https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task

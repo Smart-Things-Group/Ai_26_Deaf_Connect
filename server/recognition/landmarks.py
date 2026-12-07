@@ -96,11 +96,13 @@ class HandTracker:
         ))
 
     def track(self, jpeg, timestamp_ms):
+        return features(self._landmarker.detect_for_video(self._decode(jpeg), timestamp_ms))
+
+    def _decode(self, jpeg):
         rgb = decode_rgb(jpeg)
         self.shape = rgb.shape[:2]
-        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
-        self._image = image
-        return features(self._landmarker.detect_for_video(image, timestamp_ms))
+        self._image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
+        return self._image
 
     def close(self):
         self._landmarker.close()
@@ -118,9 +120,14 @@ class HandPoseTracker(HandTracker):
     """Tay trên mọi ảnh như HandTracker; Pose Lite chỉ chạy khi bộ quét lấy mẫu (pose()), trên ảnh vừa theo dõi tay.
 
     Cùng cài đặt với bản trích Pose lúc train (pose_feasibility_2026_12_05/extract_pose.py): VIDEO, 1 người, ngưỡng 0,5.
+    Nếu bộ quét báo trước (want_pose) thì Pose chạy trên một luồng riêng song song với phần dò tay của cùng ảnh:
+    cùng ảnh, cùng mốc thời gian nên cùng kết quả, chỉ đỡ thời gian chờ (MediaPipe nhả GIL khi chạy).
+    Mọi lần gọi Pose đều qua một luồng duy nhất, nên PoseLandmarker không bao giờ bị gọi đồng thời.
     """
 
     def __init__(self, task_path, pose_task_path):
+        from concurrent.futures import ThreadPoolExecutor
+
         super().__init__(task_path)
         vision = self._mp.tasks.vision
         with open(pose_task_path, "rb") as stream:
@@ -130,14 +137,36 @@ class HandPoseTracker(HandTracker):
             running_mode=vision.RunningMode.VIDEO,
         ))
         self._image = None
+        self._wanted = None    # mốc của ảnh sắp tới mà bộ quét sẽ cần Pose
+        self._pending = None   # (mốc, future) của Pose đang chạy song song
+        self._worker = ThreadPoolExecutor(1, thread_name_prefix="pose")
+
+    def want_pose(self, timestamp_ms):
+        """Báo trước: ảnh có mốc này sẽ cần Pose, chạy song song với phần dò tay."""
+        self._wanted = timestamp_ms
+
+    def track(self, jpeg, timestamp_ms):
+        image = self._decode(jpeg)
+        self._pending = None
+        if self._wanted == timestamp_ms:
+            self._pending = (timestamp_ms, self._worker.submit(self._detect, image, timestamp_ms))
+        self._wanted = None
+        return features(self._landmarker.detect_for_video(image, timestamp_ms))
+
+    def _detect(self, image, timestamp_ms):
+        return pose_values(self._pose.detect_for_video(image, timestamp_ms))
 
     def pose(self, timestamp_ms):
+        pending, self._pending = self._pending, None
+        if pending is not None and pending[0] == timestamp_ms:
+            return pending[1].result()
         if self._image is None:
             return np.zeros((33, 5), np.float32)
-        return pose_values(self._pose.detect_for_video(self._image, timestamp_ms))
+        return self._worker.submit(self._detect, self._image, timestamp_ms).result()
 
     def close(self):
         try:
+            self._worker.shutdown(wait=True)
             self._pose.close()
         finally:
             super().close()
