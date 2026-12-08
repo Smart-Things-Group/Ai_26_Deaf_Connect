@@ -6,6 +6,16 @@
 <title>Deaf Connect · Nhận diện ký hiệu</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/app.css">
+<script>
+// Ghi lỗi của trang (kể cả khi app.js hỏng) để hiện ở dòng chẩn đoán cuối Trang chủ.
+window.__dcvErrors = [];
+window.addEventListener("error", function (e) {
+  window.__dcvErrors.push((e.message || "lỗi") + (e.filename ? " @" + e.filename.split("/").pop() + ":" + e.lineno : ""));
+});
+window.addEventListener("unhandledrejection", function (e) {
+  window.__dcvErrors.push("Promise: " + (e.reason && e.reason.message || e.reason));
+});
+</script>
 </head>
 <body>
 <main id="home-page" class="page">
@@ -24,6 +34,7 @@
       <button id="home-quick" type="button">▤ &nbsp; Câu nhanh<small>Chọn hoặc tạo câu riêng</small></button>
       <button id="home-history" type="button">◷ &nbsp; Lịch sử<small>Xem phiên đã lưu</small></button>
     </div>
+    <p id="diag" class="diag">Đang tải trang…</p>
   </div>
 </main>
 
@@ -41,6 +52,7 @@
     <section class="latest-card" aria-live="polite">
       <h2 id="latest-heading">Lượt mới nhất</h2>
       <p id="latest-turn">Bắt đầu bằng một cách giao tiếp.</p>
+      <p id="sign-words" class="sign-words" hidden></p>
       <div id="latest-actions" class="latest-actions" hidden>
         <button id="play-latest" type="button">Phát</button>
         <button id="show-opposite" type="button">Đối diện</button>
@@ -78,7 +90,7 @@
 
 <main id="phrase-editor-page" class="page" hidden>
   <header class="conversation-head"><button id="phrase-editor-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1 id="phrase-editor-title">Thêm câu cá nhân</h1><p>Lưu trên thiết bị · tối đa 300 ký tự</p></div></header>
-  <div class="page-scroll"><textarea id="phrase-editor-text" class="input phrase-editor-text" maxlength="300" aria-label="Nội dung câu riêng"></textarea><p id="phrase-counter" class="conversation-status">0 / 300</p><button id="save-phrase" class="full-action" type="button">Lưu câu</button></div>
+  <div class="page-scroll"><textarea id="phrase-editor-text" class="input phrase-editor-text" maxlength="300" aria-label="Nội dung câu riêng"></textarea><p id="phrase-counter" class="conversation-status">0 / 300</p><button id="save-phrase" class="full-action" type="button">Lưu câu</button><button id="cancel-phrase" class="full-action secondary-action" type="button">Hủy</button></div>
 </main>
 
 <main id="history-page" class="page" hidden>
@@ -97,15 +109,6 @@
     <div class="titles">
       <h1>Nhận diện ký hiệu</h1>
       <p class="hint">Ký trọn động tác, giữ tay trong khung và dừng nhẹ giữa các ký hiệu.</p>
-    </div>
-    <div class="tools">
-      <button id="sound" class="tool" type="button" aria-pressed="true" title="Bật/tắt tiếng">
-        <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/></svg>
-      </button>
-      <button id="fullscreen" class="tool" type="button" title="Toàn màn hình">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
-      </button>
     </div>
   </header>
 
@@ -126,12 +129,29 @@
   </section>
 
   <button id="toggle" class="android-button" type="button">Về hội thoại</button>
-  <p class="foot"><span id="subtitle" hidden></span><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
+  <p class="foot"><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
 </div>
 
-<button id="sound-hint" class="sound-hint" type="button" hidden>Chạm vào màn hình để bật tiếng</button>
+<!-- Sửa câu ký hiệu: hộp thoại như AlertDialog của app Android; chỉ Lưu mới đổi câu đang chờ. -->
+<div id="edit-dialog" class="dialog-backdrop" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-dialog-title">
+    <h2 id="edit-dialog-title">Sửa câu</h2>
+    <textarea id="edit-dialog-text" class="input" maxlength="500" aria-label="Câu ký hiệu"></textarea>
+    <p id="edit-dialog-count" class="conversation-status">0 / 500</p>
+    <div class="dialog-actions">
+      <button id="edit-dialog-cancel" type="button">Hủy</button>
+      <button id="edit-dialog-save" type="button">Lưu</button>
+    </div>
+  </div>
+</div>
 <canvas id="canvas" width="640" height="480" hidden></canvas>
 <script src="/web/sign_review.js"></script>
 <script src="/web/app.js"></script>
+<script>
+if (!window.__dcvReady) {
+  document.getElementById("diag").textContent = "Trang không chạy được: "
+    + (window.__dcvErrors.join(" | ") || "không tải được app.js");
+}
+</script>
 </body>
 </html>

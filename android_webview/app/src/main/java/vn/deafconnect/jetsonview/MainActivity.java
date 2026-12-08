@@ -72,6 +72,8 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences("server", MODE_PRIVATE);
         connectivity = getSystemService(ConnectivityManager.class);
 
+        // Bản debug: xem lỗi JavaScript của trang qua chrome://inspect trên máy tính (cắm USB).
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);

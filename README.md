@@ -221,8 +221,14 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
   và in lệnh tạo config cho từng ô. Thêm `--upside-down` (`UPSIDE_DOWN=1` trong script) cho webcam lắp ngược.
 - **Màn ký theo ảnh Android đã chốt (07-12):** tiêu đề xám mảnh, camera tràn ngang (không cắt ảnh, không bo góc), trạng thái
   và câu ngay trên nút xám viết hoa có bóng; ẩn nút tiếng/toàn màn hình. Giữ khối "Phiên dịch". Chụp Chrome 500 px; điện thoại thật: NOT_RUN.
-- **Ngưỡng K12 Khó thở 0,7 → 0,6 (chủ dự án, 07-12):** sửa trong `k12_a5/candidate_metadata.json` (hash mới trong
-  `SHA256SUMS.txt` và `classifier.py`). Chấm lại trên bản ghi đánh giá A5 (5 biến thể × 4 điều kiện): không đổi từ nào hiện ra.
+- **Ngưỡng A5 = 0,7 cho cả 12 ký hiệu (chủ dự án, tối 07-12).** Thay cho ngưỡng riêng từng lớp, và thay cả lần đổi K12 0,7 → 0,6 trước đó trong ngày.
+  Sửa trong `k12_a5/candidate_metadata.json`; hash mới ghi trong `SHA256SUMS.txt` và `classifier.py`.
+  Chấm lại bản ghi đánh giá A5 (khung cơ bản, 4 điều kiện):
+  - ký đúng 1125 → 1059/1196;
+  - ra sai từ 31 → 21;
+  - video cử động thường thành từ 23 → 1/840.
+
+  Ở các biến thể vị trí (thu nhỏ, phóng to, lệch trái, lệch phải), số ký đúng giảm 2–13 và số sai từ giảm 3–13 mỗi điều kiện.
 - **Giao diện** theo màn hình "Nhận diện ký hiệu" của app Android K12 (không có "Dự đoán tạm"): tiêu đề, hướng dẫn, camera lớn,
   trạng thái, dòng các từ đã nhận, khối "Phiên dịch" (chỉ câu đã dịch, không ghi AI sửa hay can thiệp), nút XOÁ.
 - **AI phiên dịch `--llm assist`** (mặc định trong script): gửi kèm 3 ứng viên mỗi từ, các cặp hay nhầm, 3 câu trước. AI được sửa một ký
@@ -235,12 +241,52 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 - **Ký thử có chấm điểm:** `python -m server.tools.sign_session run` rồi `score` (đúng/bỏ lỡ/nhầm, điểm ký hiệu cần ký, tỉ lệ thấy 2/1/0 tay).
 - "Cấp cứu → Tôi" khi ký thật: nhãn đúng; mô phỏng ngồi gần camera chỉ làm Cấp cứu bị bỏ lỡ, không thành Tôi. Cần trace lần ký thật.
 
-## Còn phải làm trên Jetson
+## Lỗi và việc còn mở (cập nhật 07-12-2026)
 
-1. So MediaPipe bản có gói ARM64 với 0.10.31 trên laptop (bước 1 của `docs/jetson_proposal.md`).
-2. Cài Python 3.12 + gói vào `.venv`; `python3` hệ thống cần `cv2`. Chạy `python -m server.tools.verify_models` và toàn bộ test.
-3. Loa HDMI chưa phát tiếng khi thử `Front_Center.wav` (02-12-2026), chủ dự án xử lý sau. Chữ vẫn hiện khi không có tiếng.
-4. Dừng tiến trình `python` chiếm khoảng 1 GB RAM (đã được phép dừng, không xóa).
+Danh sách hiện hành; mục nào xong thì xoá ở đây và ghi kết quả vào phần tương ứng. NOT_RUN = chưa chạy, không phải lỗi đã loại trừ.
+Bản đồ thành phần, luồng nhận diện, cách đọc điểm và bảng đối chiếu màn hình: [docs/architecture.md](docs/architecture.md).
+
+**Đang lỗi, ảnh hưởng demo**
+
+1. **Camera USB hiện nằm ngang trong WebView.** `rotated cw` (mặc định) và chạy lại `rotated cw` đều ra hình nằm ngang (ảnh chủ dự án
+   gửi 07-12: cần xoay thêm 90° theo kim đồng hồ). Hướng đúng chưa xác định. Việc tiếp: `python3 -m yanshee_client.camera_snapshot`
+   (dừng `deafconnect-camera` trước), chọn ô A–D, tạo lại config. Camera sai hướng thì model nhận sai tọa độ tay/vai.
+2. **Tốc độ Jetson dưới tiêu chí khi có tay:** V11 11,8, A5 11,2 ảnh/s (tiêu chí ≥ 12). Không ký: ~20 ảnh/s. Giới hạn là MediaPipe
+   Hands trên CPU (~80 ms/ảnh, ~90% thời gian), chung mọi model ([đo](docs/evidence/v12_round5_2026_12_07/result.md)). Chưa có cách sửa.
+3. **Loa HDMI của Jetson không phát tiếng** (thử 02-12). Chủ dự án xử lý sau; chữ vẫn hiện, WebView/điện thoại vẫn phát được.
+4. **Trong app WebView, Mic, Phát/tự phát, Lịch sử và Câu nhanh không chạy** (chủ dự án báo 07-12). Mã có đủ và chạy trong
+   Chrome (thử tự động 07-12); nguyên nhân trên máy chưa biết. Bản web 2026-12-07b + app 0.2 hiện dòng chẩn đoán cuối Trang chủ
+   (bản web/app, giọng Việt, nhận lời nói, quyền mic, lưu trữ, lỗi JS gần nhất) và bật gỡ lỗi qua `chrome://inspect`.
+   Việc tiếp: Jetson `git pull` + `sudo systemctl restart deafconnect-server`, cài APK mới, gửi dòng chẩn đoán.
+   Đã sửa một nguyên nhân chắc chắn: máy không có giọng Việt thì Phát dùng giọng server, trước đây bị server từ chối (403) qua HTTP.
+
+**Giới hạn nhận diện đã biết (A5, đo offline trên video, chưa ký thật)**
+
+5. Ký thật trước webcam Jetson, so A5 với V11 (`sign_session`): **NOT_RUN**. Mọi số độ chính xác hiện là video quay sẵn.
+6. Nhầm hay gặp: **Tôi → Đau bụng** (23/42 lượt nhầm); Chảy máu → Chữ viết; Khó thở → Đau bụng; Giúp đỡ → Nguy hiểm.
+7. Cử động thường thành từ 5–7/210 video UNKNOWN, chủ yếu thành **Nguy hiểm**.
+8. Nhạy vị trí: người đứng gần (phóng to 120%) nhầm 33–40/299; lệch phải khi cắt khung dọc nhầm 52–54. **Người ký cần đứng giữa khung, đủ vai.**
+   Không thấy hai vai thì A5 bỏ cửa sổ đó (không ra từ).
+9. Ngưỡng 0,7 cho mọi ký hiệu (chủ dự án 07-12): offline ít từ sai hơn nhưng bỏ lỡ nhiều hơn (đúng 1125 → 1059/1196); ký thật NOT_RUN. Khi ký thật, xem điểm theo tên và các lần
+   bị loại bằng `journalctl -u deafconnect-server -f` (dòng `NHẬN` / `LOẠI`) hoặc `logs/recognized.csv`.
+10. MediaPipe 0.10.18 trên Jetson lệch bản laptop 6/854 lượt chấm (tiêu chí 0 lệch: KHÔNG ĐẠT, chủ dự án chấp nhận 03-12).
+
+**Câu, giọng, giao diện**
+
+11. Gemini có lúc 503 hoặc 8–10 s; quá 9 s thì dùng câu mẫu/ghép từ, nên câu "Phiên dịch" có thể đến chậm hoặc kém tự nhiên. Cần Internet qua `wlan0`.
+12. Giọng NOVA dùng `gpt-4o-mini-tts`, API có lịch ngừng 06-01-2027; cần chuyển trước ngày đó nếu dùng NOVA.
+13. Qua `http://192.168.50.1:8090` điện thoại **không dùng được camera của chính nó** (WebView chỉ cấp camera cho HTTPS tin cậy);
+    mọi máy xem chung một luồng camera USB và cùng nhận các từ ký. Chế độ đa phiên HTTPS: chưa chạy trên Jetson/điện thoại.
+14. Lịch sử và câu cá nhân chỉ lưu trên từng trình duyệt/WebView, không đồng bộ.
+15. Mic chỉ chạy trong app WebView (xem mục 4).
+
+**Vận hành**
+
+16. `server/models/mediapipe/pose_landmarker_lite.task` không có trong git: phải chép tay lên Jetson, thiếu thì server không khởi động.
+17. WiFi "DeafConnect": tự theo kênh đã thử bằng lệnh giả lập; ổn định 30 phút và tự bật khi khởi động trên Jetson: NOT_RUN.
+18. Tiến trình `python` ~1 GB RAM trên Jetson (được phép dừng, không xoá): chưa kiểm tra lại sau 02-12.
+19. Test: một lượt chạy toàn bộ khi máy laptop đang nặng (07-12) báo 2 hỏng, 3 lỗi; hai lượt chạy lại đạt 314/314. Chưa xác định
+    test nào, có thể có test phụ thuộc thời gian.
 
 ---
 

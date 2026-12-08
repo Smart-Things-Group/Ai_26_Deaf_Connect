@@ -14,7 +14,7 @@ if (-not $Python) { throw "Không tìm thấy Python 3.12 có MediaPipe. Xem REA
 New-Item -ItemType Directory -Force logs | Out-Null
 
 & $Python -m server.tools.create_client_config --server-ip 127.0.0.1 --web --camera-index $CameraIndex --port $Port --frame $Frame --rotate $Rotate
-$server = Start-Process $Python "-m server --port $Port --scanner $Scanner" -PassThru -NoNewWindow `
+$server = Start-Process $Python "-m server --port $Port --scanner $Scanner --llm assist" -PassThru -NoNewWindow `
     -RedirectStandardOutput logs\demo_server.out -RedirectStandardError logs\demo_server.err
 try {
     Write-Host "Đang chờ server (MediaPipe và model mất vài giây)..."

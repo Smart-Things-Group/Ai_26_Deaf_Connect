@@ -32,12 +32,17 @@ class RenderTest(unittest.TestCase):
             if spec.composes:
                 self.assertEqual(load_classifier(MODELS_PATH, name).texts, MEANINGS, name)
 
-    def test_approved_single_words_do_not_add_a_person(self):
-        for text, expected in {"Giúp đỡ": "Cần giúp đỡ.", "Cấp cứu": "Cần cấp cứu.", "Ốm đau": "Bị ốm.",
-                               "Đau bụng": "Bị đau bụng.", "Đau mắt": "Bị đau mắt.", "Chảy máu": "Bị chảy máu.",
-                               "Khó thở": "Bị khó thở."}.items():
+    def test_symptoms_and_needs_are_said_as_toi_even_without_signing_toi(self):
+        # Chủ dự án 08-12-2026: người ký nói về chính mình; từ "Tôi" còn hay bị nhận sai.
+        for text, expected in {"Giúp đỡ": "Tôi cần giúp đỡ.", "Cấp cứu": "Tôi cần được cấp cứu.", "Ốm đau": "Tôi bị ốm.",
+                               "Đau bụng": "Tôi bị đau bụng.", "Đau mắt": "Tôi bị đau mắt.",
+                               "Chảy máu": "Tôi đang chảy máu.", "Khó thở": "Tôi bị khó thở."}.items():
             self.check(expected, text)
-            self.check("Tôi " + expected[0].lower() + expected[1:], "Tôi", text)
+            self.check(expected, "Tôi", text)
+
+    def test_demo_script_19_with_or_without_toi(self):
+        self.check("Tôi đang chảy máu, cần được cấp cứu.", "Chảy máu", "Cấp cứu")
+        self.check("Tôi đang chảy máu, cần được cấp cứu.", "Tôi", "Chảy máu", "Cấp cứu")
 
     def test_unclear_words_have_no_template(self):
         for text in ("Tôi", "Nguy hiểm", "Gọi điện", "Bác sĩ", "Chữ viết"):
@@ -47,10 +52,11 @@ class RenderTest(unittest.TestCase):
                 self.check(None, "Ốm đau", text)
 
     def test_symptoms_then_one_need(self):
-        self.check("Bị đau bụng và khó thở.", "Đau bụng", "Khó thở")
+        self.check("Tôi bị đau bụng và khó thở.", "Đau bụng", "Khó thở")
+        self.check("Tôi bị đau bụng và đang chảy máu.", "Đau bụng", "Chảy máu")
         self.check("Tôi bị đau bụng, đau mắt và khó thở.", "Tôi", "Đau bụng", "Đau mắt", "Khó thở")
         self.check("Tôi bị đau bụng, cần giúp đỡ.", "Tôi", "Đau bụng", "Giúp đỡ")
-        self.check("Bị ốm, cần cấp cứu.", "Ốm đau", "Cấp cứu")
+        self.check("Tôi bị ốm, cần được cấp cứu.", "Ốm đau", "Cấp cứu")
 
     def test_other_orders_never_match(self):
         for texts in (("Giúp đỡ", "Tôi"), ("Giúp đỡ", "Đau bụng"), ("Đau bụng", "Tôi"), ("Giúp đỡ", "Cấp cứu"),
@@ -58,26 +64,28 @@ class RenderTest(unittest.TestCase):
             self.check(None, *texts)
 
     def test_immediate_repeats_are_said_once(self):
-        self.check("Bị ốm.", "Ốm đau", "Ốm đau")
+        self.check("Tôi bị ốm.", "Ốm đau", "Ốm đau")
         self.check("Tôi cần giúp đỡ.", "Tôi", "Tôi", "Giúp đỡ", "Giúp đỡ")
         self.check("Nguy hiểm.", "Nguy hiểm", "Nguy hiểm", "Nguy hiểm")
 
-    def test_no_sequence_up_to_three_words_adds_toi_or_loses_a_word(self):
+    def test_every_template_says_toi_and_loses_no_word(self):
         spoken = {"Ốm đau": "ốm"}
         for size in (1, 2, 3):
             for texts in itertools.product(TEXTS.values(), repeat=size):
                 sentence = render(words(*texts))
                 if sentence is None:
                     continue
-                self.assertEqual("tôi" in sentence.lower().strip(".").split(), "Tôi" in texts, (texts, sentence))
+                if sentence != texts[0] + ".":  # một từ không có mẫu, lặp lại: nói đúng từ đó một lần
+                    self.assertTrue(sentence.startswith("Tôi "), (texts, sentence))
                 for text in texts:
                     self.assertIn(spoken.get(text, text.lower()), sentence.lower(), (texts, sentence))
                 self.assertTrue(sentence[0].isupper() and sentence.endswith("."), sentence)
 
     def test_common_sentences_are_prepared_for_speech(self):
         sentences = common_sentences()
-        self.assertEqual((len(sentences), len(set(sentences))), (14, 14))
-        self.assertIn("Cần giúp đỡ.", sentences)
+        self.assertEqual((len(sentences), len(set(sentences))), (17, 17))
+        self.assertIn("Tôi cần giúp đỡ.", sentences)
+        self.assertIn("Tôi đang chảy máu, cần được cấp cứu.", sentences)
         self.assertIn("Tôi bị ốm.", sentences)
 
 
@@ -95,7 +103,7 @@ class ComposerTemplateTest(unittest.TestCase):
         return sentence
 
     def test_template_is_used_without_gemini_and_original_words_are_kept(self):
-        for texts, expected in ((("Giúp đỡ",), "Cần giúp đỡ."), (("Tôi", "Ốm đau"), "Tôi bị ốm."),
+        for texts, expected in ((("Giúp đỡ",), "Tôi cần giúp đỡ."), (("Tôi", "Ốm đau"), "Tôi bị ốm."),
                                 (("Nguy hiểm", "Nguy hiểm"), "Nguy hiểm.")):
             sentence = self.finish(texts, Job("Câu của Gemini."))
             self.assertEqual((sentence.text, sentence.source, [w.text for w in sentence.words], self.writer.received),
@@ -143,10 +151,20 @@ class GeminiPersonTest(unittest.TestCase):
         return job.result
 
     def test_person_that_was_not_signed_is_rejected(self):
-        for text in ("Tôi cần bác sĩ giúp đỡ.", "Bạn cần bác sĩ.", "Hãy giúp mình gọi bác sĩ.", "Anh ấy cần bác sĩ."):
+        for text in ("Bạn cần bác sĩ giúp đỡ.", "Hãy giúp mình gọi bác sĩ.", "Anh ấy cần bác sĩ giúp.",
+                     "Mẹ tôi cần bác sĩ giúp đỡ."):
             with self.assertLogs("server.language.gemini", "WARNING") as logs:
                 self.assertIsNone(self.ask(text, "Bác sĩ", "Giúp đỡ"), text)
             self.assertIn("added_person", logs.output[0])
+
+    def test_toi_is_implied_by_a_symptom_or_need(self):
+        with self.assertLogs("server.language.gemini"):
+            self.assertEqual(self.ask("Tôi cần bác sĩ giúp đỡ.", "Bác sĩ", "Giúp đỡ"), "Tôi cần bác sĩ giúp đỡ.")
+        with self.assertLogs("server.language.gemini"):
+            self.assertEqual(self.ask("Tôi gặp nguy hiểm, cần được cấp cứu.", "Nguy hiểm", "Cấp cứu"),
+                             "Tôi gặp nguy hiểm, cần được cấp cứu.")
+        with self.assertLogs("server.language.gemini", "WARNING"):  # không có triệu chứng hay nhu cầu
+            self.assertIsNone(self.ask("Tôi gọi bác sĩ.", "Gọi điện", "Bác sĩ"))
 
     def test_toi_is_allowed_only_when_it_was_signed(self):
         with self.assertLogs("server.language.gemini"):

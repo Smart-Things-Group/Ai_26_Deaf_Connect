@@ -1,5 +1,85 @@
 # Kiến trúc
 
+## Hệ thống đang chạy (cập nhật 07-12-2026)
+
+Mô tả theo mã nguồn ngày 07-12. Chưa kiểm tra lại trên Jetson trong lượt này. "NOT_RUN" nghĩa là chưa thử trên thiết bị thật.
+
+```mermaid
+flowchart LR
+  subgraph J["Jetson Orin Nano"]
+    CAMC["deafconnect-camera<br/>yanshee_client --no-ui<br/>webcam USB → xoay/cắt → JPEG 30 ảnh/s"]
+    subgraph S["deafconnect-server (python -m server, cổng 8090)"]
+      API["http_api.py"] --> HUB["hub.py<br/>1 ô chờ ảnh, 1 luồng nhận diện"]
+      HUB --> REC["MediaPipe Hands (mọi ảnh)<br/>+ Pose Lite (mẫu 100 ms)<br/>→ RollingDecoder A5"]
+      REC --> COMP["composer.py<br/>ghép câu: Gemini assist → câu mẫu → nối từ"]
+      COMP --> TTS["Giọng đọc NOVA hoặc Edge"]
+      HUB --> LOG["logs/: server.log, trace.jsonl,<br/>recognized.csv"]
+    end
+    CAMC -->|"POST /v1/sessions/{id}/frames"| API
+  end
+  subgraph P["Điện thoại (WiFi DeafConnect)"]
+    WV["App android_webview<br/>DeafSpeech: Mic + giọng Android"] --> WEB["Trang web (web/)<br/>poll /web/state 100 ms<br/>xem /web/preview.mjpg"]
+  end
+  WEB <-->|"HTTP 192.168.50.1:8090"| API
+```
+
+### Thành phần
+
+| Phần | Vai trò | Trạng thái |
+|---|---|---|
+| `server/` | API, nhận diện, ghép câu, giọng đọc, phục vụ web. Chạy bằng systemd `deafconnect-server` (`install_autostart.sh`) | Chạy được |
+| `yanshee_client/` (`--no-ui`) | Đọc webcam USB, xoay/cắt khung (`config.web.json`: `frame`, `rotate`, `upside_down`), gửi ảnh lên server | Chạy được; **hướng xoay webcam chưa đúng** (chọn bằng `camera_snapshot`) |
+| `web/` | Giao diện theo các màn S01–S11 của Android (bảng dưới). Dữ liệu hội thoại lưu trong trình duyệt (`localStorage`) | Chạy trong Chrome; trên điện thoại **chưa xác nhận** |
+| `android_webview/` | App mở `http://192.168.50.1:8090`, có cầu `DeafSpeech` (Mic bằng SpeechRecognizer, Phát bằng giọng Android). Bản 0.2 thêm `status()`/`canSpeak()` và bật gỡ lỗi WebView ở bản debug | Mic, Phát, Lịch sử và Câu nhanh **chưa chạy trên máy thật** (đang chẩn đoán) |
+| `network/` | WiFi AP "DeafConnect" | Ổn định 30 phút: NOT_RUN |
+
+### Nhận diện (model `k12_a5`, mặc định)
+
+1. MediaPipe Hands chạy trên mọi ảnh. Bộ quét lấy một mẫu mỗi 100 ms, và Pose Lite chỉ chạy ở các mẫu này.
+2. `RollingDecoder` chạy mỗi 0,15 s:
+   - chấm các cửa sổ 0,4 / 0,6 / 0,8 / 1,1 / 1,5 / 2,0 s, chỉ những cửa sổ có ít nhất 3 mẫu, thấy tay và thấy hai vai;
+   - lấy trung bình điểm 12 ký hiệu (UNKNOWN bị bỏ);
+   - so ký hiệu có điểm cao nhất với ngưỡng của nó, lấy từ metadata đã khóa hash: **0,7 cho cả 12 ký hiệu** (chủ dự án, tối 07-12).
+
+   - Luật riêng của K12: nhận ngay nếu một cửa sổ ≥ 1,1 s đạt ≥ 0,9.
+   - `--scanner` không có tác dụng với A5.
+3. Một từ chỉ hiện sau 5 bước ổn định (khoảng 0,75 s). Sau K12, K01 và K10 bị chặn cho tới khi có 2 bước trống.
+4. Composer đóng cụm khi nghỉ 2 s, đủ 8 từ hoặc bị gián đoạn, rồi tạo câu:
+   - **Gemini assist** nhận top-3 ứng viên của mỗi từ và chờ tối đa 9 s. Không được đổi từ có điểm ≥ 0,9.
+   - Nếu không dùng được Gemini: dùng câu mẫu; nếu không có câu mẫu: nối nguyên các từ.
+5. Web nhận sự kiện `word` và `sentence`, chỉ có chữ tiếng Việt. Giao diện không hiện điểm.
+
+### Đọc điểm nhận diện trên Jetson
+
+Từ 07-12, log ghi **tên ký hiệu** kèm điểm, có cả những lần **bị loại**: ký hiệu có điểm cao nhất nhưng dưới ngưỡng, điểm ≥ 0,3. Chỉ ghi thêm, không đổi từ hiện ra.
+
+- Xem trực tiếp: `journalctl -u deafconnect-server -f`
+  - `NHẬN Khó thở 0.72 (ngưỡng 0.60) | Khó thở 0.72; Đau bụng 0.18; Tôi 0.05`
+  - `LOẠI Tôi 0.44 < ngưỡng 0.50 trong 0.9 s (6 bước) | Đau bụng 0.31; Chữ viết 0.12`
+- Mở bằng bảng tính: `logs/recognized.csv`
+  - `kind=word`: từ hiện ra.
+  - `kind=rejected`: lần bị loại; `confidence` là điểm cao nhất của lần đó.
+  - Cột `candidates_named` (top-3 theo tên) và `threshold`.
+  - File có tiêu đề cũ được đổi tên thành `recognized.old.csv`.
+- Chi tiết từng bước 0,15 s: `logs/trace.jsonl`, các sự kiện `step` và `near_miss`.
+
+### Giao diện web so với bảng màn hình Android
+
+| Màn | Có trong web | Còn thiếu / chưa xác nhận |
+|---|---|---|
+| S01 Trang chủ | Hội thoại, Câu nhanh, Lịch sử; dòng chẩn đoán cuối trang (bản web/app, giọng đọc, Mic, lưu trữ, lỗi gần nhất) | — |
+| S02 Hội thoại | Lượt mới nhất và các lượt trước; Ký hiệu, Nhập chữ (≤ 500 ký tự, chỉ Chốt mới lưu), Mic, Câu nhanh; menu: tự phát, kết thúc phiên | Mic và Phát trên máy thật |
+| Nhận diện ký hiệu | Như ảnh Android: tiêu đề, hướng dẫn, camera, trạng thái, dòng từ, khối Phiên dịch (khi có câu), VỀ HỘI THOẠI. Chân trang chỉ hiện khi mất kết nối | Camera là webcam USB của Jetson, không phải camera điện thoại (qua HTTP) |
+| Duyệt kết quả ký | Câu dự đoán, "Ký hiệu đã nhận: …"; Dùng câu này / Sửa câu (hộp thoại) / Bỏ kết quả / Bỏ ký hiệu cuối | Không có "Xem tất cả" (chủ dự án 07-12: không cần) |
+| S09 Câu nhanh | Tìm, 5 bối cảnh, câu mẫu (2 câu mỗi bối cảnh), câu cá nhân | — |
+| S10 Câu cá nhân | Ô nhập, đếm ký tự /300, Lưu, Hủy (xác nhận khi bỏ thay đổi), Sửa/Xóa dưới mỗi câu | — |
+| S11 Đối diện | Chữ xoay 180°, Phát lại | — |
+| S04 → S05 Lịch sử | Thời gian, trạng thái, số lượt, câu cuối; mở phiên đang mở; xem từng lượt (người nói, nguồn, giờ); xóa có xác nhận | Chỉ lưu trên từng máy |
+
+**Phát:** dùng giọng Android nếu máy có tiếng Việt. Nếu không, dùng giọng server qua `/v1/voice/say`. Từ 07-12, endpoint này nhận yêu cầu HTTP từ mạng `--trust-web-network`; trước đó nó trả 403 cho mọi máy khác ngoài Jetson. Phiên camera điện thoại vẫn bắt buộc HTTPS.
+
+## Kiến trúc gốc (robot Yanshee + laptop, trước khi chuyển sang Jetson)
+
 ```mermaid
 flowchart LR
   subgraph R["Yanshee (Python 3.5)"]

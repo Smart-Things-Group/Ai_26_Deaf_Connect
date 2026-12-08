@@ -3,9 +3,10 @@
 (function () {
 "use strict";
 
+// Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
+var WEB_BUILD = "2026-12-07c";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
-var SPEECH_MAX_AGE_S = 8;
 var DRAIN_S = 9;            // sau khi bấm Dừng, vẫn chờ câu của cụm cuối (ghép câu ~2 s + Gemini tối đa 6 s)
 var HISTORY_SIZE = 10;
 var SEEN_SIZE = 300;
@@ -54,7 +55,6 @@ var phrases = [];           // [{key, phrase, state, incomplete, words:[text]}]
 var finished = [];          // key của cụm đã có câu
 var shownLog = [];
 var allWords = [];           // mọi từ đã nhận từ lúc bắt đầu/xoá, như dòng chữ của màn hình K12
-var soundOn = true;
 var loopToken = 0;
 var stats = { sent: 0, captured: 0, ticks: 0, waitMs: 0, fetchMs: 0, encodeMs: 0 };  // xem trong console: deafConnectStats
 window.deafConnectStats = stats;
@@ -141,7 +141,6 @@ function closeCamera() {
   video.classList.remove("on");
   $("video-empty").hidden = false;
   setCameraNote(null);
-  setHands(false);
 }
 
 // Ảnh gửi đi: 640×480 (webcam) hoặc 480×640 (điện thoại), cắt giữa, KHÔNG lật gương.
@@ -270,7 +269,6 @@ async function loop(id) {
     endSession();
     closeSession();
     render();
-    $("subtitle").textContent = "Nhận diện ký hiệu · đã dừng";
     setConn("Đã dừng", "");
   }
 }
@@ -278,7 +276,6 @@ async function loop(id) {
 function handleState(state, roundTrip, session) {
   session = session || sessionId;
   if (state.phase && running) $("guidance").textContent = PHASES[state.phase] || READY;
-  if (running) setHands(!!state.hands_visible);
   var events = state.events || [];
   for (var i = 0; i < events.length; i++) {
     var item = events[i];
@@ -292,13 +289,6 @@ function handleState(state, roundTrip, session) {
     if (status.state === "pending") p.state = "pending";
   });
   render();
-}
-
-function setHands(seenHands) {
-  if (!$("hands")) return;  // màn hình K12 không có dòng "Đã thấy tay"
-  var el = $("hands");
-  el.textContent = seenHands ? "Đã thấy tay" : "Chưa thấy tay";
-  el.classList.toggle("seen", seenHands);
 }
 
 // ---------- cụm từ và câu ----------
@@ -382,6 +372,16 @@ function render() {
   renderConversation();
 }
 
+// Mỗi lần mở màn Ký hiệu bắt đầu trống. Cụm còn dở của lần trước đánh dấu đã xong,
+// để câu đến muộn của nó không hiện ở lần mới (bản nháp hội thoại cũng bị bỏ lúc mở).
+function clearSignScreen() {
+  phrases.forEach(function (p) { remember(finished, p.key, SEEN_SIZE); });
+  phrases = []; allWords = []; shownLog = [];
+  lastWordsKey = null;
+  $("guidance").textContent = READY;
+  render();
+}
+
 // Dữ liệu Hội thoại ở mỗi trình duyệt. Video/landmark vẫn chỉ đi theo phiên camera server.
 var CHAT_KEY = "dcv_web_conversations_v1";
 var currentPage = "home", quickFromConversation = false, composing = false;
@@ -431,12 +431,36 @@ function sourceLabel(turn) {
        : turn.source === "speech_partial" ? "Lời nói · chốt từ chữ tạm"
        : turn.source === "speech" ? "Lời nói" : "Nhập chữ";
 }
+function storageWorks() {
+  try { localStorage.setItem("dcv_probe", "1"); localStorage.removeItem("dcv_probe"); return true; }
+  catch (e) { return false; }
+}
+// Dòng nhỏ cuối Trang chủ: bản web, bản app, giọng đọc, nhận lời nói, quyền mic, lưu trữ và lỗi gần nhất.
+function renderDiag() {
+  var parts = ["Web " + WEB_BUILD], bridge = window.DeafSpeech;
+  if (!bridge) parts.push("Trình duyệt (không phải app Android)");
+  else if (!bridge.status) parts.push("App Android bản cũ: hãy cài APK mới");
+  else {
+    try {
+      var s = JSON.parse(bridge.status());
+      parts.push("App " + s.app, "Giọng máy: " + (s.tts ? "có tiếng Việt" : "không có tiếng Việt, dùng giọng server"),
+                 "Nhận lời nói: " + (s.stt ? "có" : "không có"), "Quyền mic: " + (s.mic ? "đã cho" : "chưa cho"));
+    } catch (e) { parts.push("App: không đọc được trạng thái"); }
+  }
+  parts.push("Lưu trên máy: " + (storageWorks() ? "được" : "KHÔNG được"));
+  var errors = window.__dcvErrors || [];
+  if (errors.length) parts.push("Lỗi: " + errors[errors.length - 1]);
+  $("diag").textContent = parts.join(" · ");
+}
 function showPage(page) {
   currentPage = page;
   ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter"].forEach(function (id) {
     $(id + "-page").hidden = id !== page;
   });
-  if (page === "home") $("open-conversation").firstChild.textContent = activeChat() ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
+  if (page === "home") {
+    $("open-conversation").firstChild.textContent = activeChat() ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
+    renderDiag();
+  }
   if (page === "conversation") renderConversation();
   if (page === "quick") renderQuick();
   if (page === "history") renderHistory();
@@ -459,6 +483,9 @@ function renderConversation() {
   $("latest-actions").hidden = !last || !!partial || composing || !!pendingSign;
   $("nova-disclosure").hidden = $("latest-actions").hidden || voiceName !== "nova";
   $("sign-review-actions").hidden = !pendingSign || !!partial || composing;
+  var signWords = pendingSign && !partial && !composing ? signWordsOf(pendingSign) : [];
+  $("sign-words").hidden = !signWords.length;
+  $("sign-words").textContent = signWords.length ? "Ký hiệu đã nhận: " + signWords.join(" · ") : "";
   if (pendingSign) $("remove-last-sign").textContent = pendingSign.parts[pendingSign.parts.length - 1].words.length
     ? "Bỏ ký hiệu cuối" : "Bỏ đoạn cuối";
   $("composer-row").hidden = !composing;
@@ -479,38 +506,61 @@ function renderConversation() {
     row.append(label, value); host.appendChild(row);
   });
 }
+function signWordsOf(pending) {
+  var words = [];
+  (pending.parts || []).forEach(function (part) { words = words.concat(part.words || []); });
+  return words;
+}
+function timeOf(ms) {
+  return new Date(ms).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+}
 function renderHistory() {
   var host = $("history-list"); host.textContent = "";
   if (!chat.sessions.length) { host.textContent = "Chưa có cuộc trò chuyện."; return; }
   chat.sessions.forEach(function (session) {
-    var card = document.createElement("div");
-    var open = document.createElement("button"); open.className = "history-item";
-    var date = new Date(session.createdAt).toLocaleString("vi-VN");
-    open.textContent = date + " · " + (session.lifecycle === "active" ? "Đang mở" : "Đã kết thúc");
+    var card = document.createElement("div"); card.className = "history-card";
+    var active = session.lifecycle === "active";
+    var open = document.createElement("button"); open.className = "history-item"; open.type = "button";
+    var head = document.createElement("span"); head.className = "history-head";
+    var when = document.createElement("span"); when.textContent = timeOf(session.createdAt);
+    var state = document.createElement("span"); state.className = "history-state" + (active ? " active" : "");
+    state.textContent = active ? "Đang mở" : "Đã kết thúc";
+    head.append(when, state);
     var meta = document.createElement("small");
-    meta.textContent = session.turns.length + " lượt" + (session.turns.length ? " · " + session.turns[0].text : "");
-    open.appendChild(meta);
+    var last = session.turns[session.turns.length - 1];
+    meta.textContent = session.turns.length + " lượt" + (last ? " · " + last.text : "");
+    open.append(head, meta);
     open.onclick = function () {
-      if (session.lifecycle === "active") { chat.activeId = session.id; saveChat(); showPage("conversation"); }
-      else {
-        host.textContent = "";
-        var back = document.createElement("button"); back.className = "full-action"; back.textContent = "← Lịch sử";
-        back.onclick = renderHistory; host.appendChild(back);
-        session.turns.forEach(function (turn) {
-          var row = document.createElement("div"); row.className = "previous-item";
-          row.textContent = sourceLabel(turn) + " · " + turn.text; host.appendChild(row);
-        });
-      }
+      if (active) { chat.activeId = session.id; saveChat(); showPage("conversation"); }
+      else renderHistoryDetail(session);
     };
     var actions = document.createElement("div"); actions.className = "history-actions";
-    var remove = document.createElement("button"); remove.textContent = "Xóa phiên";
+    var remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Xóa phiên";
     remove.onclick = function () {
-      if (!confirm("Xóa phiên này và mọi lượt trên trình duyệt này?")) return;
+      if (!confirm("Xóa phiên này và mọi lượt trên thiết bị này?")) return;
       chat.sessions = chat.sessions.filter(function (x) { return x.id !== session.id; });
       if (chat.activeId === session.id) chat.activeId = null;
       saveChat(); renderHistory();
     };
     actions.appendChild(remove); card.append(open, actions); host.appendChild(card);
+  });
+}
+// S05: các lượt của một phiên đã kết thúc, theo thứ tự, chỉ xem.
+function renderHistoryDetail(session) {
+  var host = $("history-list"); host.textContent = "";
+  var back = document.createElement("button"); back.type = "button"; back.className = "full-action secondary-action";
+  back.textContent = "← Danh sách phiên"; back.onclick = renderHistory; host.appendChild(back);
+  var title = document.createElement("p"); title.className = "history-detail-title";
+  title.textContent = timeOf(session.createdAt) + " · Đã kết thúc · " + session.turns.length + " lượt";
+  host.appendChild(title);
+  if (!session.turns.length) { host.appendChild(document.createTextNode("Phiên không có lượt nào.")); return; }
+  session.turns.forEach(function (turn, i) {
+    var row = document.createElement("div"); row.className = "previous-item";
+    var label = document.createElement("small");
+    label.textContent = (i + 1) + ". " + (turn.role === "partner" ? "Người đối diện" : "Bạn") + " · " + sourceLabel(turn)
+      + (turn.at ? " · " + new Date(turn.at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "");
+    var value = document.createElement("span"); value.textContent = turn.text;
+    row.append(label, value); host.appendChild(row);
   });
 }
 var quickContext = "default";
@@ -539,9 +589,7 @@ function renderQuick() {
     var row = document.createElement("div"); row.className = "phrase-personal";
     var button = document.createElement("button"); button.className = "phrase-item"; button.textContent = phrase.text;
     button.onclick = function () { choosePhrase(phrase.text); };
-    var more = document.createElement("button"); more.className = "phrase-more"; more.textContent = "⋮";
-    more.setAttribute("aria-label", "Tùy chọn câu cá nhân");
-    var options = document.createElement("div"); options.className = "phrase-options"; options.hidden = true;
+    var options = document.createElement("div"); options.className = "phrase-options";
     var edit = document.createElement("button"); edit.textContent = "Sửa câu";
     edit.onclick = function () { openPhraseEditor(phrase); };
     var remove = document.createElement("button"); remove.textContent = "Xóa câu";
@@ -552,8 +600,7 @@ function renderQuick() {
       }
     };
     options.append(edit, remove);
-    more.onclick = function () { options.hidden = !options.hidden; };
-    row.append(button, more); wrapper.append(row, options); personal.appendChild(wrapper);
+    row.append(button); wrapper.append(row, options); personal.appendChild(wrapper);
   });
   if (!sample.childNodes.length) sample.textContent = "Không tìm thấy câu mẫu phù hợp.";
   if (!personal.childNodes.length) personal.textContent = "Chưa có câu cá nhân trong bối cảnh này.";
@@ -666,7 +713,7 @@ window.deafNativeSpeech = {
     renderConversation();
   }
 };
-// Phát câu đã chốt. App WebView: giọng Android (TextToSpeech, như APK). Trình duyệt: giọng của server
+// Phát câu đã chốt. App WebView: giọng Android (TextToSpeech, như APK) nếu máy có tiếng Việt. Còn lại: giọng server
 // (/v1/voice/say: NOVA nếu server có cấu hình, nếu không thì giọng đọc Edge như câu ký hiệu);
 // server không phát được thì dùng giọng đọc tiếng Việt của trình duyệt nếu máy có.
 var voiceName = null;   // giọng server vừa dùng: "nova" thì phải hiện thông báo giọng AI
@@ -691,7 +738,9 @@ function browserSpeak(text) {
 function speakText(text) {
   if (!text) return;
   if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic trước khi phát để tránh thu lại tiếng."); return; }
-  if (window.DeafSpeech && window.DeafSpeech.speak) { window.DeafSpeech.speak(text); return; }
+  var bridge = window.DeafSpeech;
+  // App bản cũ không có canSpeak(): giữ cách cũ. Máy không có giọng Việt: dùng giọng server.
+  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) { bridge.speak(text); return; }
   setChatStatus("Đang tạo giọng đọc…");
   fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
     body: JSON.stringify({ text: text }) }).then(function (response) {
@@ -712,45 +761,6 @@ function speakText(text) {
     setChatStatus((error && error.message && error.message.indexOf("giọng") >= 0 ? error.message
       : "Không phát được tiếng") + " Chữ vẫn dùng được.");
   });
-}
-
-// ---------- âm thanh ----------
-var speechQueue = [];
-var speaking = false;
-
-function speak(item, ageS) {
-  if (!item.audio || !soundOn || ageS >= SPEECH_MAX_AGE_S) return;
-  speechQueue.push({ path: item.audio, deadline: now() + (SPEECH_MAX_AGE_S - ageS) * 1000 });
-  if (!speaking) playNext();
-}
-
-async function playNext() {
-  speaking = true;
-  while (speechQueue.length) {
-    var job = speechQueue.shift();
-    var blob = null;
-    while (now() < job.deadline && soundOn) {
-      try {
-        var res = await fetch(job.path, { headers: auth() });
-        if (res.ok) { blob = await res.blob(); break; }
-        if (res.status !== 503) break;
-      } catch (e) { /* thử lại */ }
-      await sleep(400);
-    }
-    if (!blob || !soundOn || now() >= job.deadline) continue;
-    var url = URL.createObjectURL(blob);
-    try {
-      await new Promise(function (resolve) {
-        var a = new Audio(url);
-        a.onended = a.onerror = resolve;
-        a.play().catch(function (e) {
-          if (e && e.name === "NotAllowedError") $("sound-hint").hidden = false;
-          resolve();
-        });
-      });
-    } finally { URL.revokeObjectURL(url); }
-  }
-  speaking = false;
 }
 
 // ---------- chế độ xem: camera do yanshee_client đọc, trang chỉ hiển thị ----------
@@ -785,13 +795,11 @@ async function watchLoop(id) {
         setConn("Chưa có camera", "bad");
         setCameraNote("Đang chờ chương trình camera");
         $("guidance").textContent = "Đang chờ chương trình camera kết nối (yanshee_client).";
-        setHands(false);
       } else if (state.frame_age_ms === null || state.frame_age_ms > 2000) {
         // Chương trình camera đã kết nối nhưng không gửi ảnh: webcam trên Jetson có vấn đề.
         setConn("Camera chưa gửi hình", "bad");
         setCameraNote("Camera Jetson chưa gửi hình");
         $("guidance").textContent = "Kiểm tra webcam cắm vào Jetson. Trên Jetson: journalctl -u deafconnect-camera -n 40";
-        setHands(false);
       } else {
         setConn("Đã kết nối", "ok");
         setCameraNote(null);
@@ -836,19 +844,9 @@ async function startViewer() {
   else window.addEventListener("load", openPreview, { once: true });
   img.classList.remove("on");
   $("video-empty").hidden = false;
-  $("subtitle").textContent = "Nhận diện ký hiệu · đang mở";
   render();
   loopToken += 1;
   watchLoop(loopToken);
-}
-
-function clearScreen() {
-  phrases.slice().forEach(function (p) { remember(finished, p.key, SEEN_SIZE); });
-  phrases = [];
-  shownLog = [];
-  allWords = [];
-  speechQueue = [];
-  render();
 }
 
 // ---------- nút ----------
@@ -876,7 +874,6 @@ async function start() {
   running = true;
   if (PHONE_MODE) { $("canvas").width = 480; $("canvas").height = 640; }
   draining = false;
-  $("subtitle").textContent = "Nhận diện ký hiệu · đang mở";
   render();
   loopToken += 1;
   loop(loopToken);
@@ -887,7 +884,6 @@ function stop() {
   draining = true;          // vòng lặp tự đóng phiên khi câu cuối đến hoặc hết hạn
   closeCamera();
   $("guidance").textContent = phrases.length ? "Đang chờ câu cuối cùng…" : "Đã dừng.";
-  $("subtitle").textContent = "Nhận diện ký hiệu · đang dừng";
 }
 
 $("open-conversation").addEventListener("click", function () { ensureChat(); showPage("conversation"); });
@@ -938,10 +934,12 @@ $("phrase-search").addEventListener("input", renderQuick);
 $("phrase-context").addEventListener("change", function () { $("phrase-search").value = ""; renderQuick(); });
 $("add-phrase").addEventListener("click", function () { openPhraseEditor(null); });
 $("phrase-editor-text").addEventListener("input", function () { $("phrase-counter").textContent = this.value.length + " / 300"; });
-$("phrase-editor-back").addEventListener("click", function () {
+function leavePhraseEditor() {
   if ($("phrase-editor-text").value !== editingPhraseOriginal && !confirm("Bỏ thay đổi chưa lưu?")) return;
   showPage("quick");
-});
+}
+$("phrase-editor-back").addEventListener("click", leavePhraseEditor);
+$("cancel-phrase").addEventListener("click", leavePhraseEditor);
 $("save-phrase").addEventListener("click", function () {
   var text = $("phrase-editor-text").value.trim();
   if (!text || text.length > 300) { $("phrase-counter").textContent = "Câu phải có 1–300 ký tự."; return; }
@@ -967,8 +965,19 @@ $("use-sign-result").addEventListener("click", function () {
 });
 $("edit-sign-result").addEventListener("click", function () {
   if (!pendingSign) return;
-  composerSource = "sign"; composing = true; chat.draft = pendingSign.text;
-  $("text-draft").value = chat.draft; saveChat(); renderConversation(); $("text-draft").focus();
+  $("edit-dialog-text").value = pendingSign.text;
+  $("edit-dialog-count").textContent = pendingSign.text.length + " / 500";
+  $("edit-dialog").hidden = false; $("edit-dialog-text").focus();
+});
+$("edit-dialog-text").addEventListener("input", function () { $("edit-dialog-count").textContent = this.value.length + " / 500"; });
+$("edit-dialog-cancel").addEventListener("click", function () { $("edit-dialog").hidden = true; });
+$("edit-dialog-save").addEventListener("click", function () {
+  var text = $("edit-dialog-text").value.trim();
+  if (!text) { $("edit-dialog-count").textContent = "Câu không được để trống."; return; }
+  if (pendingSign) pendingSign.text = text;
+  $("edit-dialog").hidden = true;
+  setChatStatus("Đã sửa câu. Bấm Dùng câu này để lưu lượt.");
+  renderConversation();
 });
 $("discard-sign-result").addEventListener("click", function () { pendingSign = null; signDraftParts = []; signCaptureActive = false; renderConversation(); });
 $("remove-last-sign").addEventListener("click", function () {
@@ -982,6 +991,7 @@ $("remove-last-sign").addEventListener("click", function () {
 $("open-sign").addEventListener("click", function () {
   stopMic(); composing = false; renderConversation();
   clearTimeout(signDrainTimer); signDraftParts = []; pendingSign = null; signCaptureActive = true;
+  clearSignScreen();
   showPage("sign");
   if (!running) start();
 });
@@ -1001,20 +1011,10 @@ $("toggle").addEventListener("click", function () {
   }, DRAIN_S * 1000);
   showPage("conversation");
 });
-$("sound").addEventListener("click", function () {
-  soundOn = !soundOn;
-  this.setAttribute("aria-pressed", String(soundOn));
-  if (!soundOn) speechQueue = [];
-});
-$("fullscreen").addEventListener("click", function () {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(function () {});
-});
 window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
-// Trình duyệt chỉ cho phát tiếng sau lần chạm/bấm đầu tiên vào trang.
-document.addEventListener("pointerdown", function () { $("sound-hint").hidden = true; });
-if (PHONE_MODE) $("sound").hidden = true;  // phiên điện thoại chưa có TTS riêng
 render();
 $("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
 showPage("home");
+setTimeout(renderDiag, 1500);  // giọng đọc Android báo sẵn sàng sau khi app mở một lúc
+window.__dcvReady = true;
 })();

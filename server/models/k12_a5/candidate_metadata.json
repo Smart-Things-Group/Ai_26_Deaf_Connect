@@ -18,20 +18,21 @@
     "arm": "A5",
     "two_pass": false,
     "class_thresholds": {
-      "K01": 0.5,
-      "K02": 0.4,
+      "K01": 0.7,
+      "K02": 0.7,
       "K03": 0.7,
-      "K04": 0.5,
-      "K05": 0.5,
-      "K06": 0.4,
+      "K04": 0.7,
+      "K05": 0.7,
+      "K06": 0.7,
       "K07": 0.7,
-      "K08": 0.6,
-      "K09": 0.4,
-      "K10": 0.5,
-      "K11": 0.4,
-      "K12": 0.6
+      "K08": 0.7,
+      "K09": 0.7,
+      "K10": 0.7,
+      "K11": 0.7,
+      "K12": 0.7
     },
     "owner_change_2026_12_07": "K12 0.7 -> 0.6 by owner; replay on A5 records: no change in shown words (all 5 variants)",
+    "owner_change_2026_12_07b": "All 12 classes 0.7 by owner (07-12 night). Replay on A5 records, base view, 4 conditions: correct 1125 -> 1059 of 1196, wrong words 31 -> 21, UNKNOWN videos with a word 23 -> 1 of 840",
     "decoder": "rolling_decoder LOCKED except class_thresholds (STEP .15 s, LENGTHS .4-2.0 s, mean)"
   },
   "input": {

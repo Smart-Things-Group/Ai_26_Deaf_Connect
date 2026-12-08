@@ -57,6 +57,23 @@ final class WebViewSpeechBridge {
     @JavascriptInterface public void stop() { main.post(this::requestStop); }
     @JavascriptInterface public void speak(String text) { main.post(() -> requestSpeak(text)); }
     @JavascriptInterface public void stopSpeaking() { main.post(this::stopTts); }
+    /** true khi máy có giọng đọc tiếng Việt; nếu không, trang dùng giọng của server (/v1/voice/say). */
+    @JavascriptInterface public boolean canSpeak() { return ttsReady; }
+
+    /** Dòng chẩn đoán cho trang: bản app, giọng đọc, dịch vụ nhận lời nói, quyền mic. */
+    @JavascriptInterface public String status() {
+        try {
+            return new JSONObject()
+                    .put("app", BuildConfig.VERSION_NAME)
+                    .put("tts", ttsReady)
+                    .put("stt", SpeechRecognizer.isRecognitionAvailable(activity))
+                    .put("mic", activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED)
+                    .toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
 
     private void requestSpeak(String text) {
         if (!foreground || !trustedPage() || text == null || text.trim().isEmpty()) return;

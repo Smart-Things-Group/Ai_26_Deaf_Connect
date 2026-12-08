@@ -52,6 +52,10 @@ class Recognizer:
         """Các bước quét để ghi trace; chỉ RollingRecognizer có."""
         return []
 
+    def take_near_misses(self):
+        """Ký hiệu gần đạt nhưng dưới ngưỡng (chỉ để ghi log); chỉ RollingRecognizer có."""
+        return []
+
     @property
     def phase(self):
         if self._outcome and self._outcome[1] == self._segmenter.reason:

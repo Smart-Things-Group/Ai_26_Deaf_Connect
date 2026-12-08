@@ -120,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._audio(parts[2])
         raise ApiError(404, "not_found")
 
-    def _same_origin_phone(self):
+    def _same_origin_phone(self, allow_trusted=False):
         """Only a browser on this private-IP server origin may request a camera session."""
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin", "")
@@ -135,7 +135,11 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if not (address.is_private or address.is_loopback):
             return False
-        return address.is_loopback or (parsed.scheme == "https" and isinstance(self.connection, ssl.SSLSocket))
+        if address.is_loopback or (parsed.scheme == "https" and isinstance(self.connection, ssl.SSLSocket)):
+            return True
+        # allow_trusted: chỉ cho đọc câu. App WebView mở http://<IP Jetson> trong WiFi riêng (--trust-web-network)
+        # và không có HTTPS; camera điện thoại vẫn bắt buộc HTTPS.
+        return allow_trusted and any(address in network for network in self.server.trusted_networks)
 
     def _client_id(self):
         try:
@@ -188,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
         """Đọc một câu đã chốt (/v1/voice/say; /v1/voice/nova là tên cũ). Giọng: NOVA nếu đã cấu hình, nếu không thì
         giọng đọc của server (Edge, như câu ký hiệu). Header X-Voice cho trang biết giọng nào để ghi đúng thông báo."""
         # Browser same-origin on a private address only; no API key ever reaches the browser.
-        if not self._same_origin_phone() or self.headers.get("X-Requested-With") != "DeafConnect":
+        if not self._same_origin_phone(allow_trusted=True) or self.headers.get("X-Requested-With") != "DeafConnect":
             raise ApiError(403, "voice_origin_forbidden")
         if self.server.nova_synth is None:
             raise ApiError(503, "nova_not_configured")

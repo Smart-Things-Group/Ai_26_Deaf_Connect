@@ -22,6 +22,8 @@ COMPOUND = {"K12": ("K01", "K10")}
 COMPOUND_LENGTH_S, COMPOUND_P, COMPOUND_CLEAR = 1.1, .9, 2
 
 STALE_S = .5
+# Lần gần đạt (chỉ để ghi log, không đổi từ hiện ra): ký hiệu điểm cao nhất nhưng dưới ngưỡng, điểm từ mức này trở lên.
+NEAR_FLOOR = .3
 EARLY_S = .1 + 1e-9  # cửa sổ bắt đầu đúng 0,1 s trước mẫu đầu vẫn được giữ
 NEXT_SAMPLE_GAP_S, LOST_HAND_GAP_S = .25, .15
 TRAIN_ASPECT = 9 / 16
@@ -73,9 +75,10 @@ V11_CLASS = DecoderConfig(class_thresholds=(("K01", .4), ("K02", .4), ("K03", .6
 SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80, "v11_class": V11_CLASS}
 # K12 A5 (07-12-2026): ngưỡng riêng chọn trên cả 5 người (docs/evidence/v12_round5_2026_12_07/result.json, "ALL").
 # K12 (Khó thở) 0,7 -> 0,6 theo chủ dự án 07-12; chấm lại trên bản ghi A5: không đổi từ hiện ra ở cả 5 biến thể.
+# Tối 07-12 chủ dự án đặt cả 12 ký hiệu 0,7. Chấm lại bản ghi A5 (khung cơ bản, 4 điều kiện): đúng 1125 -> 1059/1196,
+# sai từ 31 -> 21, video cử động thường ra từ 23 -> 1/840.
 # Model k12_a5 đọc ngưỡng từ metadata đã khoá hash và test so khớp với hằng số này.
-A5_THRESHOLDS = (("K01", .5), ("K02", .4), ("K03", .7), ("K04", .5), ("K05", .5), ("K06", .4),
-                 ("K07", .7), ("K08", .6), ("K09", .4), ("K10", .5), ("K11", .4), ("K12", .6))
+A5_THRESHOLDS = tuple(("K%02d" % n, .7) for n in range(1, 13))
 
 
 def to_training_view(values, width, height):
@@ -116,6 +119,18 @@ def resample(samples):
     return x
 
 
+@dataclass(frozen=True)
+class NearMiss:
+    """Một chuỗi bước liên tiếp có cùng ký hiệu điểm cao nhất nhưng chưa đủ ngưỡng, và không thành từ."""
+    label: str
+    peak: float        # điểm gộp cao nhất trong chuỗi
+    threshold: float   # ngưỡng của ký hiệu đó
+    steps: int
+    first_s: float
+    last_s: float
+    candidates: tuple  # ((nhãn, điểm), ...) trung bình trong chuỗi, cao nhất trước
+
+
 @dataclass(eq=False)
 class Sign:
     label: str
@@ -133,12 +148,15 @@ class RollingDecoder:
 
     def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED, windowed=False):
         self._score, self._on_step, self.config, self._windowed = score, on_step, config, windowed
+        self._near_misses = []  # giữ qua reset(): server lấy bằng take_near_misses()
+        self._near = None
         self._signs = [label for label in labels if label != UNKNOWN]
         if tuple(labels) != tuple(self._signs) + (UNKNOWN,) or not set(COMPOUND) <= set(labels):
             raise ValueError("unexpected label order for the rolling decoder")
         self.reset()
 
     def reset(self):
+        self._close_near(None)
         self._samples = deque()
         self._first, self._tick = None, 0
         self._run, self._last = 0, None
@@ -153,6 +171,33 @@ class RollingDecoder:
     @property
     def pending(self):
         return self._pending is not None
+
+    def take_near_misses(self):
+        items, self._near_misses = self._near_misses, []
+        return items
+
+    def _track_near(self, now, label, probability):
+        """Ghi lại ký hiệu được điểm cao nhất nhưng dưới ngưỡng, để người đánh giá thấy vì sao không ra từ."""
+        best = self.last_best
+        busy = {sign.label for sign in (self._shown, self._pending) if sign}
+        if label is None and best is not None and probability >= NEAR_FLOOR and best not in busy:
+            if self._near and self._near["label"] == best:
+                self._near["peak"] = max(self._near["peak"], probability)
+                self._near["steps"] += 1
+                self._near["last"] = now
+                return
+            self._close_near(None)
+            self._near = {"label": best, "peak": probability, "steps": 1, "first": now, "last": now}
+            return
+        self._close_near(label)
+
+    def _close_near(self, accepted):
+        near, self._near = getattr(self, "_near", None), None
+        if near is None or near["label"] == accepted:
+            return  # ký hiệu đó cuối cùng đã đủ ngưỡng: không phải lần bị loại
+        self._near_misses.append(NearMiss(
+            near["label"], round(float(near["peak"]), 3), float(self.config.threshold_for(near["label"])),
+            near["steps"], near["first"], near["last"], tuple(self.candidates(near["first"], near["last"]))))
 
     def _next_step(self):
         return self._first + LENGTHS_S[0] + self._tick * STEP_S
@@ -192,6 +237,7 @@ class RollingDecoder:
         label, probability = self._label(self._window_scores(now))
         if self._last_scores is not None:
             self._history.append((now, self._last_scores))
+        self._track_near(now, label, probability)
         self._on_step(now, label, probability)
         self.clock = now
         sign = self.decode(label, now)
@@ -221,12 +267,6 @@ class RollingDecoder:
         self.last_best, self.last_windows, self._last_scores = None, len(scores), None
         if not scores:
             return None, 0.0
-        for label in COMPOUND:
-            index = self._signs.index(label)
-            best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)
-            if best >= COMPOUND_P:
-                self.last_best = label
-                return label, best
         table = np.array([p[:len(self._signs)] for _, p, _ in scores], dtype=np.float64)
         if self.config.mode == "mean":
             mean = table.mean(axis=0)
@@ -234,6 +274,14 @@ class RollingDecoder:
             mean = table.max(axis=0)
         else:  # "second": giá trị lớn thứ hai, cần ít nhất 2 cửa sổ cùng đồng ý
             mean = np.sort(table, axis=0)[-min(2, len(table))]
+        for label in COMPOUND:
+            index = self._signs.index(label)
+            best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)
+            if best >= COMPOUND_P:
+                self.last_best = label
+                if np.all(np.isfinite(mean)):
+                    self._last_scores = mean  # giữ điểm cả bước này để từ K12 vẫn có ứng viên trong log
+                return label, best
         if not np.all(np.isfinite(mean)):
             raise ValueError("invalid model probability")
         self._last_scores = mean

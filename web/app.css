@@ -81,13 +81,8 @@ h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242
 .conn.ok { color: var(--accent); }
 .conn.bad { color: var(--amber); font-weight: 600; }
 
-.sound-hint {
-  position: fixed; left: 50%; top: calc(170 * var(--u)); transform: translateX(-50%); z-index: 5;
-  padding: calc(14 * var(--u)) calc(24 * var(--u)); border: 0; border-radius: 999px; background: #fff3de;
-  color: var(--amber); font-size: calc(18 * var(--u)); font-weight: 700; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
-}
 
-/* Trang chủ và Hội thoại dùng cùng trục dọc của Android; chỉ có nút Ký hiệu vì web hiện chưa có nhập chữ/Mic/Câu nhanh. */
+/* Trang chủ và Hội thoại dùng cùng trục dọc của Android (bảng màn hình S01–S11). */
 .page { width:min(100%,420px); height:100dvh; min-height:560px; margin:0 auto; display:flex; flex-direction:column; background:var(--bg); }
 .page-scroll { flex:1; min-height:0; overflow:auto; padding:24px 19px; }
 .home-brand { color:var(--accent); font-size:13px; font-weight:800; letter-spacing:.1em; margin-bottom:28px; }
@@ -157,3 +152,23 @@ h1 { margin: 0; font-size: calc(30 * var(--u)); font-weight: 400; color: #424242
 #sign-page .android-button { margin-top:calc(12 * var(--u)); padding:calc(12 * var(--u)); border:0; border-radius:2px; background:#d6d7d7; color:#212121; font-size:calc(14 * var(--u)); font-weight:500; text-transform:uppercase; letter-spacing:.03em; box-shadow:0 2px 3px rgba(0,0,0,.25); }
 #sign-page .android-button:active { background:#c4c5c5; box-shadow:0 4px 8px rgba(0,0,0,.3); }
 #sign-page .foot { font-size:calc(10 * var(--u)); color:#bdbdbd; }
+/* 07-12 (b): như ảnh Android, màn ký không có chân trang; chỉ hiện khi mất kết nối hoặc camera chưa gửi hình. */
+#sign-page .foot:not(:has(.conn.bad)) { display:none; }
+/* Dòng chẩn đoán ở cuối Trang chủ: bản web/app, giọng đọc, mic, lưu trữ, lỗi gần nhất. */
+.diag { margin-top:22px; color:#8a9a9c; font-size:11px; line-height:1.45; word-break:break-word; }
+/* Duyệt kết quả ký: chuỗi ký hiệu đã nhận dưới câu dự đoán. */
+.latest-card .sign-words { flex:0; margin:-6px 0 4px; color:var(--muted); font-size:14px; font-weight:500; line-height:1.4; }
+.secondary-action { background:white; color:var(--accent); border:1px solid #c5dcd5; margin-top:10px; }
+/* Lịch sử S04/S05 */
+.history-head { display:flex; justify-content:space-between; gap:8px; font-weight:650; }
+.history-state { font-size:12px; font-weight:700; color:var(--muted); background:#eef3f1; border-radius:999px; padding:2px 9px; white-space:nowrap; }
+.history-state.active { color:white; background:var(--accent); }
+.history-item small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-detail-title { color:var(--muted); font-size:13px; margin:12px 0 8px; }
+/* Hộp thoại Sửa câu, như AlertDialog của Android */
+.dialog-backdrop { position:fixed; inset:0; z-index:10; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:20px; }
+.dialog { width:min(100%,380px); background:white; border-radius:8px; padding:20px 18px 10px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+.dialog h2 { margin:0 0 6px; font-size:20px; font-weight:500; color:#212121; }
+.dialog textarea { min-height:110px; resize:vertical; }
+.dialog-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:6px; }
+.dialog-actions button { border:0; background:transparent; color:var(--accent); font-weight:600; text-transform:uppercase; padding:10px 12px; min-height:44px; }

@@ -76,3 +76,21 @@ class NovaVoiceTest(unittest.TestCase):
         self.assertEqual((response.status, response.getheader("X-Voice"), response.read()), (200, "edge", MP3))
         conn.close()
         self.assertEqual(spoken, ["Tôi cần bác sĩ."])
+
+    def test_trusted_wifi_may_ask_for_voice_over_http_but_not_for_a_camera(self):
+        import ipaddress
+        from types import SimpleNamespace
+        from server.api.http_api import Handler
+
+        def check(address, trusted, allow):
+            handler = Handler.__new__(Handler)
+            handler.headers = {"Host": "192.168.50.1:8090", "Origin": "http://192.168.50.1:8090"}
+            handler.client_address = (address, 5000)
+            handler.connection = object()  # HTTP thường, không TLS
+            handler.server = SimpleNamespace(trusted_networks=[ipaddress.ip_network(n) for n in trusted])
+            return handler._same_origin_phone(allow_trusted=allow)
+
+        self.assertTrue(check("192.168.50.23", ["192.168.50.0/24"], True))
+        self.assertFalse(check("192.168.50.23", ["192.168.50.0/24"], False))  # phiên camera điện thoại vẫn cần HTTPS
+        self.assertFalse(check("192.168.50.23", [], True))
+        self.assertFalse(check("10.0.0.5", ["192.168.50.0/24"], True))

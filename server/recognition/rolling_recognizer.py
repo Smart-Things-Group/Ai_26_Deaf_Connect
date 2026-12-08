@@ -69,6 +69,9 @@ class RollingRecognizer(Recognizer):
         steps, self._steps = self._steps, []
         return steps
 
+    def take_near_misses(self):
+        return self._decoder.take_near_misses()
+
     def _on_step(self, now, label, probability):
         # best: ký hiệu điểm cao nhất kể cả khi dưới ngưỡng (label rỗng); windows: số cửa sổ được dùng.
         self._steps.append({"source_ms": _ms(now), "label": label, "top_probability": probability,
@@ -151,7 +154,8 @@ class RollingRecognizer(Recognizer):
         self.set_outcome("accepted")
         # candidates: [(nhãn, điểm)] trong lúc ký, để AI phiên dịch biết model còn phân vân giữa ký hiệu nào.
         return Outcome("accepted", sign.label, region, [],
-                       {"why": "rolling_windows", "candidates": self._decoder.candidates(sign.first_s, sign.last_s)})
+                       {"why": "rolling_windows", "candidates": self._decoder.candidates(sign.first_s, sign.last_s),
+                        "threshold": self._decoder.config.threshold_for(sign.label)})
 
     # ---- Chuyển động ký không ra từ ----
 

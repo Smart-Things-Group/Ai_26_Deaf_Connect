@@ -130,7 +130,17 @@ class ComposerAssistTest(unittest.TestCase):
         composer = PhraseComposer(writer, pause_s=1.0, rules=templates)
         composer.add(word("K11", ("K11", .9)), 0.0)
         sentence, = composer.tick(2.0, False)
-        self.assertEqual((sentence.text, sentence.source), ("Bị ốm.", "template"))
+        self.assertEqual((sentence.text, sentence.source), ("Tôi bị ốm.", "template"))
+
+    def test_ai_may_say_toi_for_a_symptom_and_need_without_the_toi_sign(self):
+        words = [word("K06", ("K06", .8)), word("K03", ("K03", .8), start=2000)]
+        result = parse_assist_reply(reply("Tôi đang chảy máu, cần được cấp cứu.", ["K06", "K03"]), words)
+        self.assertEqual(result.text, "Tôi đang chảy máu, cần được cấp cứu.")
+        with self.assertRaises(Rejected):
+            parse_assist_reply(reply("Mẹ tôi đang chảy máu, cần được cấp cứu.", ["K06", "K03"]), words)
+        doctor = [word("K07", ("K07", .8)), word("K05", ("K05", .8), start=2000)]
+        with self.assertRaises(Rejected):
+            parse_assist_reply(reply("Tôi gọi bác sĩ.", ["K07", "K05"]), doctor)
 
 
 class RecognitionLogTest(unittest.TestCase):
@@ -148,6 +158,31 @@ class RecognitionLogTest(unittest.TestCase):
         self.assertEqual(rows[0]["candidates"], "K01 0.55; K03 0.35")
         self.assertEqual(rows[1]["corrections"], "Tôi->Cấp cứu")
         self.assertEqual(rows[0]["session"], "abcdef12")
+
+    def test_names_threshold_and_near_misses_are_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "recognized.csv"
+            record = RecognitionLog(path)
+            record.write("word", "abcdef123456", phrase=1, label="K12", text="Khó thở", candidates=[("K12", .72)],
+                         candidates_named="Khó thở 0.72; Đau bụng 0.18", threshold="0.60", source="model")
+            record.write("rejected", "abcdef123456", label="K01", text="Tôi", candidates_named="Tôi 0.44",
+                         threshold="0.50", confidence="0.44", source="below_threshold")
+            with open(path, encoding="utf-8") as stream:
+                rows = list(csv.DictReader(stream))
+        self.assertEqual([(r["kind"], r["candidates_named"], r["threshold"]) for r in rows],
+                         [("word", "Khó thở 0.72; Đau bụng 0.18", "0.60"), ("rejected", "Tôi 0.44", "0.50")])
+        self.assertEqual(rows[1]["confidence"], "0.44")
+
+    def test_file_with_the_old_header_is_moved_aside(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "recognized.csv"
+            path.write_text("time,session,kind\n2026,x,word\n", encoding="utf-8")
+            RecognitionLog(path).write("word", "s", label="K01", text="Tôi")
+            with open(path, encoding="utf-8") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertTrue(path.with_suffix(".old.csv").exists())
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["threshold"], "")
 
 
 if __name__ == "__main__":

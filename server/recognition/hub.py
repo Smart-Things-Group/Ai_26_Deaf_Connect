@@ -261,6 +261,7 @@ class Hub:
                       segment=recognizer.segments_started if recognizer.signing else None)
                 for step in recognizer.take_steps():
                     trace("step", session=session.id, **step)
+                self._note_near_misses(session, recognizer)
                 if recognizer.segments_started != segments:
                     trace("segment_started", session=session.id, segment=recognizer.segments_started, source_ms=at)
                 tracking.add(at, recognizer.hands, recognizer.last_motion)
@@ -353,8 +354,13 @@ class Hub:
                     tuple(outcome.diagnostics.get("candidates", ())))
         kind, phrase = ("word", composer.add(word, time.monotonic())) if composer else ("sentence", None)
         event_id = self._add_event(session, kind, phrase, word.text, [word], "model")
+        threshold = outcome.diagnostics.get("threshold")
+        score = dict(word.candidates).get(word.label)
+        log.info("NHẬN %s%s%s | %s", word.text, "" if score is None else " %.2f" % score,
+                 "" if threshold is None else " (ngưỡng %.2f)" % threshold, self._named(word.candidates))
         self._safe_record("word", session.id, phrase=phrase, label=word.label, text=word.text,
-                          candidates=word.candidates, source="model")
+                          candidates=word.candidates, candidates_named=self._named(word.candidates),
+                          threshold="" if threshold is None else "%.2f" % threshold, source="model")
         trace("word_accepted", session=session.id, segment=word.segment, phrase=phrase, label=word.label,
               event_id=event_id, source_boundary_ms=word.boundary_ms, source_ready_ms=word.ready_ms)
 
@@ -374,6 +380,27 @@ class Hub:
                   incomplete=sentence.incomplete)
         with self._condition:
             session.phrases = composer.snapshot()
+
+    def _named(self, candidates):
+        """"Khó thở 0.72; Đau bụng 0.18" — tên ký hiệu thay cho mã, để người đánh giá đọc trực tiếp."""
+        texts = getattr(self._classifier, "texts", {}) or {}
+        return "; ".join("%s %.2f" % (texts.get(code, code), p) for code, p in candidates)
+
+    def _note_near_misses(self, session, recognizer):
+        """Ký hiệu có điểm cao nhất nhưng dưới ngưỡng nên không thành từ: chỉ ghi log, không đổi kết quả."""
+        texts = getattr(self._classifier, "texts", {}) or {}
+        for item in recognizer.take_near_misses():
+            name = texts.get(item.label, item.label)
+            others = [(code, p) for code, p in item.candidates if code != item.label][:2]
+            log.info("LOẠI %s %.2f < ngưỡng %.2f trong %.1f s (%d bước)%s", name, item.peak, item.threshold,
+                     item.last_s - item.first_s + .15, item.steps,
+                     " | " + self._named(others) if others else "")
+            trace("near_miss", session=session.id, label=item.label, peak=item.peak, threshold=item.threshold,
+                  steps=item.steps, source_start_ms=round(item.first_s * 1000), source_end_ms=round(item.last_s * 1000),
+                  candidates=[list(c) for c in item.candidates])
+            self._safe_record("rejected", session.id, label=item.label, text=name, candidates=item.candidates,
+                              candidates_named=self._named(item.candidates), threshold="%.2f" % item.threshold,
+                              confidence="%.2f" % item.peak, source="below_threshold")
 
     def _safe_record(self, kind, session, **fields):
         try:

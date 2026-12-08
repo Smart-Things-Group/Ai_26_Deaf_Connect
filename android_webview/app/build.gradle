@@ -8,8 +8,8 @@ android {
         applicationId "vn.deafconnect.jetsonview"
         minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName "0.1-jetson-webview"
+        versionCode 2
+        versionName "0.2-jetson-webview"
         buildConfigField "String", "DEFAULT_URL", '"http://192.168.50.1:8090/"'
     }
     buildFeatures { buildConfig true }

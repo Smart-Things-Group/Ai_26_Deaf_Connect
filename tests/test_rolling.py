@@ -269,5 +269,61 @@ class RollingHubTest(unittest.TestCase):
         self.assertEqual((self.writer.received, self.spoken), ([], ["Tôi. Đau bụng. Chưa nhận đủ."]))
 
 
+class NearMissTest(unittest.TestCase):
+    """Lần gần đạt chỉ để ghi log: ký hiệu điểm cao nhất nhưng dưới ngưỡng, không đổi từ hiện ra."""
+
+    def feed(self, *parts):
+        """parts: (xác suất 13 lớp, số mẫu) nối tiếp nhau, 10 mẫu/giây. Trả về (từ hiện ra, lần gần đạt)."""
+        current = [None]
+        decoder = RollingDecoder(lambda x: current[0], LABELS)
+        x, shown, n = np.full(126, .3, np.float32), [], 0
+        for probabilities, count in parts:
+            current[0] = probabilities
+            for _ in range(count):
+                shown += decoder.add(n * .1, x)
+                n += 1
+        return decoder, [s.label for s in shown], decoder.take_near_misses()
+
+    def test_sign_below_its_threshold_is_reported_once_with_its_score(self):
+        _, shown, misses = self.feed((certain("K03", .5), 12), (certain("K05"), 15))
+        self.assertEqual(shown, ["K05"])
+        miss, = misses
+        self.assertEqual((miss.label, miss.peak, miss.threshold), ("K03", .5, .7))
+        self.assertGreater(miss.steps, 1)
+        self.assertEqual(miss.candidates[0], ("K03", .5))
+
+    def test_low_scores_and_signs_that_later_pass_are_not_reported(self):
+        self.assertEqual(self.feed((certain("K03", .2), 12), (certain("K05"), 15))[2], [])
+        _, shown, misses = self.feed((certain("K03", .5), 6), (certain("K03"), 15))
+        self.assertEqual((shown, misses), (["K03"], []))
+
+    def test_waiting_near_miss_is_kept_when_the_stream_stops(self):
+        decoder, _, misses = self.feed((certain("K03", .5), 12))
+        self.assertEqual(misses, [])
+        decoder.add(5.0, np.full(126, .3, np.float32))  # khoảng trống > 0,5 s: bộ quét đặt lại
+        self.assertEqual([m.label for m in decoder.take_near_misses()], ["K03"])
+
+    def test_word_from_the_compound_rule_still_has_candidates(self):
+        decoder, shown, _ = self.feed((certain("K12"), 30))
+        self.assertEqual(shown, ["K12"])
+        rows = [scores for _, scores in decoder._history]
+        self.assertTrue(rows)
+        self.assertEqual(decoder.candidates(0, 10)[0][0], "K12")
+
+    def test_hub_logs_near_misses_by_name_with_score_and_threshold(self):
+        from types import SimpleNamespace
+        rows = []
+        classifier = SimpleNamespace(composes=False, texts={"K01": "Tôi", "K10": "Đau bụng"})
+        hub = Hub(classifier, ScriptedTracker, record=lambda kind, session, **f: rows.append((kind, f)))
+        miss = rd.NearMiss("K01", .44, .5, 4, 1.0, 1.45, (("K01", .41), ("K10", .3)))
+        with self.assertLogs("server.recognition.hub", "INFO") as logs:
+            hub._note_near_misses(SimpleNamespace(id="abc"), SimpleNamespace(take_near_misses=lambda: [miss]))
+        self.assertIn("LOẠI Tôi 0.44 < ngưỡng 0.50", logs.output[0])
+        self.assertIn("Đau bụng 0.30", logs.output[0])
+        (kind, fields), = rows
+        self.assertEqual((kind, fields["text"], fields["confidence"], fields["threshold"], fields["candidates_named"]),
+                         ("rejected", "Tôi", "0.44", "0.50", "Tôi 0.41; Đau bụng 0.30"))
+
+
 if __name__ == "__main__":
     unittest.main()
