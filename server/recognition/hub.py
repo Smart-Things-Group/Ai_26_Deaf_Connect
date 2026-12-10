@@ -55,6 +55,29 @@ class _TrackingLog:
                  sum(m >= MOVING for m in motions), sum(m <= QUIET for m in motions))
 
 
+class _Rate:
+    """Số ảnh mỗi giây trong khoảng window_s gần nhất. Chỉ để giao diện hiện tốc độ, không ảnh hưởng nhận diện."""
+
+    def __init__(self, window_s=2.0):
+        self._window_s = window_s
+        self._times = deque()
+
+    def tick(self, now):
+        self._times.append(now)
+        self._drop(now)
+
+    def _drop(self, now):
+        while self._times and now - self._times[0] > self._window_s:
+            self._times.popleft()
+
+    def per_second(self, now):
+        self._drop(now)
+        if len(self._times) < 2:
+            return 0.0
+        span = max(self._times[-1] - self._times[0], 1e-6)
+        return round((len(self._times) - 1) / span, 1)
+
+
 class SessionGone(Exception):
     """Phiên không còn hiệu lực (server khởi động lại hoặc có phiên mới)."""
 
@@ -76,6 +99,8 @@ class _Session:
     phase: str = "waiting_frame"
     hands_visible: bool = False
     phrases: list = field(default_factory=list)  # các cụm chưa thành câu
+    camera_rate: _Rate = field(default_factory=_Rate)     # ảnh camera gửi tới
+    processed_rate: _Rate = field(default_factory=_Rate)  # ảnh đã qua nhận diện
 
 
 class Hub:
@@ -133,6 +158,7 @@ class Hub:
             if seq <= session.last_seq or captured_ms <= session.last_captured:
                 return self._unused(session, seq, captured_ms, "duplicate")
             session.last_seq, session.last_captured = seq, captured_ms
+            session.camera_rate.tick(time.monotonic())
             with self._preview:
                 self._preview_frame = (self._preview_frame[0] + 1, jpeg)
                 self._last_frame_at = time.monotonic()
@@ -161,7 +187,12 @@ class Hub:
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
             return {"events": events, "phase": session.phase, "hands_visible": session.hands_visible,
-                    "phrases": session.phrases}
+                    "phrases": session.phrases, **self._rates(session, now)}
+
+    @staticmethod
+    def _rates(session, now):
+        return {"camera_fps": session.camera_rate.per_second(now),
+                "processed_fps": session.processed_rate.per_second(now)}
 
     def watch(self, after):
         """Cho giao diện web xem phiên đang chạy, không tính là client liên lạc và không lấy ảnh."""
@@ -170,14 +201,15 @@ class Hub:
             session = self._session
             if session is None:
                 return {"session": None, "events": [], "phase": "waiting_frame", "hands_visible": False,
-                        "phrases": [], "connected": False}
+                        "phrases": [], "connected": False, "camera_fps": 0.0, "processed_fps": 0.0}
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
             last = self._last_frame_at
             return {"session": session.id, "events": events, "phase": session.phase,
                     "hands_visible": session.hands_visible, "phrases": list(session.phrases),
                     "connected": now - session.last_contact < self._session_timeout_s,
-                    "frame_age_ms": None if last is None else int((now - last) * 1000)}
+                    "frame_age_ms": None if last is None else int((now - last) * 1000),
+                    **self._rates(session, now)}
 
     def latest_frame(self, after_seq=-1, timeout=1.0):
         """Ảnh JPEG mới nhất (để xem trước), chờ tối đa timeout nếu chưa có ảnh mới hơn after_seq."""
@@ -281,6 +313,8 @@ class Hub:
                     session.phase = "processing_error"
             finally:
                 self._finish_sentences(current, recognizer, composer)
+                with self._condition:
+                    session.processed_rate.tick(time.monotonic())
                 self.processed += 1
         self._close(recognizer)
 

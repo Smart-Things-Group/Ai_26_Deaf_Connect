@@ -4,22 +4,33 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-07c";
+var WEB_BUILD = "2026-12-08b";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var DRAIN_S = 9;            // sau khi bấm Dừng, vẫn chờ câu của cụm cuối (ghép câu ~2 s + Gemini tối đa 6 s)
 var HISTORY_SIZE = 10;
 var SEEN_SIZE = 300;
 
-// Câu trạng thái theo màn hình K12 của Android: chỉ 3 trạng thái cho người ký.
-var READY = "Sẵn sàng · đưa tay vào khung", BUSY = "Đang nhận diện…", DONE = "Đã nhận · bạn có thể ký tiếp";
+// Nhãn trên camera cho người ký biết hệ thống đã sẵn sàng ghi nhận chưa: [mức, nhãn, câu hướng dẫn].
+// Mức: off (lỗi, không ký được), wait (chưa ký được), ready (bắt đầu ký), busy (đang ghi nhận), done (vừa nhận).
+// Trước 08-12, waiting_rest cũng báo "Sẵn sàng" dù hệ thống còn chờ tay yên và bỏ qua động tác lúc đó.
+var CONNECTING = ["off", "Đang kết nối…", "Đang kết nối tới máy nhận diện."];
+var BUSY = ["busy", "Đang ghi nhận…", "Ký trọn động tác, rồi dừng nhẹ."];
 var PHASES = {
-  waiting_frame: "Đang mở camera và model",
-  waiting_motion: READY, waiting_rest: READY, insufficient_motion_evidence: READY, insufficient_landmarks: READY,
+  waiting_frame: ["wait", "Đang mở camera và model", "Chờ vài giây, chưa ký được."],
+  waiting_rest: ["wait", "Chưa sẵn sàng · hạ tay", "Hạ tay xuống hoặc giữ yên tay một chút, rồi bắt đầu ký."],
+  reject_camera_stale: ["wait", "Hình bị gián đoạn", "Hạ tay xuống rồi ký lại ký hiệu vừa rồi."],
+  processing_error: ["off", "Lỗi xử lý ảnh", "Hệ thống đang thử lại. Chờ vài giây rồi ký lại."],
   motion_onset: BUSY, in_motion: BUSY, checking_visible_rest: BUSY, checking_renewed_motion: BUSY,
   completed_motion_cycle_next_active: BUSY,
-  accepted: DONE
+  accepted: ["done", "Đã nhận · ký tiếp", "Bạn có thể ký ký hiệu tiếp theo."]
 };
+function readyFor(phase, handsVisible) {
+  if (PHASES[phase]) return PHASES[phase];
+  return handsVisible ? ["ready", "Sẵn sàng · bắt đầu ký", "Ký trọn động tác, dừng nhẹ giữa các ký hiệu."]
+                      : ["ready", "Sẵn sàng · đưa tay vào khung", "Đưa tay vào khung rồi bắt đầu ký."];
+}
+var MIN_PROCESSED_FPS = 12;   // A5 cần khoảng 12 ảnh/s qua nhận diện
 var SOURCES = {
   model: "Từ model",
   word: "Một từ, đọc nguyên",
@@ -31,6 +42,27 @@ var SOURCES = {
 };
 
 function $(id) { return document.getElementById(id); }
+var linkProblem = null;       // lỗi kết nối/camera đang có; khi có thì nhãn không báo "Sẵn sàng"
+function showReady(info) {
+  var pill = $("ready-pill");
+  pill.className = "ready-pill " + info[0];
+  $("ready-text").textContent = info[1];
+  $("guidance").textContent = info[2];
+}
+// Lỗi kết nối hoặc camera: nhãn đỏ, câu hướng dẫn nói cách sửa.
+function showProblem(label, guidance) {
+  linkProblem = ["off", label, guidance];
+  showReady(linkProblem);
+}
+// Tốc độ khung ảnh: camera gửi lên và số ảnh qua nhận diện mỗi giây (server tính, xem hub._Rate).
+function showFps(state) {
+  var el = $("fps");
+  if (!state || typeof state.camera_fps !== "number") { el.textContent = "— FPS"; el.className = "fps"; return; }
+  var camera = Math.round(state.camera_fps), processed = Math.round(state.processed_fps || 0);
+  el.textContent = camera + " FPS · xử lý " + processed;
+  el.title = "Camera gửi " + camera + " ảnh/giây, nhận diện xử lý " + processed + " ảnh/giây";
+  el.className = "fps" + (camera > 0 && processed < MIN_PROCESSED_FPS ? " low" : "");
+}
 // Ghi chú nhỏ trên camera, chỉ hiện khi có vấn đề (camera chưa gửi hình, chưa kết nối...).
 function setCameraNote(text) {
   var el = $("camera-title");
@@ -84,6 +116,7 @@ function setConn(text, kind) {
   var el = $("conn");
   el.textContent = text.charAt(0).toLowerCase() + text.slice(1);
   el.className = "conn" + (kind ? " " + kind : "");
+  el.parentNode.hidden = kind !== "bad";   // chân trang chỉ hiện khi có lỗi (WebView cũ không có CSS :has)
 }
 
 async function openSession() {
@@ -112,24 +145,74 @@ function closeSession() {
 }
 
 // ---------- camera ----------
-async function openCamera() {
-  setCameraNote(null);
-  stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: PHONE_MODE
-      ? { facingMode: "user", width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } }
-      : { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
-  });
+var facing = "user";          // camera đang dùng khi trình duyệt/điện thoại tự mở camera: "user" (trước) hoặc "environment" (sau)
+var cameraSwitch = null;      // Promise khi đang đổi camera: vòng gửi ảnh chờ xong mới mở lại
+function cameraConstraints(face, exact) {
+  var mode = exact ? { exact: face } : face;
+  return { audio: false, video: PHONE_MODE
+    ? { facingMode: mode, width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } }
+    : { facingMode: mode, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } };
+}
+async function useStream(next, face) {
+  stream = next;
   var video = $("video");
   video.srcObject = stream;
+  // Camera trước hiện như gương; camera sau hiện đúng chiều. Ảnh gửi server không lật trong cả hai trường hợp.
+  video.classList.toggle("rear", face === "environment");
   await video.play();
   video.classList.add("on");
   $("video-empty").hidden = true;
   setCameraNote(null);
-  stream.getVideoTracks()[0].addEventListener("ended", function () {
+  var track = stream.getVideoTracks()[0];
+  track.addEventListener("ended", function () {
+    if (stream !== next) return;   // luồng cũ bị dừng do đổi camera
     setCameraNote("Camera bị ngắt · đang thử mở lại");
     stream = null;
   });
+}
+async function openCamera() {
+  setCameraNote(null);
+  await useStream(await navigator.mediaDevices.getUserMedia(cameraConstraints(facing, false)), facing);
+}
+function cameraToast(text) {
+  var el = $("camera-toast");
+  el.textContent = text; el.hidden = false;
+  clearTimeout(cameraToast.timer);
+  cameraToast.timer = setTimeout(function () { el.hidden = true; }, 4000);
+}
+// Đổi camera trước/sau. Không đổi được thì báo lý do và giữ camera cũ.
+async function switchCamera() {
+  if (cameraSwitch) return;
+  if (CLIENT_MODE) {
+    cameraToast("Đang dùng webcam gắn với máy Jetson nên không đổi camera trước/sau được. "
+      + "Đổi camera chỉ có khi ký bằng camera của chính điện thoại (bản HTTPS).");
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices || !stream) {
+    cameraToast("Thiết bị này chưa mở camera nên chưa đổi được.");
+    return;
+  }
+  var cams = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === "videoinput"; });
+  if (cams.length < 2) { cameraToast("Thiết bị này chỉ có một camera, không đổi trước/sau được."); return; }
+  var next = facing === "user" ? "environment" : "user";
+  var name = next === "user" ? "camera trước" : "camera sau";
+  var done;
+  cameraSwitch = new Promise(function (r) { done = r; });
+  // Nhiều điện thoại không mở được hai camera cùng lúc: dừng camera cũ trước.
+  var old = stream;
+  stream = null;
+  old.getTracks().forEach(function (t) { t.stop(); });
+  try {
+    await useStream(await navigator.mediaDevices.getUserMedia(cameraConstraints(next, true)), next);
+    facing = next;
+    cameraToast("Đã chuyển sang " + name + ".");
+  } catch (e) {
+    cameraToast("Thiết bị không hỗ trợ " + name + ". Vẫn dùng camera cũ.");
+    try { await useStream(await navigator.mediaDevices.getUserMedia(cameraConstraints(facing, false)), facing); }
+    catch (e2) { setCameraNote("Không mở lại được camera"); }
+  } finally {
+    cameraSwitch = null; done();
+  }
 }
 
 function closeCamera() {
@@ -219,6 +302,7 @@ async function loop(id) {
       if (!sessionId) await openSession();
       var res, sent;
       if (running) {
+        if (cameraSwitch) await cameraSwitch;
         if (!stream) { await openCamera(); startProducer(); }
         var waitFrom = now();
         var frame = await takeFrame(1000);
@@ -248,18 +332,21 @@ async function loop(id) {
       if (running) stats.fetchMs += now() - sent;
       if (res.status === 409) { sessionId = null; continue; }
       if (!res.ok) throw httpError(res.status);
+      linkProblem = null;
       handleState(await res.json(), (now() - sent) / 1000);
       backoff = 200;
       setConn("Đã kết nối", "ok");
     } catch (err) {
       if (id !== loopToken) break;
-      if (err.status === 401) setConn("Sai mã kết nối", "bad");
-      else if (err.status === 423) setConn("Thiết bị khác đang dùng · thử lại", "bad");
-      else if (err.name === "NotAllowedError" || err.name === "NotFoundError" || err.name === "NotReadableError") {
+      if (err.status === 401) { setConn("Sai mã kết nối", "bad"); showProblem("Chưa kết nối", "Mã kết nối không đúng."); }
+      else if (err.status === 423) {
+        setConn("Thiết bị khác đang dùng · thử lại", "bad");
+        showProblem("Máy nhận diện đang bận", "Thiết bị khác đang dùng. Đang thử lại…");
+      } else if (err.name === "NotAllowedError" || err.name === "NotFoundError" || err.name === "NotReadableError") {
         setCameraNote("Không mở được camera");
-        $("guidance").textContent = "Cho phép trình duyệt dùng camera, hoặc đóng ứng dụng khác đang dùng camera.";
+        showProblem("Chưa mở được camera", "Cho phép dùng camera, hoặc đóng ứng dụng khác đang dùng camera.");
         stream = null;
-      } else setConn("Mất kết nối · đang thử lại", "bad");
+      } else { setConn("Mất kết nối · đang thử lại", "bad"); showProblem("Mất kết nối", "Đang kết nối lại tới máy nhận diện…"); }
       await sleep(backoff);
       backoff = Math.min(backoff * 2, 3000);
     }
@@ -275,7 +362,10 @@ async function loop(id) {
 
 function handleState(state, roundTrip, session) {
   session = session || sessionId;
-  if (state.phase && running) $("guidance").textContent = PHASES[state.phase] || READY;
+  if (running) {
+    showReady(linkProblem || readyFor(state.phase, state.hands_visible));
+    showFps(state);
+  }
   var events = state.events || [];
   for (var i = 0; i < events.length; i++) {
     var item = events[i];
@@ -367,6 +457,7 @@ function render() {
   var sentence = $("sentence");
   sentence.textContent = last ? last.text : (pending ? "Đang phiên dịch…" : "…");
   sentence.className = "ai" + (last ? "" : " empty");
+  sentence.parentNode.hidden = !last && !pending;   // khối Phiên dịch chỉ hiện khi có câu hoặc đang dịch
   // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
   $("source").textContent = last && last.incomplete ? "Có thể thiếu ký hiệu" : "";
   renderConversation();
@@ -378,7 +469,10 @@ function clearSignScreen() {
   phrases.forEach(function (p) { remember(finished, p.key, SEEN_SIZE); });
   phrases = []; allWords = []; shownLog = [];
   lastWordsKey = null;
-  $("guidance").textContent = READY;
+  linkProblem = null;
+  showReady(CONNECTING);   // chưa có trạng thái mới từ server thì chưa báo "Sẵn sàng"
+  showFps(null);
+  $("camera-toast").hidden = true;
   render();
 }
 
@@ -404,7 +498,29 @@ function loadChat() {
 var chat = loadChat();
 function saveChat() {
   try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); }
-  catch (e) { $("conversation-status").textContent = "Không lưu được trên trình duyệt này; hãy kiểm tra dung lượng hoặc chế độ riêng tư."; }
+  catch (e) { setChatStatus("Không lưu được trên trình duyệt này; hãy kiểm tra dung lượng hoặc chế độ riêng tư."); }
+}
+// Mỗi lần mở trang là một người dùng mới (chủ dự án 08-12): không mở lại hội thoại dở của lần trước.
+// Phiên dở có lượt thì chuyển sang Lịch sử (đã kết thúc); phiên trống thì bỏ. Câu nhanh cá nhân và cài đặt vẫn giữ.
+function startFreshVisit() {
+  var changed = !!(chat.activeId || chat.draft);
+  chat.sessions = chat.sessions.filter(function (s) {
+    if (s.lifecycle !== "active") return true;
+    changed = true;
+    if (!s.turns || !s.turns.length) return false;
+    s.lifecycle = "complete";
+    return true;
+  });
+  chat.activeId = null; chat.draft = "";
+  if (changed) saveChat();
+}
+// Xóa trạng thái tạm của màn Hội thoại (kết quả ký chưa lưu, chữ mic tạm, ô soạn) khi phiên kết thúc.
+function resetConversationUi() {
+  clearTimeout(signDrainTimer);
+  pendingSign = null; signDraftParts = []; signCaptureActive = false;
+  micPartial = ""; composing = false; $("text-draft").value = "";
+  $("conversation-menu").hidden = true; $("edit-dialog").hidden = true;
+  setChatStatus("");
 }
 function newId() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2); }
 function activeChat() { return chat.sessions.find(function (x) { return x.id === chat.activeId && x.lifecycle === "active"; }) || null; }
@@ -453,21 +569,36 @@ function renderDiag() {
   $("diag").textContent = parts.join(" · ");
 }
 function showPage(page) {
+  if (page !== currentPage) setChatStatus("");   // thông báo của màn trước không đi theo sang màn khác
   currentPage = page;
+  $("conversation-menu").hidden = true;
   ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter"].forEach(function (id) {
     $(id + "-page").hidden = id !== page;
   });
   if (page === "home") {
-    $("open-conversation").firstChild.textContent = activeChat() ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
+    var open = activeChat();
+    $("open-conversation").firstChild.textContent = open && open.turns.length ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
     renderDiag();
   }
   if (page === "conversation") renderConversation();
   if (page === "quick") renderQuick();
   if (page === "history") renderHistory();
 }
+// Thông báo dưới màn Hội thoại / Đối diện. Kết quả và lỗi tự ẩn sau 8 giây; việc đang làm ("Đang …") giữ tới khi
+// có thông báo mới (tối đa 30 giây, trừ lúc Mic còn nghe). Trước 08-12 mọi thông báo ở lại mãi, kể cả sang phiên mới.
+var statusTimer = null;
 function setChatStatus(message) {
-  $("conversation-status").textContent = message || "";
-  $("presenter-status").textContent = message || "";
+  message = message || "";
+  $("conversation-status").textContent = message;
+  $("presenter-status").textContent = message;
+  clearTimeout(statusTimer);
+  if (!message) return;
+  var busy = message.indexOf("Đang") === 0;
+  statusTimer = setTimeout(function () {
+    if ($("conversation-status").textContent !== message) return;
+    if (busy && (micRequested || micStopping)) setChatStatus(message);
+    else setChatStatus("");
+  }, busy ? 30000 : 8000);
 }
 function renderConversation() {
   var session = activeChat(), turns = session ? session.turns : [];
@@ -572,7 +703,7 @@ var samplePhrases = {
   school: ["Vui lòng viết lại nội dung quan trọng.", "Tôi cần thêm thời gian để đọc."]
 };
 function choosePhrase(text) {
-  if (quickFromConversation) { addChatTurn(text, "quick", "me"); showPage("conversation"); }
+  if (quickFromConversation) { showPage("conversation"); addChatTurn(text, "quick", "me"); }
   else { presenterText = text; $("presenter-text").textContent = text; showPage("presenter"); }
 }
 function renderQuick() {
@@ -791,25 +922,31 @@ async function watchLoop(id) {
           state.events = state.events.filter(function (e) { return e.age_ms < 3000; });
         }
       }
+      // Trước 08-12, handleState ghi đè ngay câu báo lỗi camera bằng "Sẵn sàng"; nay lỗi giữ nhãn đỏ.
       if (!state.session || !state.connected) {
         setConn("Chưa có camera", "bad");
-        setCameraNote("Đang chờ chương trình camera");
-        $("guidance").textContent = "Đang chờ chương trình camera kết nối (yanshee_client).";
+        setCameraNote(null);
+        showProblem("Chưa có camera", "Đang chờ chương trình camera trên Jetson kết nối (yanshee_client).");
       } else if (state.frame_age_ms === null || state.frame_age_ms > 2000) {
         // Chương trình camera đã kết nối nhưng không gửi ảnh: webcam trên Jetson có vấn đề.
         setConn("Camera chưa gửi hình", "bad");
-        setCameraNote("Camera Jetson chưa gửi hình");
-        $("guidance").textContent = "Kiểm tra webcam cắm vào Jetson. Trên Jetson: journalctl -u deafconnect-camera -n 40";
+        setCameraNote(null);
+        showProblem("Camera chưa gửi hình", "Kiểm tra webcam cắm vào Jetson (journalctl -u deafconnect-camera -n 40).");
       } else {
         setConn("Đã kết nối", "ok");
         setCameraNote(null);
+        linkProblem = null;
       }
+      showFps(state);
       if (state.session) handleState(state, (now() - sent) / 1000, state.session);
       else render();
       backoff = 200;
       await sleep(100);
     } catch (err) {
       setConn(err.status === 401 ? "Sai mã kết nối" : "Mất kết nối · đang thử lại", "bad");
+      showProblem(err.status === 401 ? "Chưa kết nối" : "Mất kết nối", err.status === 401
+        ? "Không có quyền xem camera từ máy này." : "Đang kết nối lại tới máy nhận diện…");
+      showFps(null);
       await sleep(backoff);
       backoff = Math.min(backoff * 2, 3000);
     }
@@ -853,7 +990,7 @@ async function startViewer() {
 async function start() {
   if (PHONE_MODE && (!navigator.mediaDevices || !window.isSecureContext)) {
     setConn("Cần HTTPS để dùng camera điện thoại", "bad");
-    $("guidance").textContent = "Mở bản HTTPS có chứng chỉ được điện thoại tin cậy để dùng camera riêng.";
+    showProblem("Chưa dùng được camera", "Mở bản HTTPS có chứng chỉ được điện thoại tin cậy để dùng camera riêng.");
     return;
   }
   if (!token && !PHONE_MODE) {
@@ -862,13 +999,13 @@ async function start() {
       // Chế độ xem công khai: không có token vẫn xem được; server báo lỗi nếu cần token.
       if (CLIENT_MODE) return startViewer();
       setConn("Thiếu mã kết nối", "bad");
-      $("guidance").textContent = "Mở trang này trên chính máy chạy server (http://127.0.0.1:8000), hoặc thêm #token=… vào địa chỉ.";
+      showProblem("Chưa kết nối", "Mở trang này trên chính máy chạy server (http://127.0.0.1:8090), hoặc thêm #token=… vào địa chỉ.");
       return;
     }
   }
   if (CLIENT_MODE) return startViewer();
   if (!navigator.mediaDevices || !window.isSecureContext) {
-    $("guidance").textContent = "Trình duyệt chỉ cho mở camera ở http://127.0.0.1 hoặc localhost.";
+    showProblem("Chưa dùng được camera", "Trình duyệt chỉ cho mở camera ở http://127.0.0.1, localhost hoặc HTTPS.");
     return;
   }
   running = true;
@@ -887,8 +1024,13 @@ function stop() {
 }
 
 $("open-conversation").addEventListener("click", function () { ensureChat(); showPage("conversation"); });
-$("conversation-back").addEventListener("click", function () { stopMic(); showPage("home"); });
-$("home-quick").addEventListener("click", function () { quickFromConversation = false; showPage("quick"); });
+$("conversation-back").addEventListener("click", function () { stopMic(); composing = false; showPage("home"); });
+function openQuick(fromConversation) {
+  quickFromConversation = fromConversation;
+  $("phrase-search").value = "";   // mỗi lần vào Câu nhanh bắt đầu không lọc
+  showPage("quick");
+}
+$("home-quick").addEventListener("click", function () { openQuick(false); });
 $("home-history").addEventListener("click", function () { showPage("history"); });
 $("conversation-menu-button").addEventListener("click", function () { $("conversation-menu").hidden = !$("conversation-menu").hidden; });
 $("auto-speak").addEventListener("click", function () {
@@ -899,9 +1041,11 @@ $("auto-speak").addEventListener("click", function () {
 $("end-conversation").addEventListener("click", function () {
   if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic và chờ chốt lượt cuối trước khi kết thúc phiên."); return; }
   if (!confirm("Kết thúc phiên? Phiên sẽ chỉ còn trong Lịch sử.")) return;
-  var session = activeChat(); if (session) session.lifecycle = "complete";
-  chat.activeId = null; chat.draft = ""; composing = false; saveChat();
-  $("conversation-menu").hidden = true; showPage("history");
+  var session = activeChat();
+  if (session && session.turns.length) session.lifecycle = "complete";
+  else if (session) chat.sessions = chat.sessions.filter(function (x) { return x !== session; });  // phiên trống: không lưu
+  chat.activeId = null; chat.draft = ""; saveChat();
+  resetConversationUi(); showPage("history");
 });
 $("open-text").addEventListener("click", function () {
   if (micRequested || micStopping) stopMic();
@@ -928,7 +1072,7 @@ $("commit-text").addEventListener("click", function () {
   addChatTurn(text, composerSource, "me"); setChatStatus(""); renderConversation();
 });
 $("open-mic").addEventListener("click", function () { if (micRequested) stopMic(); else startMic(); });
-$("conversation-quick").addEventListener("click", function () { stopMic(); quickFromConversation = true; showPage("quick"); });
+$("conversation-quick").addEventListener("click", function () { stopMic(); openQuick(true); });
 $("quick-back").addEventListener("click", function () { showPage(quickFromConversation ? "conversation" : "home"); });
 $("phrase-search").addEventListener("input", renderQuick);
 $("phrase-context").addEventListener("change", function () { $("phrase-search").value = ""; renderQuick(); });
@@ -995,6 +1139,9 @@ $("open-sign").addEventListener("click", function () {
   showPage("sign");
   if (!running) start();
 });
+$("switch-camera").addEventListener("click", function () {
+  switchCamera().catch(function () { cameraToast("Không đổi được camera trên thiết bị này."); });
+});
 $("toggle").addEventListener("click", function () {
   if (!CLIENT_MODE && running) stop();
   if (signDraftParts.length) {
@@ -1012,6 +1159,7 @@ $("toggle").addEventListener("click", function () {
   showPage("conversation");
 });
 window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
+startFreshVisit();
 render();
 $("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
 showPage("home");

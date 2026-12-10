@@ -144,7 +144,7 @@ class SessionPool:
         hub = self._usb()
         return hub.watch(after) if hub else {
             "session": None, "events": [], "phase": "waiting_frame", "hands_visible": False,
-            "phrases": [], "connected": False,
+            "phrases": [], "connected": False, "camera_fps": 0.0, "processed_fps": 0.0,
         }
 
     def latest_frame(self, after_seq=-1, timeout=1.0):

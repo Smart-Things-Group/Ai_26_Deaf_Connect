@@ -103,7 +103,7 @@ window.addEventListener("unhandledrejection", function (e) {
   <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small><button id="presenter-play" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
 </main>
 
-<div id="sign-page" class="screen" hidden>
+<div id="sign-page" class="page sign-screen" hidden>
   <!-- Luồng camera riêng theo AutoSignActivity: vào màn để mở camera, quay lại Hội thoại bằng nút dưới. -->
   <header class="head">
     <div class="titles">
@@ -112,24 +112,37 @@ window.addEventListener("unhandledrejection", function (e) {
     </div>
   </header>
 
-  <div class="camera">
-    <video id="video" autoplay muted playsinline></video>
-    <img id="preview" alt="Hình camera">
-    <div id="video-empty" class="camera-empty">Đang mở camera và model</div>
-    <span id="camera-title" class="camera-note" hidden></span>
+  <div class="sign-body">
+    <div class="camera">
+      <video id="video" autoplay muted playsinline></video>
+      <img id="preview" alt="Hình camera">
+      <div id="video-empty" class="camera-empty">Đang mở camera…</div>
+      <!-- Hệ thống đã sẵn sàng ghi nhận chưa: chấm màu + chữ, luôn ở góc trên camera. -->
+      <div class="camera-top">
+        <span id="ready-pill" class="ready-pill off" role="status" aria-live="polite"><i aria-hidden="true"></i><b id="ready-text">Đang kết nối…</b></span>
+        <span id="fps" class="fps" title="Tốc độ khung ảnh">— FPS</span>
+      </div>
+      <span id="camera-title" class="camera-note" hidden></span>
+      <button id="switch-camera" class="camera-switch" type="button" aria-label="Đổi camera trước hoặc sau" title="Đổi camera trước / sau">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14.5 9.5v1.7h-1.7M9.5 16.5v-1.7h1.7"/></svg>
+      </button>
+      <div id="camera-toast" class="camera-toast" role="alert" hidden></div>
+    </div>
+
+    <div class="sign-panel">
+      <p id="guidance" class="status">Đang mở camera và model</p>
+      <p id="words" class="sentence"></p>
+
+      <section class="translate" aria-live="polite">
+        <h2>Phiên dịch</h2>
+        <p id="sentence" class="ai empty">…</p>
+        <p id="source" class="note"></p>
+      </section>
+
+      <button id="toggle" class="android-button" type="button">Về hội thoại</button>
+      <p class="foot"><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
+    </div>
   </div>
-
-  <p id="guidance" class="status">Đang mở camera và model</p>
-  <p id="words" class="sentence"></p>
-
-  <section class="translate" aria-live="polite">
-    <h2>Phiên dịch</h2>
-    <p id="sentence" class="ai empty">…</p>
-    <p id="source" class="note"></p>
-  </section>
-
-  <button id="toggle" class="android-button" type="button">Về hội thoại</button>
-  <p class="foot"><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm 12 ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
 </div>
 
 <!-- Sửa câu ký hiệu: hộp thoại như AlertDialog của app Android; chỉ Lưu mới đổi câu đang chờ. -->

@@ -69,7 +69,7 @@ Từ 07-12, log ghi **tên ký hiệu** kèm điểm, có cả những lần **b
 |---|---|---|
 | S01 Trang chủ | Hội thoại, Câu nhanh, Lịch sử; dòng chẩn đoán cuối trang (bản web/app, giọng đọc, Mic, lưu trữ, lỗi gần nhất) | — |
 | S02 Hội thoại | Lượt mới nhất và các lượt trước; Ký hiệu, Nhập chữ (≤ 500 ký tự, chỉ Chốt mới lưu), Mic, Câu nhanh; menu: tự phát, kết thúc phiên | Mic và Phát trên máy thật |
-| Nhận diện ký hiệu | Như ảnh Android: tiêu đề, hướng dẫn, camera, trạng thái, dòng từ, khối Phiên dịch (khi có câu), VỀ HỘI THOẠI. Chân trang chỉ hiện khi mất kết nối | Camera là webcam USB của Jetson, không phải camera điện thoại (qua HTTP) |
+| Nhận diện ký hiệu | Thứ tự như Android: tiêu đề, hướng dẫn, camera, trạng thái, dòng từ, khối Phiên dịch (khi có câu), VỀ HỘI THOẠI. Từ 08-12 (bản web 2026-12-08a): cùng màu với các màn khác; nhãn sẵn sàng trên camera (đỏ: lỗi/chưa kết nối, cam: chưa ký được, xanh lá: bắt đầu ký, xanh: đang ghi nhận, xanh dương: đã nhận) theo `phase`/`hands_visible`; FPS camera và FPS xử lý (`camera_fps`, `processed_fps` của `/web/state`, cam khi xử lý < 12); nút đổi camera trước/sau. Màn ngang ≥ 960 px: camera trái, chữ phải; Full HD phóng 1,35 lần. Mỗi lần mở màn bắt đầu trống | Camera là webcam USB của Jetson qua HTTP: nút đổi camera chỉ báo không đổi được. Đổi camera thật chỉ ở `?camera=phone` (HTTPS) hoặc `?camera=browser`; chưa thử trên điện thoại |
 | Duyệt kết quả ký | Câu dự đoán, "Ký hiệu đã nhận: …"; Dùng câu này / Sửa câu (hộp thoại) / Bỏ kết quả / Bỏ ký hiệu cuối | Không có "Xem tất cả" (chủ dự án 07-12: không cần) |
 | S09 Câu nhanh | Tìm, 5 bối cảnh, câu mẫu (2 câu mỗi bối cảnh), câu cá nhân | — |
 | S10 Câu cá nhân | Ô nhập, đếm ký tự /300, Lưu, Hủy (xác nhận khi bỏ thay đổi), Sửa/Xóa dưới mỗi câu | — |

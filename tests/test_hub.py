@@ -102,6 +102,25 @@ class HubTest(unittest.TestCase):
         # Hai trường ai_* là của AI phiên dịch; điểm của model nhận diện không bao giờ nằm trong sự kiện.
         self.assertEqual((event["ai_corrections"], event["ai_confidence"]), ([], ""))
 
+    def test_state_reports_camera_and_processed_frame_rates(self):
+        # Chỉ để giao diện hiện tốc độ ảnh; không đổi việc nhận diện.
+        hub = self.make()
+        session = hub.open_session("robot")
+        self.assertEqual((hub.poll(session, 0)["camera_fps"], hub.watch(0)["processed_fps"]), (0.0, 0.0))
+        self.send(hub, session, [(1000 + i * 200, b"0.2") for i in range(4)])
+        for state in (hub.poll(session, 0), hub.watch(0)):
+            self.assertGreater(state["camera_fps"], 0)
+            self.assertGreater(state["processed_fps"], 0)
+            self.assertLessEqual(state["processed_fps"], state["camera_fps"] + 0.01)
+
+    def test_frame_rate_counts_only_recent_frames(self):
+        from server.recognition.hub import _Rate
+        rate = _Rate(window_s=2.0)
+        for i in range(31):
+            rate.tick(10.0 + i / 30)
+        self.assertAlmostEqual(rate.per_second(11.0), 30.0, delta=0.5)
+        self.assertEqual(rate.per_second(20.0), 0.0)
+
     def test_unknown_makes_no_event(self):
         hub = self.make("UNKNOWN")
         session = hub.open_session("robot")

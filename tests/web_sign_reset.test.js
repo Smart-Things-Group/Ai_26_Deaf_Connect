@@ -1,4 +1,4 @@
-﻿// Chạy: node jetson/tests/web_sign_reset.test.js
+// Chạy: node jetson/tests/web_sign_reset.test.js
 // Mở lại màn "Nhận diện ký hiệu" phải bắt đầu trống: không còn từ / câu phiên dịch của lần trước.
 // Chạy app.js thật trong DOM giả lập; luồng /web/state giả như chế độ xem camera Jetson (WebView và web local).
 "use strict";
@@ -13,12 +13,13 @@ function makeElement(id) {
   const handlers = {};
   const el = {
     id, hidden: false, value: "", textContent: "", className: "", src: "", disabled: false,
-    naturalWidth: 0, naturalHeight: 0, dataset: {}, style: {}, children: [], firstChild: { textContent: "" },
+    naturalWidth: 0, naturalHeight: 0, dataset: {}, style: {}, children: [], firstChild: { textContent: "" }, parentNode: { hidden: false },
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
     addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
     removeEventListener() {},
     dispatch(type) { (handlers[type] || []).forEach((fn) => fn.call(el, { target: el, preventDefault() {} })); },
     appendChild(child) { el.children.push(child); return child; },
+    append(...kids) { kids.forEach((k) => el.children.push(k)); },
     focus() {}, scrollIntoView() {}, querySelector() { return makeElement("q"); },
     querySelectorAll() { return []; }, setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
     get innerHTML() { return ""; }, set innerHTML(v) { el.children = []; if (v === "") el.textContent = ""; },
@@ -31,11 +32,12 @@ function makeElement(id) {
   return el;
 }
 
-function run() {
+function run(saved) {
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const stateQueue = [];
-  const storage = {};
+  let lastState = { session: "s1", connected: true, frame_age_ms: 10, events: [], phrases: [] };
+  const storage = Object.assign({}, saved || {});
   const document = {
     readyState: "complete", activeElement: null,
     getElementById: get,
@@ -56,7 +58,9 @@ function run() {
     fetch: async (url) => {
       if (String(url).indexOf("/web/config.json") === 0) return { ok: true, status: 200, json: async () => ({ token: "t" }) };
       if (String(url).indexOf("/web/state") === 0) {
-        const s = stateQueue.shift() || { session: "s1", connected: true, frame_age_ms: 10, events: [], phrases: [] };
+        // Hết hàng đợi: server lặp lại trạng thái gần nhất, không có sự kiện mới.
+        const s = stateQueue.shift() || Object.assign({}, lastState, { events: [] });
+        lastState = s;
         return { ok: true, status: 200, json: async () => s };
       }
       return { ok: true, status: 200, json: async () => ({}) };
@@ -65,7 +69,7 @@ function run() {
   ctx.window.document = document;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(WEB, "app.js"), "utf8"), ctx);
-  return { get, push: (s) => stateQueue.push(s) };
+  return { get, push: (s) => stateQueue.push(s), storage };
 }
 
 const tick = (n) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : setImmediate(f)); f(); });
@@ -100,6 +104,47 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   app.push(state([{ cursor: 6, event_id: "s1:6", phrase: 3, kind: "word", text: "Gọi điện", age_ms: 10 }]));
   await tick(20);
   assert.strictEqual(app.get("words").text, "Gọi điện");
+  // Nhãn sẵn sàng: chờ tay yên thì KHÔNG báo "Sẵn sàng".
+  app.push({ session: "s1", connected: true, frame_age_ms: 10, phrases: [], events: [], phase: "waiting_rest",
+             hands_visible: true, camera_fps: 29.6, processed_fps: 14.2 });
+  await tick(20);
+  assert.strictEqual(app.get("ready-pill").className, "ready-pill wait");
+  assert.strictEqual(app.get("fps").textContent, "30 FPS · xử lý 14");
+  app.push({ session: "s1", connected: true, frame_age_ms: 10, phrases: [], events: [], phase: "waiting_motion",
+             hands_visible: true, camera_fps: 30, processed_fps: 8 });
+  await tick(20);
+  assert.strictEqual(app.get("ready-pill").className, "ready-pill ready");
+  assert.strictEqual(app.get("ready-text").textContent, "Sẵn sàng · bắt đầu ký");
+  assert.strictEqual(app.get("fps").className, "fps low", "xử lý dưới 12 ảnh/s phải báo màu cảnh báo");
+  // Camera Jetson ngừng gửi hình: nhãn đỏ, không bị "Sẵn sàng" ghi đè.
+  app.push({ session: "s1", connected: true, frame_age_ms: 5000, phrases: [], events: [], phase: "waiting_motion",
+             hands_visible: false, camera_fps: 0, processed_fps: 0 });
+  await tick(20);
+  assert.strictEqual(app.get("ready-pill").className, "ready-pill off");
+  assert.strictEqual(app.get("ready-text").textContent, "Camera chưa gửi hình");
+
+  // Người dùng mới mở trang: hội thoại dở của lần trước không được hiện lại (chủ dự án 08-12).
+  const KEY = "dcv_web_conversations_v1";
+  const old = { activeId: "a", draft: "nháp cũ", autoSpeak: false, personal: [{ id: "p", context: "default", text: "Câu riêng" }],
+    sessions: [
+      { id: "a", createdAt: 1, lifecycle: "active", turns: [{ id: "t", text: "Tôi đang cần hỗ trợ vì tôi là người bị điếc", source: "manual", role: "me", at: 1 }] },
+      { id: "e", createdAt: 2, lifecycle: "active", turns: [] },
+    ] };
+  const fresh = run({ [KEY]: JSON.stringify(old) });
+  const kept = JSON.parse(fresh.storage[KEY]);
+  assert.strictEqual(kept.activeId, null, "phiên dở phải đóng khi mở trang");
+  assert.strictEqual(kept.draft, "", "nháp cũ phải xoá");
+  assert.deepStrictEqual(kept.sessions.map((x) => x.id + ":" + x.lifecycle), ["a:complete"], "phiên có lượt vào Lịch sử, phiên trống bỏ");
+  assert.strictEqual(kept.personal.length, 1, "câu nhanh cá nhân vẫn giữ");
+  assert.strictEqual(fresh.get("open-conversation").firstChild.textContent, "Bắt đầu hội thoại ");
+  fresh.get("open-conversation").dispatch("click");
+  assert.notStrictEqual(fresh.get("latest-turn").textContent, "Tôi đang cần hỗ trợ vì tôi là người bị điếc", "câu của người trước còn hiện");
+  assert.strictEqual(fresh.get("previous-heading").textContent, "Các lượt trước · 0 lượt");
+  // Kết thúc phiên: kết quả ký hiệu chưa lưu không lọt sang phiên mới; phiên trống không vào Lịch sử.
+  fresh.get("end-conversation").dispatch("click");
+  const after = JSON.parse(fresh.storage[KEY]);
+  assert.deepStrictEqual(after.sessions.map((x) => x.id), ["a"], "phiên trống không được lưu vào Lịch sử");
+  assert.strictEqual(fresh.get("sign-review-actions").hidden, true);
   console.log("PASS web_sign_reset");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });
