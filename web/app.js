@@ -4,9 +4,10 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11a";
+var WEB_BUILD = "2026-12-11b";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
+var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
 var DRAIN_S = 9;            // sau khi bấm Dừng, vẫn chờ câu của cụm cuối (ghép câu ~2 s + Gemini tối đa 6 s)
 var HISTORY_SIZE = 10;
 var SEEN_SIZE = 300;
@@ -86,7 +87,7 @@ var seen = [];
 var phrases = [];           // [{key, phrase, state, incomplete, words:[text]}]
 var finished = [];          // key của cụm đã có câu
 var shownLog = [];
-var allWords = [];           // mọi từ đã nhận từ lúc bắt đầu/xoá, như dòng chữ của màn hình K12
+var leaving = false;         // đang chờ cụm cuối đóng trước khi rời màn Ký hiệu
 var loopToken = 0;
 var stats = { sent: 0, captured: 0, ticks: 0, waitMs: 0, fetchMs: 0, encodeMs: 0 };  // xem trong console: deafConnectStats
 window.deafConnectStats = stats;
@@ -362,7 +363,7 @@ async function loop(id) {
 
 function handleState(state, roundTrip, session) {
   session = session || sessionId;
-  if (running) {
+  if (running && !leaving) {
     showReady(linkProblem || readyFor(state.phase, state.hands_visible));
     showFps(state);
   }
@@ -402,7 +403,6 @@ function accept(item, ageS) {
       while (phrases.length > 8) keepWords(phrases[0]);
     }
     p.words.push(item.text);
-    allWords.push(item.text);
     return;
   }
   if (item.phrase !== null) {
@@ -437,14 +437,19 @@ function addHistory(text, source, words, incomplete, corrections, confidence) {
 
 var lastWordsKey = null;
 
-// Màn hình K12: dòng chữ lớn ghép các từ đã nhận; khối "Phiên dịch" chỉ hiện câu đã dịch.
+// Dòng chữ lớn: chỉ các từ của cụm đang ký. Cụm thành câu thì dòng từ trống, câu hiện ở khối "Phiên dịch".
+// Trước 11-12 dòng này giữ 12 từ gần nhất của mọi lần ký nên dồn đống (chủ dự án 11-12).
+function currentWords() {
+  var p = phrases[phrases.length - 1];
+  return p ? p.words : [];
+}
 function render() {
-  var wordsKey = JSON.stringify(allWords);
+  var words = currentWords(), wordsKey = JSON.stringify(words);
   if (wordsKey !== lastWordsKey) {
     lastWordsKey = wordsKey;
     var line = $("words");
     line.textContent = "";
-    allWords.slice(-12).forEach(function (w, i, list) {
+    words.forEach(function (w, i, list) {
       if (i) line.appendChild(document.createTextNode(" "));
       var item = document.createElement("span");
       item.className = i === list.length - 1 ? "item" : "";
@@ -459,7 +464,10 @@ function render() {
   sentence.className = "ai" + (last ? "" : " empty");
   sentence.parentNode.hidden = !last && !pending;   // khối Phiên dịch chỉ hiện khi có câu hoặc đang dịch
   // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
-  $("source").textContent = last && last.incomplete ? "Có thể thiếu ký hiệu" : "";
+  var notes = [];
+  if (last && last.incomplete) notes.push("Có thể thiếu ký hiệu");
+  if (signDraftParts.length > 1) notes.push(signDraftParts.length + " câu sẽ đưa về hội thoại");
+  $("source").textContent = notes.join(" · ");
   renderConversation();
 }
 
@@ -467,7 +475,7 @@ function render() {
 // để câu đến muộn của nó không hiện ở lần mới (bản nháp hội thoại cũng bị bỏ lúc mở).
 function clearSignScreen() {
   phrases.forEach(function (p) { remember(finished, p.key, SEEN_SIZE); });
-  phrases = []; allWords = []; shownLog = [];
+  phrases = []; shownLog = [];
   lastWordsKey = null;
   linkProblem = null;
   showReady(CONNECTING);   // chưa có trạng thái mới từ server thì chưa báo "Sẵn sàng"
@@ -604,16 +612,19 @@ function renderConversation() {
   var session = activeChat(), turns = session ? session.turns : [];
   var last = turns.length ? turns[turns.length - 1] : null;
   var partial = micRequested && micPartial.trim();
+  var translating = !partial && !composing && signCaptureActive && currentPage === "conversation" && phrases.length > 0;
   $("latest-heading").textContent = partial ? "Lời nói · nghe tạm · chưa lưu"
     : composing ? "Đang soạn · chưa lưu"
+    : translating ? "Kết quả ký hiệu · đang phiên dịch…"
     : pendingSign ? "Kết quả ký hiệu · chưa lưu"
     : last ? (last.role === "partner" ? "Người đối diện" : "Bạn") + " · " + sourceLabel(last) + " · Đã chốt"
     : "Lượt mới nhất";
-  $("latest-turn").textContent = partial || (composing ? chat.draft || "Gõ câu ở ô bên dưới rồi bấm Chốt."
+  $("latest-turn").textContent = partial || (translating ? (pendingSign ? pendingSign.text + " …" : "Đang phiên dịch câu vừa ký…")
+    : composing ? chat.draft || "Gõ câu ở ô bên dưới rồi bấm Chốt."
     : (pendingSign && pendingSign.text) || (last && last.text) || "Bắt đầu bằng một cách giao tiếp.");
-  $("latest-actions").hidden = !last || !!partial || composing || !!pendingSign;
+  $("latest-actions").hidden = !last || !!partial || composing || !!pendingSign || translating;
   $("nova-disclosure").hidden = $("latest-actions").hidden || voiceName !== "nova";
-  $("sign-review-actions").hidden = !pendingSign || !!partial || composing;
+  $("sign-review-actions").hidden = !pendingSign || !!partial || composing || translating;
   var signWords = pendingSign && !partial && !composing ? signWordsOf(pendingSign) : [];
   $("sign-words").hidden = !signWords.length;
   $("sign-words").textContent = signWords.length ? "Ký hiệu đã nhận: " + signWords.join(" · ") : "";
@@ -1143,8 +1154,30 @@ $("open-sign").addEventListener("click", function () {
 $("switch-camera").addEventListener("click", function () {
   switchCamera().catch(function () { cameraToast("Không đổi được camera trên thiết bị này."); });
 });
-$("toggle").addEventListener("click", function () {
-  if (!CLIENT_MODE && running) stop();
+function stillReceiving() { return phrases.some(function (p) { return p.state === "receiving"; }); }
+// Camera của trình duyệt/điện thoại: tắt camera giữa cụm làm server coi là gián đoạn, cụm bị trả nguyên các từ, không qua
+// Gemini. Nên khi cụm còn đang nhận, camera chạy tiếp tới khi server đóng cụm (dừng ~2 s) rồi mới tắt.
+// Webcam Jetson (CLIENT_MODE) không bị tắt nên không cần chờ.
+async function leaveSign() {
+  if (leaving) return;
+  leaving = true;
+  var button = $("toggle");
+  try {
+    if (!CLIENT_MODE && running) {
+      if (stillReceiving()) {
+        button.disabled = true; button.textContent = "Đang hoàn tất câu…";
+        showReady(["busy", "Đang hoàn tất câu…", "Hạ tay, giữ yên một chút để hệ thống chốt câu."]);
+        var until = now() + FINISH_S * 1000;
+        while (running && stillReceiving() && now() < until) await sleep(150);
+      }
+      stop();
+    }
+  } finally {
+    leaving = false; button.disabled = false; button.textContent = "Về hội thoại";
+  }
+  backToConversation();
+}
+function backToConversation() {
   if (signDraftParts.length) {
     pendingSign = { id: signDraftParts.map(function (x) { return x.id; }).join("|"),
       parts: signDraftParts.slice(), text: signDraftParts.map(function (x) { return x.text; }).join(" ") };
@@ -1156,9 +1189,11 @@ $("toggle").addEventListener("click", function () {
       $("preview").src = ""; $("preview").classList.remove("on");
       $("video-empty").hidden = false;
     }
+    renderConversation();
   }, DRAIN_S * 1000);
   showPage("conversation");
-});
+}
+$("toggle").addEventListener("click", function () { leaveSign(); });
 window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
 startFreshVisit();
 render();

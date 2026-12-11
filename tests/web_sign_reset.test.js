@@ -85,7 +85,8 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   ]));
   app.get("open-sign").dispatch("click");
   await tick(50);
-  assert.ok(app.get("words").text.indexOf("Đau bụng") >= 0, "lần 1 phải hiện từ đã nhận");
+  // Dòng từ chỉ giữ cụm đang ký: cụm 1 đã thành câu nên không còn dồn ở dòng từ (chủ dự án 11-12).
+  assert.strictEqual(app.get("words").text, "Nguy hiểm", "dòng từ phải chỉ có cụm đang ký, đang là: " + app.get("words").text);
   assert.strictEqual(app.get("sentence").textContent, "Đau bụng.");
 
   app.get("toggle").dispatch("click");          // VỀ HỘI THOẠI
@@ -104,6 +105,10 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   app.push(state([{ cursor: 6, event_id: "s1:6", phrase: 3, kind: "word", text: "Gọi điện", age_ms: 10 }]));
   await tick(20);
   assert.strictEqual(app.get("words").text, "Gọi điện");
+  app.push(state([{ cursor: 7, event_id: "s1:7", phrase: 3, kind: "sentence", text: "Tôi muốn gọi điện.", words: ["Gọi điện"], source: "ai", age_ms: 10 }]));
+  await tick(20);
+  assert.strictEqual(app.get("words").text, "", "cụm thành câu thì dòng từ phải trống");
+  assert.strictEqual(app.get("sentence").textContent, "Tôi muốn gọi điện.");
   // Nhãn sẵn sàng: chờ tay yên thì KHÔNG báo "Sẵn sàng".
   app.push({ session: "s1", connected: true, frame_age_ms: 10, phrases: [], events: [], phase: "waiting_rest",
              hands_visible: true, camera_fps: 29.6, processed_fps: 14.2 });
