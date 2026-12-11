@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11f";
+var WEB_BUILD = "2026-12-11g";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -912,6 +912,15 @@ function unlockSignAudio() {
     }
   } catch (e) { audioCtx = null; }
   if (!signPlayer && typeof Audio === "function") signPlayer = new Audio();
+  // Giọng của máy là đường dự phòng; iPhone chỉ cho nói sau một lần nói trong lúc chạm.
+  if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+    try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) {}
+  }
+}
+function deviceVoice() {
+  var synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return null;
+  return synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0] || null;
 }
 function speakSign(text, manual) {
   if (!text) return;
@@ -977,6 +986,17 @@ function nextSignSpeech() {
     });
   }).catch(function (error) {
     var message = error && error.message || "";
+    // Server không tạo được giọng (dịch vụ Edge chập chờn): đọc bằng giọng tiếng Việt của máy nếu có.
+    var voice = error && error.name !== "NotAllowedError" ? deviceVoice() : null;
+    if (voice) {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "vi-VN"; u.voice = voice;
+      u.onend = function () { next(); };
+      u.onerror = function () { setVoiceNote("⚠ Không đọc được câu bằng giọng của máy. Bấm Nghe để thử lại.", "error"); next(true); };
+      setVoiceNote("🔊 Đang đọc bằng giọng của máy (server chưa tạo được giọng)…" + queuedNote(), "busy");
+      window.speechSynthesis.speak(u);
+      return;
+    }
     var reason = error && error.name === "NotAllowedError"
       ? "Trình duyệt chặn tự phát tiếng, chưa đọc câu. Bấm Nghe để nghe."
       : (message.indexOf("Server") === 0 || message.indexOf("Giọng") === 0)

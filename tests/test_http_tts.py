@@ -245,3 +245,29 @@ class AudioStoreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EdgeRetryTest(unittest.TestCase):
+    """Dịch vụ Edge hay lỗi "không có âm thanh" ngẫu nhiên (đo 11-12): nút đọc câu thử lại trước khi báo lỗi."""
+
+    def test_retries_until_audio_arrives(self):
+        from server.speech.tts import edge_synthesize_retry
+        calls = []
+
+        def flaky(text):
+            calls.append(text)
+            if len(calls) < 3:
+                raise RuntimeError("NoAudioReceived")
+            return MP3
+
+        self.assertEqual(edge_synthesize_retry("Đau mắt", synthesize=flaky, sleep=lambda s: None), MP3)
+        self.assertEqual(len(calls), 3)
+
+    def test_gives_up_after_attempts(self):
+        from server.speech.tts import edge_synthesize_retry
+
+        def broken(text):
+            raise RuntimeError("NoAudioReceived")
+
+        with self.assertRaises(RuntimeError):
+            edge_synthesize_retry("Đau mắt", attempts=3, synthesize=broken, sleep=lambda s: None)

@@ -36,6 +36,20 @@ def edge_synthesize(text):
     return asyncio.run(bounded())
 
 
+def edge_synthesize_retry(text, attempts=3, pause_s=0.4, synthesize=None, sleep=time.sleep):
+    """Nút đọc câu (/v1/voice/say): dịch vụ Edge hay trả "không có âm thanh" ngẫu nhiên với cùng một câu
+    (đo 11-12 trên laptop: thử lại thường được). Thử tối đa `attempts` lần rồi mới báo lỗi."""
+    synthesize = synthesize or edge_synthesize
+    for attempt in range(attempts):
+        try:
+            return synthesize(text)
+        except Exception:
+            if attempt == attempts - 1:
+                raise
+            log.info("voice_retry attempt=%d", attempt + 1)
+            sleep(pause_s)
+
+
 def is_mp3(data):
     return len(data) > 500 and (data[:3] == b"ID3" or (data[0] == 0xFF and data[1] & 0xE0 == 0xE0))
 
