@@ -96,12 +96,15 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   assert.strictEqual(app.get("words").text, "Nguy hiểm", "dòng từ phải chỉ có cụm đang ký, đang là: " + app.get("words").text);
   assert.strictEqual(app.get("sentence").textContent, "Đau bụng.");
   assert.deepStrictEqual(app.spoken, ["Đau bụng."], "câu phiên dịch phải được đọc ngay trên màn Ký hiệu (cả webcam Jetson)");
+  assert.ok(app.get("voice-note").textContent.indexOf("Đang đọc câu") >= 0, "phải hiện trạng thái đang đọc, đang là: " + app.get("voice-note").textContent);
+  assert.strictEqual(app.get("voice-note").className, "voice-note busy");
 
   app.get("toggle").dispatch("click");          // VỀ HỘI THOẠI
   await tick(5);
   app.get("open-sign").dispatch("click");       // mở lại Ký hiệu
   await tick(20);
   assert.strictEqual(app.get("words").text, "", "mở lại: dòng từ phải trống, đang là: " + app.get("words").text);
+  assert.strictEqual(app.get("voice-note").textContent, "Câu phiên dịch sẽ được đọc tự động.", "mở lại: trạng thái giọng đọc phải về ban đầu");
   assert.notStrictEqual(app.get("sentence").textContent, "Đau bụng.", "mở lại: câu phiên dịch cũ còn hiện");
 
   // Câu muộn của cụm đang dở từ lần trước không được hiện ở lần mới.

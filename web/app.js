@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11e";
+var WEB_BUILD = "2026-12-11f";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -464,6 +464,8 @@ function render() {
   sentence.textContent = last ? last.text : (pending ? "Đang phiên dịch…" : "…");
   sentence.className = "ai" + (last ? "" : " empty");
   sentence.parentNode.hidden = !last && !pending;   // khối Phiên dịch chỉ hiện khi có câu hoặc đang dịch
+  if (pending && !signSpeaking && voiceKind !== "wait") setVoiceNote("Chờ câu phiên dịch xong để đọc…", "wait");
+  $("replay-voice").disabled = !lastSignText;
   // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
   var notes = [];
   if (last && last.incomplete) notes.push("Có thể thiếu ký hiệu");
@@ -481,6 +483,8 @@ function clearSignScreen() {
   linkProblem = null;
   showReady(CONNECTING);   // chưa có trạng thái mới từ server thì chưa báo "Sẵn sàng"
   showFps(null);
+  lastSignText = "";
+  setVoiceNote("Câu phiên dịch sẽ được đọc tự động.", "wait");
   $("camera-toast").hidden = true;
   render();
 }
@@ -882,8 +886,17 @@ function browserSpeak(text) {
 // từng câu. App WebView đọc bằng giọng Android như nút Phát; còn lại dùng giọng server. Trình duyệt (nhất là iPhone) chỉ
 // cho phát tiếng sau một lần chạm: unlockSignAudio chạy lúc bấm Ký hiệu và mở sẵn một trình phát dùng lại cho mọi câu.
 var signQueue = [], signSpeaking = false, audioCtx = null, signPlayer = null, lastSignText = "";
-// Ghi trạng thái đọc ngay dưới câu phiên dịch: biết vì sao không nghe (server chưa tạo giọng, trình duyệt chặn...).
-function setVoiceNote(text) { var el = $("voice-note"); if (el) el.textContent = text || ""; }
+// Trạng thái giọng đọc luôn hiện dưới câu phiên dịch (chủ dự án 11-12): chờ câu, đang tạo giọng, đang đọc, đã đọc xong,
+// hoặc không tạo/không phát được và vì sao. kind: wait | busy | ok | error (màu chữ).
+var voiceKind = "wait";
+function setVoiceNote(text, kind) {
+  voiceKind = kind || "wait";
+  var el = $("voice-note");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "voice-note " + voiceKind;
+}
+function queuedNote() { return signQueue.length ? " · còn " + signQueue.length + " câu chờ đọc" : ""; }
 function unlockSignAudio() {
   // Web Audio: mở trong lúc chạm thì iPhone/Safari giữ quyền phát cho các câu sau, kể cả khi câu về sau vài giây.
   var AC = window.AudioContext || window.webkitAudioContext;
@@ -904,10 +917,15 @@ function speakSign(text, manual) {
   if (!text) return;
   lastSignText = text;
   var bridge = window.DeafSpeech;
-  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) { bridge.speak(text); setVoiceNote("Đang đọc câu (giọng máy)."); return; }
+  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) {
+    bridge.speak(text);
+    setVoiceNote("🔊 Đang đọc câu bằng giọng của máy.", "busy");
+    return;
+  }
   if (manual) { signQueue = []; if (signSpeaking) stopSignAudio(); }
   signQueue.push(text);
   if (!signSpeaking) nextSignSpeech();
+  else if (voiceKind === "busy") setVoiceNote($("voice-note").textContent.split(" · còn ")[0] + queuedNote(), "busy");
 }
 var stopSignAudio = function () {};
 function decodeMp3(buffer) {
@@ -921,13 +939,15 @@ function nextSignSpeech() {
   if (!text) { signSpeaking = false; return; }
   signSpeaking = true;
   var finished = false, url = null;
-  function next() {
+  function next(failed) {
     if (finished) return; finished = true;
     if (url) URL.revokeObjectURL(url);
     stopSignAudio = function () {};
+    if (failed !== true && !signQueue.length) setVoiceNote("✓ Đã đọc xong câu.", "ok");
     nextSignSpeech();
   }
-  setVoiceNote("Đang tạo giọng đọc…");
+  function playing() { setVoiceNote("🔊 Đang đọc câu…" + queuedNote(), "busy"); showVoiceNote(); }
+  setVoiceNote("⏳ Đang tạo giọng đọc…" + queuedNote(), "busy");
   fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
     body: JSON.stringify({ text: text }) }).then(function (response) {
     if (!response.ok) {
@@ -944,6 +964,7 @@ function nextSignSpeech() {
         src.onended = next;
         stopSignAudio = function () { try { src.stop(); } catch (e) {} };
         src.start(0);
+        playing();
       });
     }
     return response.blob().then(function (blob) {
@@ -952,18 +973,17 @@ function nextSignSpeech() {
       player.onended = next; player.onerror = next;
       stopSignAudio = function () { try { player.pause(); } catch (e) {} next(); };
       player.src = url;
-      return player.play();
+      return Promise.resolve(player.play()).then(playing);
     });
-  }).then(function () {
-    setVoiceNote("");
-    showVoiceNote();
   }).catch(function (error) {
+    var message = error && error.message || "";
     var reason = error && error.name === "NotAllowedError"
-      ? "Trình duyệt chặn tự phát tiếng. Bấm Nghe để nghe câu."
-      : (error && error.message && error.message.indexOf("Server") === 0 || error && error.message && error.message.indexOf("Giọng") === 0)
-        ? error.message + " Bấm Nghe để thử lại." : "Không phát được tiếng. Bấm Nghe để thử lại.";
-    setVoiceNote(reason);
-    next();
+      ? "Trình duyệt chặn tự phát tiếng, chưa đọc câu. Bấm Nghe để nghe."
+      : (message.indexOf("Server") === 0 || message.indexOf("Giọng") === 0)
+        ? "Không tạo được giọng đọc: " + message + " Bấm Nghe để thử lại."
+        : "Không phát được tiếng. Bấm Nghe để thử lại.";
+    setVoiceNote("⚠ " + reason, "error");
+    next(true);
   });
 }
 $("replay-voice").addEventListener("click", function () {
