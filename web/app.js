@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11d";
+var WEB_BUILD = "2026-12-11e";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -881,51 +881,95 @@ function browserSpeak(text) {
 // Màn Ký hiệu, mọi thiết bị và mọi chế độ camera (chủ dự án 11-12): câu đã phiên dịch được đọc ngay khi về, lần lượt
 // từng câu. App WebView đọc bằng giọng Android như nút Phát; còn lại dùng giọng server. Trình duyệt (nhất là iPhone) chỉ
 // cho phát tiếng sau một lần chạm: unlockSignAudio chạy lúc bấm Ký hiệu và mở sẵn một trình phát dùng lại cho mọi câu.
-var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
-var signPlayer = null, signQueue = [], signSpeaking = false;
+var signQueue = [], signSpeaking = false, audioCtx = null, signPlayer = null, lastSignText = "";
+// Ghi trạng thái đọc ngay dưới câu phiên dịch: biết vì sao không nghe (server chưa tạo giọng, trình duyệt chặn...).
+function setVoiceNote(text) { var el = $("voice-note"); if (el) el.textContent = text || ""; }
 function unlockSignAudio() {
-  if (!signPlayer) signPlayer = new Audio();
-  signPlayer.muted = true; signPlayer.src = SILENT_WAV;
-  var p = signPlayer.play(); if (p && p.catch) p.catch(function () {});
-  if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-    try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {}
-  }
+  // Web Audio: mở trong lúc chạm thì iPhone/Safari giữ quyền phát cho các câu sau, kể cả khi câu về sau vài giây.
+  var AC = window.AudioContext || window.webkitAudioContext;
+  // iPhone gạt im lặng thì Web Audio bị tắt tiếng; "playback" (Safari 17+) cho phát như trình nghe nhạc.
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  try {
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended" && audioCtx.resume) audioCtx.resume();
+      var src = audioCtx.createBufferSource();
+      src.buffer = audioCtx.createBuffer(1, 1, 22050);
+      src.connect(audioCtx.destination); src.start(0);
+    }
+  } catch (e) { audioCtx = null; }
+  if (!signPlayer && typeof Audio === "function") signPlayer = new Audio();
 }
-function speakSign(text) {
+function speakSign(text, manual) {
   if (!text) return;
+  lastSignText = text;
   var bridge = window.DeafSpeech;
-  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) { bridge.speak(text); return; }
+  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) { bridge.speak(text); setVoiceNote("Đang đọc câu (giọng máy)."); return; }
+  if (manual) { signQueue = []; if (signSpeaking) stopSignAudio(); }
   signQueue.push(text);
   if (!signSpeaking) nextSignSpeech();
+}
+var stopSignAudio = function () {};
+function decodeMp3(buffer) {
+  return new Promise(function (resolve, reject) {
+    var p = audioCtx.decodeAudioData(buffer, resolve, reject);   // Safari cũ chỉ có dạng callback
+    if (p && p.then) p.then(resolve, reject);
+  });
 }
 function nextSignSpeech() {
   var text = signQueue.shift();
   if (!text) { signSpeaking = false; return; }
   signSpeaking = true;
   var finished = false, url = null;
-  function next() { if (finished) return; finished = true; if (url) URL.revokeObjectURL(url); nextSignSpeech(); }
+  function next() {
+    if (finished) return; finished = true;
+    if (url) URL.revokeObjectURL(url);
+    stopSignAudio = function () {};
+    nextSignSpeech();
+  }
+  setVoiceNote("Đang tạo giọng đọc…");
   fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
     body: JSON.stringify({ text: text }) }).then(function (response) {
-    if (!response.ok) throw new Error("voice_" + response.status);
+    if (!response.ok) {
+      throw new Error(response.status === 429 ? "Giọng đọc đang bận (đọc quá nhiều câu trong 1 phút)."
+        : response.status === 503 ? "Server chưa tạo được giọng đọc (Jetson cần Internet)."
+        : response.status === 403 ? "Server không cho trang này dùng giọng đọc."
+        : "Server lỗi giọng đọc (" + response.status + ").");
+    }
     voiceName = response.headers.get("X-Voice") || "edge";
-    return response.blob();
-  }).then(function (blob) {
-    url = URL.createObjectURL(blob);
-    var player = signPlayer || (signPlayer = new Audio());
-    player.muted = false;
-    player.onended = next; player.onerror = next;
-    player.src = url;
-    return player.play();
-  }).then(showVoiceNote).catch(function () {
-    // Server không đọc được hoặc trình duyệt chặn: thử giọng đọc của máy, không được thì bỏ qua câu này.
-    var synth = window.speechSynthesis;
-    var voice = synth && synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0];
-    if (!voice || !window.SpeechSynthesisUtterance) { next(); return; }
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = "vi-VN"; u.voice = voice; u.onend = next; u.onerror = next;
-    synth.speak(u);
+    if (audioCtx && audioCtx.state === "running" && response.arrayBuffer) {
+      return response.arrayBuffer().then(decodeMp3).then(function (buffer) {
+        var src = audioCtx.createBufferSource();
+        src.buffer = buffer; src.connect(audioCtx.destination);
+        src.onended = next;
+        stopSignAudio = function () { try { src.stop(); } catch (e) {} };
+        src.start(0);
+      });
+    }
+    return response.blob().then(function (blob) {
+      url = URL.createObjectURL(blob);
+      var player = signPlayer || (signPlayer = new Audio());
+      player.onended = next; player.onerror = next;
+      stopSignAudio = function () { try { player.pause(); } catch (e) {} next(); };
+      player.src = url;
+      return player.play();
+    });
+  }).then(function () {
+    setVoiceNote("");
+    showVoiceNote();
+  }).catch(function (error) {
+    var reason = error && error.name === "NotAllowedError"
+      ? "Trình duyệt chặn tự phát tiếng. Bấm Nghe để nghe câu."
+      : (error && error.message && error.message.indexOf("Server") === 0 || error && error.message && error.message.indexOf("Giọng") === 0)
+        ? error.message + " Bấm Nghe để thử lại." : "Không phát được tiếng. Bấm Nghe để thử lại.";
+    setVoiceNote(reason);
+    next();
   });
 }
+$("replay-voice").addEventListener("click", function () {
+  unlockSignAudio();
+  speakSign(lastSignText, true);
+});
 function speakText(text) {
   if (!text) return;
   if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic trước khi phát để tránh thu lại tiếng."); return; }
