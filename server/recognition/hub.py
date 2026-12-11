@@ -197,11 +197,14 @@ class Hub:
     def watch(self, after):
         """Cho giao diện web xem phiên đang chạy, không tính là client liên lạc và không lấy ảnh."""
         now = time.monotonic()
+        # Số từ model đang chạy nhận được, để chân trang web ghi đúng (12 với k12_a5, 16 với k16_a6).
+        sign_count = len(getattr(self._classifier, "texts", {}) or {})
         with self._condition:
             session = self._session
             if session is None:
                 return {"session": None, "events": [], "phase": "waiting_frame", "hands_visible": False,
-                        "phrases": [], "connected": False, "camera_fps": 0.0, "processed_fps": 0.0}
+                        "phrases": [], "connected": False, "camera_fps": 0.0, "processed_fps": 0.0,
+                        "sign_count": sign_count}
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
             last = self._last_frame_at
@@ -209,7 +212,7 @@ class Hub:
                     "hands_visible": session.hands_visible, "phrases": list(session.phrases),
                     "connected": now - session.last_contact < self._session_timeout_s,
                     "frame_age_ms": None if last is None else int((now - last) * 1000),
-                    **self._rates(session, now)}
+                    "sign_count": sign_count, **self._rates(session, now)}
 
     def latest_frame(self, after_seq=-1, timeout=1.0):
         """Ảnh JPEG mới nhất (để xem trước), chờ tối đa timeout nếu chưa có ảnh mới hơn after_seq."""

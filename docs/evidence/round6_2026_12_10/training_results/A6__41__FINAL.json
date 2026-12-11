@@ -1,0 +1,8 @@
+{
+  "name": "A6__41__FINAL",
+  "samples": 11032,
+  "train_accuracy": 1.0,
+  "guard_97_percent": true,
+  "tensor_sha256": "4d4d7baa2eccc3be760b54bc72117c3e6a81df05d45ffaa0db266177449170d1",
+  "sha256": "456a7cdda12cfe9809553fc748d04f06808f5d7ca1403df3b30bf57b2ba0a3e0"
+}

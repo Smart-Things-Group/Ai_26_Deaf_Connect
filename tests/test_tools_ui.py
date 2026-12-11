@@ -38,7 +38,7 @@ class TempCase(unittest.TestCase):
 
 class HandoffTest(TempCase):
     def test_model_files_and_sign_vectors(self):
-        self.assertEqual(check_hashes(MODELS), 24)  # gồm k12_a5 (3 file) và Pose Lite
+        self.assertEqual(check_hashes(MODELS), 27)  # gồm k12_a5, k16_a6 (3 file mỗi model) và Pose Lite
         self.assertLessEqual(load_classifier(MODELS, "sign_candidate").check_parity(), 1e-6)
 
     def test_modified_model_is_refused(self):

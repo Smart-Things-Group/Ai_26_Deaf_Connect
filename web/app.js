@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-08b";
+var WEB_BUILD = "2026-12-11a";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var DRAIN_S = 9;            // sau khi bấm Dừng, vẫn chờ câu của cụm cuối (ghép câu ~2 s + Gemini tối đa 6 s)
@@ -914,6 +914,7 @@ async function watchLoop(id) {
       var res = await fetch("/web/state?" + viewerQuery() + "after=" + (watchedSession ? cursor : 0), { cache: "no-store" });
       if (!res.ok) throw httpError(res.status);
       var state = await res.json();
+      if (state.sign_count) $("sign-count").textContent = state.sign_count;  // số từ của model đang chạy
       if (state.session !== watchedSession) {
         endSession();         // phiên cũ không còn câu nào đến
         watchedSession = state.session;

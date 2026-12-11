@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from ..trace import trace
-from .templates import KEY_PARTS, MEANINGS, WORDING, implies_me
+from .templates import KEY_PARTS, MEANINGS, NEEDS, STATES, WORDING, implies_me, wording
 
 log = logging.getLogger(__name__)
 HOST = "generativelanguage.googleapis.com"
@@ -169,25 +169,29 @@ CONFUSIONS = [
     ("K02", "K04", "Giúp đỡ hay bị nhận thành Nguy hiểm"),
     ("K03", "K01", "Cấp cứu bị nhận thành Tôi khi ký thật trước webcam (04-12)"),
     ("K05", None, "Gọi điện hay bị bỏ lỡ"),
+    # Model k16_a6, đánh giá lồng nhau theo người (docs/evidence/round6_2026_12_10/result.md).
+    ("K12", "K17", "Khó thở và Mệt mỏi hay bị nhận lẫn nhau"),
+    ("K13", "K14", "Nôn ói hay bị nhận thành Ho"),
 ]
 USAGE = {
     "K01": "đại từ ngôi thứ nhất, người ký nói về mình",
     "K02": "cần được giúp", "K03": "tình huống khẩn cấp, cần cấp cứu", "K04": "cảnh báo nguy hiểm",
     "K05": "gọi điện thoại (gọi ai đó)", "K06": "bị chảy máu", "K07": "bác sĩ (người được nhắc tới, không phải người bệnh)",
     "K08": "chữ viết, muốn viết hoặc đọc chữ", "K09": "đau mắt", "K10": "đau bụng", "K11": "ốm, bị bệnh",
-    "K12": "khó thở",
+    "K12": "khó thở", "K13": "nôn, ói", "K14": "ho", "K15": "tiêu chảy", "K16": "sổ mũi, chảy nước mũi",
+    "K17": "mệt mỏi",
 }
 ASSIST_SYSTEM = "You are a careful Vietnamese Sign Language interpreter for a deaf person in a medical or emergency setting."
 ASSIST_INSTRUCTION = (
-    "Một bộ nhận diện ký hiệu tay (chỉ biết 12 ký hiệu, độ chính xác còn thấp) đưa ra một chuỗi ký hiệu theo đúng thứ tự ký. "
+    "Một bộ nhận diện ký hiệu tay (chỉ biết %(count)d ký hiệu, độ chính xác còn thấp) đưa ra một chuỗi ký hiệu theo đúng thứ tự ký. "
     "Mỗi vị trí có nhãn bộ nhận diện chọn và các ứng viên kèm điểm 0-1. Nhiệm vụ: hiểu người ký muốn nói gì và viết MỘT câu "
     "tiếng Việt tự nhiên, ngắn, đúng ngôi (có \"Tôi\" thì nói ở ngôi thứ nhất).\n"
     "Bạn ĐƯỢC sửa một vị trí sang một ứng viên khác của CHÍNH vị trí đó nếu ngữ cảnh, các cặp hay nhầm và điểm cho thấy "
     "ứng viên đó hợp lý hơn rõ ràng. Không sửa khi nhãn đã chọn có điểm từ 0.9 trở lên. Mỗi chỗ sửa phải ghi lý do ngắn.\n"
     "KHÔNG được: thêm hay bớt vị trí, đổi thứ tự, dùng nhãn ngoài ứng viên của vị trí đó, thêm triệu chứng, người, thời gian, "
     "địa điểm hay phủ định không có trong ký hiệu, coi Bác sĩ là người bệnh. Nếu vẫn không chắc, đặt confidence = low.\n"
-    "Người ký đang nói về chính mình: nếu signs cuối cùng có triệu chứng (K06, K09, K10, K11, K12) hoặc nhu cầu "
-    "(K02, K03) thì viết ở ngôi thứ nhất với \"Tôi\" dù không ký K01, ví dụ [K03] -> \"Tôi cần được cấp cứu.\", "
+    "Người ký đang nói về chính mình: nếu signs cuối cùng có triệu chứng (%(states)s) hoặc nhu cầu "
+    "(%(needs)s) thì viết ở ngôi thứ nhất với \"Tôi\" dù không ký K01, ví dụ [K03] -> \"Tôi cần được cấp cứu.\", "
     "[K06, K03] -> \"Tôi đang chảy máu, cần được cấp cứu.\", [K02] -> \"Tôi cần giúp đỡ.\". Không có triệu chứng, "
     "nhu cầu hay K01 thì không dùng \"tôi\". Không bao giờ thêm người khác (mẹ, bạn, anh, chị...).\n"
     "Trong signs và corrections (from, to) ghi MÃ nhãn như K03, không ghi chữ. signs phải có đúng số phần tử như đầu vào "
@@ -238,8 +242,13 @@ def _options(word):
     return [word.label] + [code for code, _ in word.candidates if code != word.label and code in MEANINGS]
 
 
-def build_assist_request(model, words, context=()):
-    vocabulary = [{"label": code, "text": text, "usage": USAGE.get(code, "")} for code, text in MEANINGS.items()]
+def build_assist_request(model, words, context=(), labels=None):
+    """labels: các từ model đang chạy nhận được; None = mọi từ trong MEANINGS."""
+    known = [code for code in MEANINGS if labels is None or code in labels]
+    vocabulary = [{"label": code, "text": MEANINGS[code], "usage": USAGE.get(code, "")} for code in known]
+    instruction = ASSIST_INSTRUCTION % {"count": len(known),
+                                        "states": ", ".join(code for code in STATES if code in known),
+                                        "needs": ", ".join(code for code in NEEDS if code in known)}
     sequence = []
     for n, word in enumerate(words):
         scores = dict(word.candidates)
@@ -248,15 +257,16 @@ def build_assist_request(model, words, context=()):
                          "candidates": [{"label": code, "text": MEANINGS[code], "score": round(p, 3)}
                                         for code, p in word.candidates if code in MEANINGS]})
     data = {"vocabulary": vocabulary,
-            "approved_wording": WORDING,
-            "known_confusions": [{"a": a, "b": b, "note": note} for a, b, note in CONFUSIONS],
+            "approved_wording": wording(known),
+            "known_confusions": [{"a": a, "b": b, "note": note} for a, b, note in CONFUSIONS
+                                 if a in known and (b is None or b in known)],
             "previous_sentences": list(context)[-3:],
             "signs": sequence}
     return json.dumps({
         "model": model,
         "messages": [
             {"role": "system", "content": ASSIST_SYSTEM},
-            {"role": "user", "content": ASSIST_INSTRUCTION + json.dumps(data, ensure_ascii=False, separators=(",", ":"))},
+            {"role": "user", "content": instruction + json.dumps(data, ensure_ascii=False, separators=(",", ":"))},
         ],
         "response_format": {"type": "json_schema",
                             "json_schema": {"name": "vsl_assist", "strict": True, "schema": ASSIST_SCHEMA}},
@@ -339,8 +349,10 @@ class _Job:
 
 
 class GeminiWriter:
-    def __init__(self, api_key, model, post=post_to_google, cooldown_s=60.0, mode="strict"):
-        """mode: "strict" (chỉ diễn đạt lại, như trước) hoặc "assist" (được sửa trong ứng viên, xem trên)."""
+    def __init__(self, api_key, model, post=post_to_google, cooldown_s=60.0, mode="strict", labels=None):
+        """mode: "strict" (chỉ diễn đạt lại, như trước) hoặc "assist" (được sửa trong ứng viên, xem trên).
+        labels: các từ model đang chạy nhận được (chế độ assist chỉ giới thiệu các từ này cho Gemini)."""
+        self._labels = None if labels is None else tuple(labels)
         if mode not in ("strict", "assist"):
             raise ValueError("unknown Gemini mode %r" % mode)
         self.mode = mode
@@ -376,7 +388,7 @@ class GeminiWriter:
                 continue
             started = time.monotonic()
             try:
-                body = (build_assist_request(self._model, job.words, job.context) if self.mode == "assist"
+                body = (build_assist_request(self._model, job.words, job.context, self._labels) if self.mode == "assist"
                         else build_request(self._model, job.words))
                 status, data = self._post(body, self._api_key)
                 if status in STOP_STATUSES:

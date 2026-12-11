@@ -1,0 +1,8 @@
+checkpoints/
+calibration/
+records/
+__pycache__/
+*.npz
+*.pt
+# Bản sao nằm ở server/models/k16_a6/k16_a6.onnx
+export/k16_a6.onnx

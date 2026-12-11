@@ -49,6 +49,16 @@ flowchart LR
    - Nếu không dùng được Gemini: dùng câu mẫu; nếu không có câu mẫu: nối nguyên các từ.
 5. Web nhận sự kiện `word` và `sentence`, chỉ có chữ tiếng Việt. Giao diện không hiện điểm.
 
+### Model `k16_a6` (16 từ, chỉ chạy khi chọn)
+
+Từ 11-12-2026 (chủ dự án duyệt), chạy bằng `python -m server --model k16_a6`. **A5 vẫn là mặc định.**
+
+- 16 từ: K01–K17 trừ K08 (không có "Chữ viết"). 5 từ mới: Nôn ói, Ho, Tiêu chảy, Sổ mũi, Mệt mỏi.
+- Đặc trưng: 197 số của A5 cộng 120 số đầu ngón (`server/recognition/pose_a6.py`, trùng từng số với code lúc train).
+- Ngưỡng: Nguy hiểm (K04) 0,8, 15 từ còn lại 0,7 (chủ dự án 11-12), khoá trong `k16_a6/candidate_metadata.json`.
+- Bộ quét, luật K12 và composer giống A5. Câu mẫu, Gemini và chân trang web chỉ dùng các từ của model đang chạy.
+- Kết quả và giới hạn: [round6_2026_12_10/result.md](evidence/round6_2026_12_10/result.md). Chưa đo Jetson, chưa ký thật.
+
 ### Đọc điểm nhận diện trên Jetson
 
 Từ 07-12, log ghi **tên ký hiệu** kèm điểm, có cả những lần **bị loại**: ký hiệu có điểm cao nhất nhưng dưới ngưỡng, điểm ≥ 0,3. Chỉ ghi thêm, không đổi từ hiện ra.

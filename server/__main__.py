@@ -92,11 +92,11 @@ def main():
     if classifier.composes:
         settings = None if args.no_gemini else load_settings(ENV_PATH)
         if settings:
-            writer = GeminiWriter(*settings, mode=args.llm)
+            writer = GeminiWriter(*settings, mode=args.llm, labels=list(classifier.texts))
         # Cụm một từ được đọc dạng "Từ.", nên chuẩn bị sẵn đúng dạng đó.
         fixed = [text + "." for text in fixed]
         # Câu theo mẫu thường gặp được tạo tiếng trước; sau đó là cụm một từ bị thiếu ký hiệu.
-        fixed = common_sentences() + fixed + [text + " " + MISSING_NOTICE for text in fixed]
+        fixed = common_sentences(classifier.texts) + fixed + [text + " " + MISSING_NOTICE for text in fixed]
 
         def composer_factory():
             return k12_composer(writer, pause_s=config["phrase_pause_s"])

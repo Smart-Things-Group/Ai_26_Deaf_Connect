@@ -93,6 +93,19 @@ class ParseAssistTest(unittest.TestCase):
         for secret in ("start_ms", "boundary_ms", "ready_ms", "segment"):
             self.assertNotIn(secret, data)
 
+    def test_request_only_presents_the_running_models_signs(self):
+        a5 = ["K%02d" % n for n in range(1, 13)]
+        data = json.loads(build_assist_request("m", EMERGENCY, (), a5).decode("utf-8"))["messages"][1]["content"]
+        self.assertIn("chỉ biết 12 ký hiệu", data)
+        self.assertNotIn("Mệt mỏi", data)
+        self.assertNotIn('"K17"', data)
+        a6 = ["K%02d" % n for n in range(1, 18) if n != 8]
+        data = json.loads(build_assist_request("m", EMERGENCY, (), a6).decode("utf-8"))["messages"][1]["content"]
+        self.assertIn("chỉ biết 16 ký hiệu", data)
+        self.assertIn("K13, K14, K15, K16, K17)", data)
+        self.assertIn('"a":"K12","b":"K17"', data)
+        self.assertNotIn("Chữ viết", data)
+
 
 class Job:
     def __init__(self, result):

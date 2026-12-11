@@ -1,0 +1,4 @@
+{"check": "a5_tensor", "fold": "S02", "samples": 5143, "bit_exact": true}
+{"check": "a5_tensor", "fold": "S03", "samples": 4828, "bit_exact": true}
+{"check": "a5_tensor", "fold": "S04", "samples": 4545, "bit_exact": true}
+{"check": "a5_tensor", "fold": "S05", "samples": 4728, "bit_exact": true}

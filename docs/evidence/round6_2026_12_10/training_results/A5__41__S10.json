@@ -1,0 +1,8 @@
+{
+  "name": "A5__41__S10",
+  "samples": 10446,
+  "train_accuracy": 1.0,
+  "guard_97_percent": true,
+  "tensor_sha256": "6c49b9fab1f9b4365ba86a025f800f5ccd7edc482cb87c9f3845cb510f5f51da",
+  "sha256": "054740cbf28693dceca4d8bbf6f260ecceb677664943f28a0d4c1383ffc99e1b"
+}

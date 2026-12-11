@@ -1,0 +1,9 @@
+{
+ "status": "LOCKED_BEFORE_TENSORS",
+ "date": "2026-12-10",
+ "approved_by": "chủ dự án (phiên 10-12-2026: \"duyệt\")",
+ "criteria_sha256": "166d6ff4dddd9e6b06cadf6fc28518dea9a3ce58984d1ee94b7dfb7d02077589",
+ "inventory_sha256": "f13a869777ecac8664a3e274f571c0dbbead4b86d080176f9d6ccfa3d4eda45c",
+ "inventory_summary_sha256": "ed9a4799cdbba9cf34c49ef56ad2fa524b8e2a11e785cbdf2829caede2710aa6",
+ "prepare_data_sha256": "6622cb9f73540736ec8f71e0c715a6bebacaae48d1a61dc3f1b94eb2800e3a24"
+}

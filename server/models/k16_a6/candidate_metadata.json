@@ -1,0 +1,140 @@
+{
+  "status": "DEMO_ONLY_NOT_PRODUCT",
+  "note": "Chủ dự án duyệt 11-12-2026 đưa vào server để chọn bằng --model k16_a6; A5 (k12_a5) vẫn là mặc định. Chưa đo Jetson, chưa ký thật.",
+  "evidence": "jetson/docs/evidence/round6_2026_12_10 (criteria.md khoá 10-12; result.md: A6 ĐẠT offline, lồng nhau theo người)",
+  "train": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "U-A",
+    "U-B",
+    "U-C"
+  ],
+  "independent_test": null,
+  "checkpoint_sha256": "456a7cdda12cfe9809553fc748d04f06808f5d7ca1403df3b30bf57b2ba0a3e0",
+  "train_accuracy": 1.0,
+  "selected": {
+    "arm": "A6",
+    "two_pass": false,
+    "two_hand_mirror": false,
+    "class_thresholds": {
+      "K01": 0.7,
+      "K02": 0.7,
+      "K03": 0.7,
+      "K04": 0.8,
+      "K05": 0.7,
+      "K06": 0.7,
+      "K07": 0.7,
+      "K09": 0.7,
+      "K10": 0.7,
+      "K11": 0.7,
+      "K12": 0.7,
+      "K13": 0.7,
+      "K14": 0.7,
+      "K15": 0.7,
+      "K16": 0.7,
+      "K17": 0.7
+    },
+    "threshold_selection": "quy trình vòng 2 mục 2-3 trên cả 11 người (result.json chosen.A6.ALL)",
+    "decoder": "rolling_decoder LOCKED trừ class_thresholds (STEP .15 s, LENGTHS .4-2.0 s, mean)",
+    "class_thresholds_round6_selection": {
+      "K01": 0.5,
+      "K02": 0.4,
+      "K03": 0.7,
+      "K04": 0.8,
+      "K05": 0.6,
+      "K06": 0.5,
+      "K07": 0.7,
+      "K09": 0.4,
+      "K10": 0.7,
+      "K11": 0.4,
+      "K12": 0.5,
+      "K13": 0.5,
+      "K14": 0.4,
+      "K15": 0.6,
+      "K16": 0.4,
+      "K17": 0.7
+    },
+    "owner_change_2026_12_11": "Chủ dự án: K04 giữ 0.8, 15 từ còn lại 0.7 (thay ngưỡng chọn trên 11 người). Chấm lại bản ghi vòng 6 (mỗi người chấm bằng model không thấy người đó), 4 điều kiện: vẫn ĐẠT cả 7 tiêu chí; 259 clip cũ đúng 236-240, 201 clip người mới 186-192, 5 từ mới 270-280/297, video cử động thường ra từ 4/210. docs/evidence/round6_2026_12_10/replay_owner_thresholds.json"
+  },
+  "input": {
+    "name": "input",
+    "shape": [
+      "batch",
+      30,
+      317
+    ],
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      "batch",
+      17
+    ]
+  },
+  "labels": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "K13",
+    "K14",
+    "K15",
+    "K16",
+    "K17",
+    "UNKNOWN"
+  ],
+  "meanings": {
+    "K01": "Tôi",
+    "K02": "Giúp đỡ",
+    "K03": "Cấp cứu",
+    "K04": "Nguy hiểm",
+    "K05": "Gọi điện",
+    "K06": "Chảy máu",
+    "K07": "Bác sĩ",
+    "K09": "Đau mắt",
+    "K10": "Đau bụng",
+    "K11": "Ốm đau",
+    "K12": "Khó thở",
+    "K13": "Nôn ói",
+    "K14": "Ho",
+    "K15": "Tiêu chảy",
+    "K16": "Sổ mũi",
+    "K17": "Mệt mỏi"
+  },
+  "features": "server/recognition/pose_a6.py (port của round6_2026_12_10/features_a6.py; tests/test_pose_a6.py)",
+  "pose_task": {
+    "file": "mediapipe/pose_landmarker_lite.task",
+    "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+  },
+  "canonical_right_hand": "hand_policy.canonical() ngoài ONNX; Pose lật theo",
+  "parity": {
+    "real_windows": 375,
+    "real_videos": 15,
+    "flipped": 31,
+    "real_max_abs_prob_error": 4.470348358154297e-07,
+    "real_label_agreement": 1.0,
+    "tensor_samples": 3000,
+    "tensor_max_abs_prob_error": 3.5762786865234375e-07,
+    "tensor_label_agreement": 1.0,
+    "tensor_train_accuracy_torch": 1.0,
+    "pass": true
+  },
+  "source_metadata_sha256": "3ada765dc3570025d92091fb51de9ad46d12de985bd1d7c7675d5ad6b50fe615"
+}

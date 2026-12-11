@@ -16,7 +16,7 @@ from tests.test_language import Job, Writer, reply
 from yanshee_client.ui import describe_history, describe_source
 
 TEXTS = load_classifier(MODELS_PATH, DEFAULTS["model"]).texts
-CODE = {text: label for label, text in TEXTS.items()}
+CODE = {text: label for label, text in MEANINGS.items()}  # mọi từ, gồm 5 từ của k16_a6
 
 
 def words(*texts):
@@ -30,7 +30,20 @@ class RenderTest(unittest.TestCase):
     def test_meanings_match_every_k12_model(self):
         for name, spec in MODELS.items():
             if spec.composes:
-                self.assertEqual(load_classifier(MODELS_PATH, name).texts, MEANINGS, name)
+                texts = load_classifier(MODELS_PATH, name).texts
+                self.assertLessEqual(texts.items(), MEANINGS.items(), name)
+        self.assertEqual(set(load_classifier(MODELS_PATH, "k12_a5").texts), {"K%02d" % n for n in range(1, 13)})
+        self.assertEqual(set(load_classifier(MODELS_PATH, "k16_a6").texts),
+                         {"K%02d" % n for n in range(1, 18)} - {"K08"})
+
+    def test_five_new_symptoms_of_round_6(self):
+        # Chủ dự án duyệt 11-12-2026; Mệt mỏi nói là "thấy mệt".
+        for text, expected in {"Nôn ói": "Tôi bị nôn ói.", "Ho": "Tôi bị ho.", "Tiêu chảy": "Tôi bị tiêu chảy.",
+                               "Sổ mũi": "Tôi bị sổ mũi.", "Mệt mỏi": "Tôi thấy mệt."}.items():
+            self.check(expected, text)
+        self.check("Tôi bị ho và sổ mũi.", "Ho", "Sổ mũi")
+        self.check("Tôi bị nôn ói, cần được cấp cứu.", "Nôn ói", "Cấp cứu")
+        self.check("Tôi bị tiêu chảy và thấy mệt, cần giúp đỡ.", "Tôi", "Tiêu chảy", "Mệt mỏi", "Giúp đỡ")
 
     def test_symptoms_and_needs_are_said_as_toi_even_without_signing_toi(self):
         # Chủ dự án 08-12-2026: người ký nói về chính mình; từ "Tôi" còn hay bị nhận sai.
@@ -83,7 +96,11 @@ class RenderTest(unittest.TestCase):
 
     def test_common_sentences_are_prepared_for_speech(self):
         sentences = common_sentences()
-        self.assertEqual((len(sentences), len(set(sentences))), (17, 17))
+        self.assertEqual((len(sentences), len(set(sentences))), (32, 32))
+        a5 = common_sentences(load_classifier(MODELS_PATH, "k12_a5").texts)
+        self.assertEqual((len(a5), len(set(a5))), (17, 17))  # A5 không tạo sẵn câu cho từ nó không nhận được
+        self.assertNotIn("Tôi bị ho.", a5)
+        self.assertIn("Tôi thấy mệt, cần được cấp cứu.", sentences)
         self.assertIn("Tôi cần giúp đỡ.", sentences)
         self.assertIn("Tôi đang chảy máu, cần được cấp cứu.", sentences)
         self.assertIn("Tôi bị ốm.", sentences)

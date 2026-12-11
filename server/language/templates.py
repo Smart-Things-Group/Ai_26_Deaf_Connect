@@ -4,22 +4,31 @@ Nguyên tắc: không đổi thứ tự và không bỏ từ khác nhau. Câu tr
 không ký "Tôi" (quyết định chủ dự án 08-12-2026: người ký đang nói về chính mình; từ "Tôi" còn hay bị nhận sai).
 """
 
-# Nghĩa mà các mẫu dưới đây dựa vào; tests/test_templates.py kiểm tra nghĩa này khớp mọi model K12.
+# Nghĩa mà các mẫu dưới đây dựa vào; tests/test_templates.py kiểm tra nghĩa của mọi model ghép câu đều nằm trong đây.
+# K13–K17 chỉ có ở model k16_a6 (vòng 6); k16_a6 không có K08. Mẫu chỉ dùng từ mà model đang chạy nhận được.
 MEANINGS = {
     "K01": "Tôi", "K02": "Giúp đỡ", "K03": "Cấp cứu", "K04": "Nguy hiểm", "K05": "Gọi điện", "K06": "Chảy máu",
     "K07": "Bác sĩ", "K08": "Chữ viết", "K09": "Đau mắt", "K10": "Đau bụng", "K11": "Ốm đau", "K12": "Khó thở",
+    "K13": "Nôn ói", "K14": "Ho", "K15": "Tiêu chảy", "K16": "Sổ mũi", "K17": "Mệt mỏi",
 }
 ME = "K01"
 # Cách nói: động từ đầu tiên ("bị", "đang") được dùng chung cho các triệu chứng liền nhau có cùng động từ.
-STATES = {"K06": "đang chảy máu", "K09": "bị đau mắt", "K10": "bị đau bụng", "K11": "bị ốm", "K12": "bị khó thở"}
+# K13–K17: chủ dự án duyệt 11-12-2026 (Mệt mỏi nói là "thấy mệt").
+STATES = {"K06": "đang chảy máu", "K09": "bị đau mắt", "K10": "bị đau bụng", "K11": "bị ốm", "K12": "bị khó thở",
+          "K13": "bị nôn ói", "K14": "bị ho", "K15": "bị tiêu chảy", "K16": "bị sổ mũi", "K17": "thấy mệt"}
 NEEDS = {"K02": "cần giúp đỡ", "K03": "cần được cấp cứu"}
 
 # Phần chữ phải có trong câu Gemini cho mỗi từ; các từ khác dùng nguyên chữ của từ.
-KEY_PARTS = {"K02": "giúp", "K05": "gọi", "K08": "chữ", "K11": "ốm"}
+KEY_PARTS = {"K02": "giúp", "K05": "gọi", "K08": "chữ", "K11": "ốm", "K13": "nôn", "K17": "mệt"}
 
-# Đưa vào prompt Gemini cho các cụm không khớp mẫu.
-WORDING = ", ".join('"%s" = "%s"' % (MEANINGS[label], wording)
-                    for label, wording in list(STATES.items()) + list(NEEDS.items()))
+def wording(labels=None):
+    """Cách nói đã duyệt, đưa vào prompt Gemini; labels: chỉ các từ model đang chạy nhận được."""
+    return ", ".join('"%s" = "%s"' % (MEANINGS[label], text) for label, text in list(STATES.items()) + list(NEEDS.items())
+                     if labels is None or label in labels)
+
+
+# Đưa vào prompt Gemini (chế độ strict) cho các cụm không khớp mẫu.
+WORDING = wording()
 
 
 def implies_me(labels):
@@ -42,10 +51,12 @@ def render(words):
     return sentence
 
 
-def common_sentences():
-    """Câu một từ và "triệu chứng + nhu cầu", để tạo sẵn tiếng."""
-    singles = [[label] for label in list(STATES) + list(NEEDS)]
-    pairs = [[state, need] for state in STATES for need in NEEDS]
+def common_sentences(labels=None):
+    """Câu một từ và "triệu chứng + nhu cầu", để tạo sẵn tiếng; labels: chỉ các từ model đang chạy nhận được."""
+    states = [label for label in STATES if labels is None or label in labels]
+    needs = [label for label in NEEDS if labels is None or label in labels]
+    singles = [[label] for label in states + needs]
+    pairs = [[state, need] for state in states for need in needs]
     return [_sentence(labels) for labels in singles + pairs]
 
 

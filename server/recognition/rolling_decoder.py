@@ -79,6 +79,10 @@ SCANNERS = {"v11": LOCKED, "v11_hands80": V11_HANDS80, "v11_class": V11_CLASS}
 # sai từ 31 -> 21, video cử động thường ra từ 23 -> 1/840.
 # Model k12_a5 đọc ngưỡng từ metadata đã khoá hash và test so khớp với hằng số này.
 A5_THRESHOLDS = tuple(("K%02d" % n, .7) for n in range(1, 13))
+# k16_a6 (vòng 6): chủ dự án 11-12-2026 đặt Nguy hiểm (K04) 0,8 và 15 từ còn lại 0,7, thay ngưỡng riêng chọn trên
+# 11 người. Chấm lại bản ghi vòng 6: vẫn đạt cả 7 tiêu chí (docs/evidence/round6_2026_12_10/replay_owner_thresholds.json).
+# Model đọc ngưỡng từ metadata đã khoá hash; test so khớp với hằng số này.
+A6_THRESHOLDS = tuple(("K%02d" % n, .8 if n == 4 else .7) for n in range(1, 18) if n != 8)
 
 
 def to_training_view(values, width, height):

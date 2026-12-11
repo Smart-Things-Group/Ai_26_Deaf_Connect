@@ -42,11 +42,19 @@ class ModelSpec:
     resample: Callable
     hand_rules: bool = False  # True: model bắt buộc có canonical() và chấm hai chiều ngoài ONNX
     rolling: bool = False     # True: model phải chạy cùng bộ quét cửa sổ (rolling_decoder.py)
-    pose: bool = False        # True: đầu vào là đặc trưng A5 (tay + Pose, pose_a5.py), ngưỡng riêng trong metadata
+    pose: bool = False        # True: đầu vào là đặc trưng tay + Pose (pose_a5.py/pose_a6.py), ngưỡng riêng trong metadata
     input_size: int = 126
+    features: str = "pose_a5"  # module đặc trưng khi pose=True: pose_a5 (197 số) hoặc pose_a6 (317 số)
 
 
 MODELS = {
+    # Vòng 6 (16 từ, train trên 11 người), chủ dự án duyệt đưa vào server 11-12-2026; chỉ chạy khi chọn --model k16_a6.
+    # Kết quả: docs/evidence/round6_2026_12_10/result.md. Không có K08 (Chữ viết).
+    "k16_a6": ModelSpec(
+        "k16_a6.onnx", "28e3e1fe366e9b034131112324f5cc5d71785b89c4c6641e55d25f1ec12cf2db",
+        "candidate_metadata.json", "13bb3779eea42dac594ca7e81cda6a90463049c280a4697ef236a651dd4eecfd",
+        "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True, rolling=True, pose=True, input_size=317,
+        features="pose_a6"),
     # Bản chính thức từ 07-12-2026 (chủ dự án quyết định). Kết quả: docs/evidence/v12_round5_2026_12_07/result.md.
     "k12_a5": ModelSpec(
         "k12_a5.onnx", "97736ebcda30bc9e1d30b9031bd3d5ba7435948769660edd7e6d03adbc2ca401",
@@ -142,8 +150,8 @@ class Classifier:
             from .rolling_decoder import DecoderConfig
 
             # Không lật để chấm lần hai khi ký hai tay (v12_round3 criteria); chỉ canonical().
-            if meta["selected"]["two_pass"] is not False or meta["input"]["shape"] != [1, 30, spec.input_size]:
-                raise HandoffError("%s: unexpected A5 metadata" % self._folder.name)
+            if meta["selected"]["two_pass"] is not False or meta["input"]["shape"][1:] != [30, spec.input_size]:
+                raise HandoffError("%s: unexpected pose-model metadata" % self._folder.name)
             thresholds = meta["selected"]["class_thresholds"]
             self.decoder_config = DecoderConfig(class_thresholds=tuple((k, float(thresholds[k])) for k in sorted(thresholds)),
                                                 name=self._folder.name)
@@ -182,7 +190,10 @@ class Classifier:
 
     def _pose_probabilities(self, tensor, window):
         """Một cửa sổ của bộ quét: [(t, tay, thấy tay, Pose (33, 5))]. None khi không thấy vai (bỏ cửa sổ)."""
-        from .pose_a5 import window_features
+        if self._spec.features == "pose_a6":
+            from .pose_a6 import window_features
+        else:
+            from .pose_a5 import window_features
 
         x = np.asarray(tensor, np.float32)
         hands = canonical(x)

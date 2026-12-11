@@ -1,0 +1,121 @@
+{
+  "status": "CANDIDATE_NOT_DEPLOYED",
+  "note": "Chưa đưa vào server; A5 (k12_a5) vẫn là bản chính thức. Cần duyệt riêng để tích hợp server/câu mẫu/giao diện.",
+  "evidence": "jetson/docs/evidence/round6_2026_12_10 (criteria.md khoá 10-12; result.md: A6 ĐẠT offline, lồng nhau theo người)",
+  "train": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "U-A",
+    "U-B",
+    "U-C"
+  ],
+  "independent_test": null,
+  "checkpoint_sha256": "456a7cdda12cfe9809553fc748d04f06808f5d7ca1403df3b30bf57b2ba0a3e0",
+  "train_accuracy": 1.0,
+  "selected": {
+    "arm": "A6",
+    "two_pass": false,
+    "two_hand_mirror": false,
+    "class_thresholds": {
+      "K01": 0.5,
+      "K02": 0.4,
+      "K03": 0.7,
+      "K04": 0.8,
+      "K05": 0.6,
+      "K06": 0.5,
+      "K07": 0.7,
+      "K09": 0.4,
+      "K10": 0.7,
+      "K11": 0.4,
+      "K12": 0.5,
+      "K13": 0.5,
+      "K14": 0.4,
+      "K15": 0.6,
+      "K16": 0.4,
+      "K17": 0.7
+    },
+    "threshold_selection": "quy trình vòng 2 mục 2-3 trên cả 11 người (result.json chosen.A6.ALL)",
+    "decoder": "rolling_decoder LOCKED trừ class_thresholds (STEP .15 s, LENGTHS .4-2.0 s, mean)"
+  },
+  "input": {
+    "name": "input",
+    "shape": [
+      "batch",
+      30,
+      317
+    ],
+    "dtype": "float32"
+  },
+  "output": {
+    "name": "logits",
+    "shape": [
+      "batch",
+      17
+    ]
+  },
+  "labels": [
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "K13",
+    "K14",
+    "K15",
+    "K16",
+    "K17",
+    "UNKNOWN"
+  ],
+  "meanings": [
+    "Tôi",
+    "Giúp đỡ",
+    "Cấp cứu",
+    "Nguy hiểm",
+    "Gọi điện",
+    "Chảy máu",
+    "Bác sĩ",
+    "Đau mắt",
+    "Đau bụng",
+    "Ốm đau",
+    "Khó thở",
+    "Nôn ói",
+    "Ho",
+    "Tiêu chảy",
+    "Sổ mũi",
+    "Mệt mỏi",
+    "UNKNOWN"
+  ],
+  "features": "round6_2026_12_10/features_a6.py: features_a5 (197) + 5 đầu ngón × 6 mốc, khoảng cách (chặn 3,0) và mức chạm max(0, 1 - d/0,25), mỗi tay",
+  "pose_task": {
+    "file": "mediapipe/pose_landmarker_lite.task",
+    "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+  },
+  "canonical_right_hand": "hand_policy.canonical() ngoài ONNX; Pose lật theo",
+  "parity": {
+    "real_windows": 375,
+    "real_videos": 15,
+    "flipped": 31,
+    "real_max_abs_prob_error": 4.470348358154297e-07,
+    "real_label_agreement": 1.0,
+    "tensor_samples": 3000,
+    "tensor_max_abs_prob_error": 3.5762786865234375e-07,
+    "tensor_label_agreement": 1.0,
+    "tensor_train_accuracy_torch": 1.0,
+    "pass": true
+  }
+}
