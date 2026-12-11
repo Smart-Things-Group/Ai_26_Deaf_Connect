@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11c";
+var WEB_BUILD = "2026-12-11d";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -878,13 +878,12 @@ function browserSpeak(text) {
   setChatStatus("Đang phát bằng giọng đọc của máy.");
   return true;
 }
-// Màn Ký hiệu với camera điện thoại (8443, chủ dự án 11-12): câu đã phiên dịch được đọc ngay khi về, lần lượt từng câu.
-// Chế độ webcam Jetson (8090) không đổi. iPhone chỉ cho phát tiếng sau một lần chạm: unlockSignAudio chạy lúc bấm Ký hiệu
-// và mở sẵn một trình phát dùng lại cho mọi câu.
+// Màn Ký hiệu, mọi thiết bị và mọi chế độ camera (chủ dự án 11-12): câu đã phiên dịch được đọc ngay khi về, lần lượt
+// từng câu. App WebView đọc bằng giọng Android như nút Phát; còn lại dùng giọng server. Trình duyệt (nhất là iPhone) chỉ
+// cho phát tiếng sau một lần chạm: unlockSignAudio chạy lúc bấm Ký hiệu và mở sẵn một trình phát dùng lại cho mọi câu.
 var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 var signPlayer = null, signQueue = [], signSpeaking = false;
 function unlockSignAudio() {
-  if (!PHONE_MODE) return;
   if (!signPlayer) signPlayer = new Audio();
   signPlayer.muted = true; signPlayer.src = SILENT_WAV;
   var p = signPlayer.play(); if (p && p.catch) p.catch(function () {});
@@ -893,7 +892,9 @@ function unlockSignAudio() {
   }
 }
 function speakSign(text) {
-  if (!PHONE_MODE || !text) return;
+  if (!text) return;
+  var bridge = window.DeafSpeech;
+  if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) { bridge.speak(text); return; }
   signQueue.push(text);
   if (!signSpeaking) nextSignSpeech();
 }

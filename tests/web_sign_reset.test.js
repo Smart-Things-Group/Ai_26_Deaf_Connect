@@ -38,6 +38,7 @@ function run(saved) {
   const stateQueue = [];
   let lastState = { session: "s1", connected: true, frame_age_ms: 10, events: [], phrases: [] };
   const storage = Object.assign({}, saved || {});
+  const spoken = [];
   const document = {
     readyState: "complete", activeElement: null,
     getElementById: get,
@@ -47,7 +48,9 @@ function run(saved) {
     addEventListener() {},
   };
   const window = { addEventListener() {}, DcvSignReview: { removeLastSign: (p) => p } };
+  function Audio() { this.play = () => Promise.resolve(); }
   const ctx = {
+    Audio, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
     location: { search: "", hash: "", hostname: "127.0.0.1" },
     navigator: {}, performance: { now: () => Date.now() },
@@ -55,7 +58,11 @@ function run(saved) {
     // sleep() của app dùng setTimeout: chờ ngắn thì chạy ngay ở lượt sau; hẹn giờ dài (xả câu cuối) bỏ qua.
     setTimeout: (fn, ms) => { if (ms <= 5000) setImmediate(fn); return 1; }, clearTimeout() {},
     setInterval: () => 0, clearInterval() {}, confirm: () => true, alert() {},
-    fetch: async (url) => {
+    fetch: async (url, opts) => {
+      if (String(url) === "/v1/voice/say") {
+        spoken.push(JSON.parse(opts.body).text);
+        return { ok: true, status: 200, headers: { get: () => "edge" }, blob: async () => ({}) };
+      }
       if (String(url).indexOf("/web/config.json") === 0) return { ok: true, status: 200, json: async () => ({ token: "t" }) };
       if (String(url).indexOf("/web/state") === 0) {
         // Hết hàng đợi: server lặp lại trạng thái gần nhất, không có sự kiện mới.
@@ -69,7 +76,7 @@ function run(saved) {
   ctx.window.document = document;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(WEB, "app.js"), "utf8"), ctx);
-  return { get, push: (s) => stateQueue.push(s), storage };
+  return { get, push: (s) => stateQueue.push(s), storage, spoken };
 }
 
 const tick = (n) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : setImmediate(f)); f(); });
@@ -88,6 +95,7 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   // Dòng từ chỉ giữ cụm đang ký: cụm 1 đã thành câu nên không còn dồn ở dòng từ (chủ dự án 11-12).
   assert.strictEqual(app.get("words").text, "Nguy hiểm", "dòng từ phải chỉ có cụm đang ký, đang là: " + app.get("words").text);
   assert.strictEqual(app.get("sentence").textContent, "Đau bụng.");
+  assert.deepStrictEqual(app.spoken, ["Đau bụng."], "câu phiên dịch phải được đọc ngay trên màn Ký hiệu (cả webcam Jetson)");
 
   app.get("toggle").dispatch("click");          // VỀ HỘI THOẠI
   await tick(5);
