@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11b";
+var WEB_BUILD = "2026-12-11c";
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -410,6 +410,7 @@ function accept(item, ageS) {
     remember(finished, key, SEEN_SIZE);
   }
   addHistory(item.text, item.source, item.words || [], !!item.incomplete, item.ai_corrections || [], item.ai_confidence || "");
+  if (signCaptureActive) speakSign(item.text);
   if (signCaptureActive) {
     signDraftParts.push({ id: item.event_id, text: item.text, words: Array.isArray(item.words) ? item.words.slice() : [] });
     if (currentPage === "conversation") {
@@ -877,6 +878,53 @@ function browserSpeak(text) {
   setChatStatus("Đang phát bằng giọng đọc của máy.");
   return true;
 }
+// Màn Ký hiệu với camera điện thoại (8443, chủ dự án 11-12): câu đã phiên dịch được đọc ngay khi về, lần lượt từng câu.
+// Chế độ webcam Jetson (8090) không đổi. iPhone chỉ cho phát tiếng sau một lần chạm: unlockSignAudio chạy lúc bấm Ký hiệu
+// và mở sẵn một trình phát dùng lại cho mọi câu.
+var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+var signPlayer = null, signQueue = [], signSpeaking = false;
+function unlockSignAudio() {
+  if (!PHONE_MODE) return;
+  if (!signPlayer) signPlayer = new Audio();
+  signPlayer.muted = true; signPlayer.src = SILENT_WAV;
+  var p = signPlayer.play(); if (p && p.catch) p.catch(function () {});
+  if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+    try { window.speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {}
+  }
+}
+function speakSign(text) {
+  if (!PHONE_MODE || !text) return;
+  signQueue.push(text);
+  if (!signSpeaking) nextSignSpeech();
+}
+function nextSignSpeech() {
+  var text = signQueue.shift();
+  if (!text) { signSpeaking = false; return; }
+  signSpeaking = true;
+  var finished = false, url = null;
+  function next() { if (finished) return; finished = true; if (url) URL.revokeObjectURL(url); nextSignSpeech(); }
+  fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+    body: JSON.stringify({ text: text }) }).then(function (response) {
+    if (!response.ok) throw new Error("voice_" + response.status);
+    voiceName = response.headers.get("X-Voice") || "edge";
+    return response.blob();
+  }).then(function (blob) {
+    url = URL.createObjectURL(blob);
+    var player = signPlayer || (signPlayer = new Audio());
+    player.muted = false;
+    player.onended = next; player.onerror = next;
+    player.src = url;
+    return player.play();
+  }).then(showVoiceNote).catch(function () {
+    // Server không đọc được hoặc trình duyệt chặn: thử giọng đọc của máy, không được thì bỏ qua câu này.
+    var synth = window.speechSynthesis;
+    var voice = synth && synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0];
+    if (!voice || !window.SpeechSynthesisUtterance) { next(); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "vi-VN"; u.voice = voice; u.onend = next; u.onerror = next;
+    synth.speak(u);
+  });
+}
 function speakText(text) {
   if (!text) return;
   if (micRequested || micStopping) { setChatStatus("Hãy dừng Mic trước khi phát để tránh thu lại tiếng."); return; }
@@ -1147,6 +1195,7 @@ $("remove-last-sign").addEventListener("click", function () {
 $("open-sign").addEventListener("click", function () {
   stopMic(); composing = false; renderConversation();
   clearTimeout(signDrainTimer); signDraftParts = []; pendingSign = null; signCaptureActive = true;
+  unlockSignAudio();          // trong lúc chạm: iPhone mới cho phát tiếng câu ký về sau
   clearSignScreen();
   showPage("sign");
   if (!running) start();
