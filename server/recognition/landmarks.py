@@ -82,6 +82,9 @@ class HandTracker:
 
         self._mp = mp
         self.shape = FRAME_SHAPE  # (cao, rộng) của ảnh gần nhất, để đổi toạ độ đúng khung
+        self.overlay_hands = []
+        self.overlay_pose = []
+        self.overlay_pose_at = -1
         vision = mp.tasks.vision
         # Truyền bytes: MediaPipe trên Windows có thể không mở được đường dẫn có dấu.
         with open(task_path, "rb") as stream:
@@ -96,7 +99,18 @@ class HandTracker:
         ))
 
     def track(self, jpeg, timestamp_ms):
-        return features(self._landmarker.detect_for_video(self._decode(jpeg), timestamp_ms))
+        return self._hands(self._decode(jpeg), timestamp_ms)
+
+    def _hands(self, image, timestamp_ms):
+        result = self._landmarker.detect_for_video(image, timestamp_ms)
+        self.overlay_hands = [[[float(p.x), float(p.y)] for p in hand]
+                              for hand in result.hand_landmarks if len(hand) == 21]
+        return features(result)
+
+    def overlay(self, timestamp_ms):
+        height, width = self.shape
+        return {"width": width, "height": height, "hands": self.overlay_hands,
+                "pose": self.overlay_pose if 0 <= timestamp_ms - self.overlay_pose_at <= 250 else []}
 
     def _decode(self, jpeg):
         rgb = decode_rgb(jpeg)
@@ -151,7 +165,7 @@ class HandPoseTracker(HandTracker):
         if self._wanted == timestamp_ms:
             self._pending = (timestamp_ms, self._worker.submit(self._detect, image, timestamp_ms))
         self._wanted = None
-        return features(self._landmarker.detect_for_video(image, timestamp_ms))
+        return self._hands(image, timestamp_ms)
 
     def _detect(self, image, timestamp_ms):
         return pose_values(self._pose.detect_for_video(image, timestamp_ms))
@@ -159,10 +173,15 @@ class HandPoseTracker(HandTracker):
     def pose(self, timestamp_ms):
         pending, self._pending = self._pending, None
         if pending is not None and pending[0] == timestamp_ms:
-            return pending[1].result()
-        if self._image is None:
-            return np.zeros((33, 5), np.float32)
-        return self._worker.submit(self._detect, self._image, timestamp_ms).result()
+            values = pending[1].result()
+        elif self._image is None:
+            values = np.zeros((33, 5), np.float32)
+        else:
+            values = self._worker.submit(self._detect, self._image, timestamp_ms).result()
+        self.overlay_pose = [[float(p[0]), float(p[1])] if p[3] >= .5 and p[4] >= .5
+                             else None for p in values]
+        self.overlay_pose_at = timestamp_ms
+        return values
 
     def close(self):
         try:

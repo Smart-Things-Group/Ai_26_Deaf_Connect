@@ -98,6 +98,8 @@ class _Session:
     counter: int = 0
     phase: str = "waiting_frame"
     hands_visible: bool = False
+    skeleton: dict | None = None
+    skeleton_received: float = 0.0
     phrases: list = field(default_factory=list)  # các cụm chưa thành câu
     camera_rate: _Rate = field(default_factory=_Rate)     # ảnh camera gửi tới
     processed_rate: _Rate = field(default_factory=_Rate)  # ảnh đã qua nhận diện
@@ -187,7 +189,14 @@ class Hub:
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
             return {"events": events, "phase": session.phase, "hands_visible": session.hands_visible,
-                    "phrases": session.phrases, **self._rates(session, now)}
+                    "phrases": session.phrases, "skeleton": self._skeleton(session, now), **self._rates(session, now)}
+
+    @staticmethod
+    def _skeleton(session, now):
+        age_ms = int((now - session.skeleton_received) * 1000)
+        if session.skeleton is None or age_ms > 500:
+            return None
+        return dict(session.skeleton, age_ms=max(0, age_ms))
 
     @staticmethod
     def _rates(session, now):
@@ -204,7 +213,7 @@ class Hub:
             if session is None:
                 return {"session": None, "events": [], "phase": "waiting_frame", "hands_visible": False,
                         "phrases": [], "connected": False, "camera_fps": 0.0, "processed_fps": 0.0,
-                        "sign_count": sign_count}
+                        "sign_count": sign_count, "skeleton": None}
             events = [dict(event, age_ms=int((now - created) * 1000))
                       for created, event in session.events if event["cursor"] > after]
             last = self._last_frame_at
@@ -212,7 +221,7 @@ class Hub:
                     "hands_visible": session.hands_visible, "phrases": list(session.phrases),
                     "connected": now - session.last_contact < self._session_timeout_s,
                     "frame_age_ms": None if last is None else int((now - last) * 1000),
-                    "sign_count": sign_count, **self._rates(session, now)}
+                    "sign_count": sign_count, "skeleton": self._skeleton(session, now), **self._rates(session, now)}
 
     def latest_frame(self, after_seq=-1, timeout=1.0):
         """Ảnh JPEG mới nhất (để xem trước), chờ tối đa timeout nếu chưa có ảnh mới hơn after_seq."""
@@ -290,6 +299,10 @@ class Hub:
                 last_received = received
                 segments = recognizer.segments_started
                 outcome = recognizer.process(jpeg, at)
+                skeleton = recognizer.overlay(at)
+                with self._condition:
+                    session.skeleton = dict(skeleton, frame_seq=seq) if skeleton else None
+                    session.skeleton_received = received
                 trace("frame", session=session.id, frame=seq, source_ms=at, received_ms=now_ms(received),
                       started_ms=now_ms(started), left=recognizer.hands[0], right=recognizer.hands[1],
                       motion=recognizer.last_motion, evidence=recognizer.evidence, phase=recognizer.phase,
@@ -304,6 +317,8 @@ class Hub:
                     outcome = self._finish(recognizer, outcome, received)
                 self._publish(session, recognizer, outcome, composer)
             except BadFrame as exc:
+                with self._condition:
+                    session.skeleton = None
                 trace("frame_unused", session=session.id, frame=seq, source_ms=at, reason="bad_frame")
                 log.warning("bad_frame at_ms=%d reason=%s", at, exc)
             except Exception:
@@ -313,6 +328,7 @@ class Hub:
                 if composer:
                     composer.interrupt()
                 with self._condition:
+                    session.skeleton = None
                     session.phase = "processing_error"
             finally:
                 self._finish_sentences(current, recognizer, composer)

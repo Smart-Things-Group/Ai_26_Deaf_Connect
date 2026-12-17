@@ -116,6 +116,7 @@ window.addEventListener("unhandledrejection", function (e) {
     <div class="camera">
       <video id="video" autoplay muted playsinline></video>
       <img id="preview" alt="Hình camera">
+      <canvas id="skeleton" aria-hidden="true"></canvas>
       <div id="video-empty" class="camera-empty">Đang mở camera…</div>
       <!-- Hệ thống đã sẵn sàng ghi nhận chưa: chấm màu + chữ, luôn ở góc trên camera. -->
       <div class="camera-top">
@@ -164,6 +165,7 @@ window.addEventListener("unhandledrejection", function (e) {
 </div>
 <canvas id="canvas" width="640" height="480" hidden></canvas>
 <script src="/web/sign_review.js"></script>
+<script src="/web/skeleton.js"></script>
 <script src="/web/app.js"></script>
 <script>
 if (!window.__dcvReady) {

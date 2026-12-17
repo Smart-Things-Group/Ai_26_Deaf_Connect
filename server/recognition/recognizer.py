@@ -35,6 +35,10 @@ class Recognizer:
     def last_motion(self):
         return self._segmenter.motion
 
+    def overlay(self, at):
+        snapshot = getattr(self._tracker, "overlay", None)
+        return snapshot(at) if snapshot else None
+
     @property
     def evidence(self):
         return self._segmenter.state

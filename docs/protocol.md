@@ -15,6 +15,12 @@ Trừ `/v1/health`, mọi yêu cầu phải có `Authorization: Bearer <token>`.
 | `DELETE /v1/sessions/{id}` | 200, giải phóng phiên khi client thoát |
 | `GET /v1/audio/{id}.mp3`, lấy đường dẫn từ sự kiện | 200 `audio/mpeg`; 503 nếu đang tạo; 404 nếu không có hoặc không tạo được |
 
+## Khung xương xem trước (17-12-2026)
+
+Trạng thái `/web/state` và phản hồi `/events`/`frames` có thêm `skeleton`: `null` khi chưa có dữ liệu hoặc ảnh đã quá 500 ms, còn lại là `{width, height, frame_seq, age_ms, hands, pose}`. `width/height` là kích thước ảnh gửi vào server; tọa độ chuẩn hóa `[x,y]` chưa lật gương, chưa đổi sang khung train. `hands` chứa tối đa hai danh sách 21 điểm; `pose` chứa 33 điểm hoặc `null` ở điểm không đủ visibility/presence 0,5, hoặc `[]` nếu model không có Pose/không có Pose mới trong 250 ms. Pose tái sử dụng nhịp lấy mẫu nhận diện; không thêm lần suy luận. `age_ms` tính từ lúc server nhận ảnh, client trừ thêm thời gian truyền trước khi đặt hạn xóa. `frame_seq` xác định ảnh được xử lý, không phải số thứ tự MJPEG; hai luồng không bảo đảm đồng bộ từng ảnh.
+
+Khung xương tách theo phiên và tuân theo quyền truy cập sẵn có của trạng thái/ảnh xem trước; `/web/state` vẫn chỉ xem phiên USB. Không lưu điểm ra đĩa hoặc trace. Client cũ có thể bỏ qua trường mới.
+
 ## Gửi ảnh
 
 JPEG 640×480 từ webcam ngang hoặc 480×640 từ điện thoại dọc, tối đa 1.000.000 byte, không lật gương.

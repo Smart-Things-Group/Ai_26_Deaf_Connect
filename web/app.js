@@ -4,7 +4,16 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-11g";
+var WEB_BUILD = "2026-12-17-skeleton";
+var skeleton = window.SignSkeleton ? window.SignSkeleton.create(document.getElementById("skeleton"), function () {
+  var media = $(CLIENT_MODE ? "preview" : "video");
+  if (!running || currentPage !== "sign" || linkProblem || cameraSwitch || !media.classList.contains("on")) return null;
+  var w = CLIENT_MODE ? media.naturalWidth : media.videoWidth;
+  var h = CLIENT_MODE ? media.naturalHeight : media.videoHeight;
+  if (!w || !h) return null;
+  return { width: media.clientWidth, height: media.clientHeight, sourceWidth: w, sourceHeight: h,
+    cropped: !CLIENT_MODE, mirrored: CLIENT_MODE || !media.classList.contains("rear") };
+}) : { clear: function () {}, update: function () {} };
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
 var FINISH_S = 5;           // bấm Về hội thoại khi cụm còn đang nhận: camera chạy tiếp tối đa 5 s để server đóng cụm bình thường
@@ -52,6 +61,7 @@ function showReady(info) {
 }
 // Lỗi kết nối hoặc camera: nhãn đỏ, câu hướng dẫn nói cách sửa.
 function showProblem(label, guidance) {
+  skeleton.clear();
   linkProblem = ["off", label, guidance];
   showReady(linkProblem);
 }
@@ -183,6 +193,7 @@ function cameraToast(text) {
 }
 // Đổi camera trước/sau. Không đổi được thì báo lý do và giữ camera cũ.
 async function switchCamera() {
+  skeleton.clear();
   if (cameraSwitch) return;
   if (CLIENT_MODE) {
     cameraToast("Đang dùng webcam gắn với máy Jetson nên không đổi camera trước/sau được. "
@@ -217,6 +228,7 @@ async function switchCamera() {
 }
 
 function closeCamera() {
+  skeleton.clear();
   stopProducer();
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   stream = null;
@@ -362,6 +374,7 @@ async function loop(id) {
 }
 
 function handleState(state, roundTrip, session) {
+  skeleton.update(state.skeleton, roundTrip * 1000);
   session = session || sessionId;
   if (running && !leaving) {
     showReady(linkProblem || readyFor(state.phase, state.hands_visible));
@@ -1084,7 +1097,7 @@ async function watchLoop(id) {
       }
       showFps(state);
       if (state.session) handleState(state, (now() - sent) / 1000, state.session);
-      else render();
+      else { skeleton.clear(); render(); }
       backoff = 200;
       await sleep(100);
     } catch (err) {
@@ -1312,6 +1325,7 @@ async function leaveSign() {
   backToConversation();
 }
 function backToConversation() {
+  skeleton.clear();
   if (signDraftParts.length) {
     pendingSign = { id: signDraftParts.map(function (x) { return x.id; }).join("|"),
       parts: signDraftParts.slice(), text: signDraftParts.map(function (x) { return x.text; }).join(" ") };
