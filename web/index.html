@@ -34,6 +34,10 @@ window.addEventListener("unhandledrejection", function (e) {
       <button id="home-quick" type="button">▤ &nbsp; Câu nhanh<small>Chọn hoặc tạo câu riêng</small></button>
       <button id="home-history" type="button">◷ &nbsp; Lịch sử<small>Xem phiên đã lưu</small></button>
     </div>
+    <div id="home-extras" class="home-shortcuts" hidden>
+      <button id="home-symptoms" type="button">✚ &nbsp; Mô tả triệu chứng<small>Chạm vào hình, không cần ký hay gõ chữ</small></button>
+      <button id="home-avatar" type="button">☝ &nbsp; Chữ → Ký hiệu<small>Nhập câu, nhân vật 3D ký lại</small></button>
+    </div>
     <p id="diag" class="diag">Đang tải trang…</p>
   </div>
 </main>
@@ -56,6 +60,7 @@ window.addEventListener("unhandledrejection", function (e) {
       <div id="latest-actions" class="latest-actions" hidden>
         <button id="play-latest" type="button">Phát</button>
         <button id="show-opposite" type="button">Đối diện</button>
+        <button id="show-signs" type="button" hidden>Xem ký hiệu</button>
       </div>
       <small id="nova-disclosure" class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
       <div id="sign-review-actions" class="sign-review-actions" hidden>
@@ -101,6 +106,32 @@ window.addEventListener("unhandledrejection", function (e) {
 <main id="presenter-page" class="page" hidden>
   <header class="conversation-head"><button id="presenter-back" class="head-button" type="button" aria-label="Về hội thoại">←</button><div><h1>Chế độ đối diện</h1></div></header>
   <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small><button id="presenter-play" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
+</main>
+
+<main id="avatar-page" class="page" hidden>
+  <header class="conversation-head"><button id="avatar-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Chữ → Ký hiệu</h1><p>Bản thử nghiệm · 16 ký hiệu</p></div></header>
+  <div class="avatar-body">
+    <div class="avatar-stage">
+      <canvas id="avatar-canvas" aria-label="Nhân vật 3D ký câu đã nhập"></canvas>
+      <p id="avatar-loading" class="avatar-loading" role="status" hidden></p>
+    </div>
+    <div class="avatar-panel">
+      <div id="avatar-result" aria-live="polite">
+        <p id="avatar-sentence" class="avatar-sentence"></p>
+        <ol id="avatar-signs" class="avatar-signs"></ol>
+        <p id="avatar-problem" class="avatar-problem" hidden></p>
+      </div>
+      <div class="avatar-controls">
+        <button id="avatar-play" type="button" disabled>Tạm dừng</button>
+        <button id="avatar-slow" type="button" aria-pressed="false">Ký chậm</button>
+      </div>
+      <form id="avatar-form" class="composer-row">
+        <textarea id="avatar-text" maxlength="300" rows="2" placeholder="Nhập câu cần ký…" aria-label="Câu cần ký"></textarea>
+        <button type="submit">Ký</button>
+      </form>
+      <div id="avatar-samples" class="avatar-samples" aria-label="Câu gợi ý"></div>
+    </div>
+  </div>
 </main>
 
 <div id="sign-page" class="page sign-screen" hidden>
@@ -166,7 +197,9 @@ window.addEventListener("unhandledrejection", function (e) {
 <canvas id="canvas" width="640" height="480" hidden></canvas>
 <script src="/web/sign_review.js"></script>
 <script src="/web/skeleton.js"></script>
+<script src="/web/mic.js"></script>
 <script src="/web/app.js"></script>
+<script src="/web/avatar.js"></script>
 <script>
 if (!window.__dcvReady) {
   document.getElementById("diag").textContent = "Trang không chạy được: "

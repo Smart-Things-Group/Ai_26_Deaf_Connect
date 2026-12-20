@@ -1,0 +1,5 @@
+# Giọng đọc offline (Piper) và nhận lời nói offline (sherpa-onnx), tuỳ chọn. Thiếu Piper thì Hội thoại dùng giọng Internet,
+# Mô tả triệu chứng không có tiếng. Thiếu sherpa-onnx thì Mic dùng dịch vụ của trình duyệt/điện thoại.
+# Đã chạy trên laptop Windows, Python 3.13. Gói ARM64 cho Jetson: CHƯA KIỂM TRA.
+piper-tts==1.9.2
+sherpa-onnx==2.0.4

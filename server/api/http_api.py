@@ -13,7 +13,10 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from ..language import signs
 from ..recognition.hub import SessionBusy, SessionGone
+from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
+from ..speech.stt import MAX_SECONDS as MAX_SPEECH_SECONDS
 from ..trace import trace
 
 log = logging.getLogger(__name__)
@@ -24,10 +27,15 @@ MAX_CONNECTIONS = 32
 DISCARD_LIMIT = 65536  # thân request bị từ chối nhỏ hơn mức này thì đọc bỏ trước khi đóng (tránh RST)
 MAX_PREVIEWS = 4  # luồng ảnh xem trước giữ kết nối lâu: giới hạn riêng để không chiếm hết chỗ của camera và API
 MAX_VOICE_BODY = 2500
+SPEECH_RATES = range(8000, 48001)
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
 WEB_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
-             "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "png": "image/png"}
+             "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "png": "image/png",
+             "json": "application/json; charset=utf-8", "bin": "application/octet-stream", "vrm": "model/gltf-binary"}
+# Tệp lớn, ít đổi của avatar: trình duyệt giữ lại và chỉ hỏi "có đổi không" (ETag). Tệp khác luôn tải mới.
+WEB_CACHED = {"avatar.vrm", "signs.bin", "three.js", "threevrm.js", "gltfloader.js", "buffergeometryutils.js"}
+CHUNK = 65536  # gửi từng phần: thời hạn 10 s của socket tính cho mỗi phần, không phải cho cả tệp 7 MB qua WiFi chậm
 
 
 class ApiError(Exception):
@@ -88,6 +96,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._web(parts)
         if self.command == "POST" and parts[:2] == ["v1", "voice"] and parts[2:] in (["nova"], ["say"]):
             return self._nova_voice()
+        if self.server.extras and self.command == "POST" and parts == ["v1", "signs", "gloss"]:
+            return self._sign_gloss()
+        if self.server.extras and self.command == "POST" and parts == ["v1", "voice", "offline"]:
+            return self._offline_voice()
+        if self.server.extras and self.command == "POST" and parts == ["v1", "speech", "recognize"]:
+            return self._recognize_speech()
         if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
         hub = self.server.hub
@@ -189,12 +203,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, "audio/mpeg", data)
 
     def _nova_voice(self):
-        """Đọc một câu đã chốt (/v1/voice/say; /v1/voice/nova là tên cũ). Giọng: NOVA nếu đã cấu hình, nếu không thì
-        giọng đọc của server (Edge, như câu ký hiệu). Header X-Voice cho trang biết giọng nào để ghi đúng thông báo."""
+        """Đọc một câu đã chốt (/v1/voice/say; /v1/voice/nova là tên cũ). Giọng: giọng trên máy
+        nếu đã nạp (--extras); không có hoặc lỗi thì NOVA nếu đã cấu hình, rồi tới giọng Edge (hai giọng này cần Internet).
+        Header X-Voice cho trang biết giọng nào để ghi đúng thông báo."""
         # Browser same-origin on a private address only; no API key ever reaches the browser.
         if not self._same_origin_phone(allow_trusted=True) or self.headers.get("X-Requested-With") != "DeafConnect":
             raise ApiError(403, "voice_origin_forbidden")
-        if self.server.nova_synth is None:
+        offline = self.server.offline_voice
+        offline = offline if offline is not None and offline.ready else None
+        if self.server.nova_synth is None and offline is None:
             raise ApiError(503, "nova_not_configured")
         try:
             body = json.loads(self._read_body(MAX_VOICE_BODY).decode("utf-8"))
@@ -203,6 +220,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "invalid_voice_text") from None
         if not isinstance(value, str) or not 0 < len(value.strip()) <= 500:
             raise ApiError(400, "invalid_voice_text")
+        if offline is not None:
+            data = None
+            try:
+                data = offline.wav(value.strip())
+            except VoiceBusy:
+                raise ApiError(429, "voice_busy") from None
+            except Exception as exc:
+                log.warning("offline_voice_failed type=%s", type(exc).__name__)
+                if self.server.nova_synth is None:
+                    raise ApiError(503, "offline_voice_failed") from None
+            if data is not None:
+                return self._send(200, "audio/wav", data, cache=False, extra={"X-Voice": "offline"})
         address = self.client_address[0]
         with self.server.voice_lock:
             history = self.server.voice_history.setdefault(address, deque())
@@ -224,6 +253,70 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.server.voice_slots.release()
 
+    def _page_text(self, limit):
+        """Câu do trang của chính server gửi lên (cùng nguồn, trong mạng riêng)."""
+        self._own_page_only()
+        try:
+            value = json.loads(self._read_body(limit * 4 + 200).decode("utf-8"))["text"]
+        except (ValueError, KeyError, TypeError, UnicodeError):
+            raise ApiError(400, "invalid_text") from None
+        if not isinstance(value, str) or not 0 < len(value.strip()) <= limit:
+            raise ApiError(400, "invalid_text")
+        return value.strip()
+
+    def _recognize_speech(self):
+        """Một câu nói (PCM int16, một kênh) -> chữ, nhận ngay trên máy. Không lưu và không ghi log âm thanh hay chữ."""
+        self._own_page_only()
+        rate = _integer(self.headers.get("X-Sample-Rate"), "sample_rate")
+        if rate not in SPEECH_RATES:
+            raise ApiError(400, "invalid_sample_rate")
+        pcm = self._read_body(rate * 2 * MAX_SPEECH_SECONDS)
+        if len(pcm) % 2 or len(pcm) < rate // 5:   # ngắn hơn 0,1 s
+            raise ApiError(400, "invalid_audio")
+        recognizer = self.server.speech_recognizer
+        if recognizer is None or not recognizer.ready:
+            raise ApiError(503, "speech_recognition_unavailable")
+        try:
+            text = recognizer.text(pcm, rate)
+        except VoiceBusy:
+            raise ApiError(429, "speech_busy") from None
+        except Exception as exc:
+            log.warning("speech_recognition_failed type=%s", type(exc).__name__)
+            raise ApiError(503, "speech_recognition_failed") from None
+        self._json(200, {"text": text}, cache=False)
+
+    def _own_page_only(self):
+        if not self._same_origin_phone(allow_trusted=True) and not self._same_origin_view():
+            raise ApiError(403, "origin_forbidden")
+        if self.headers.get("X-Requested-With") != "DeafConnect":
+            raise ApiError(403, "origin_forbidden")
+
+    def _same_origin_view(self):
+        """Chế độ xem công khai trong mạng riêng (--public-view) qua HTTP: đủ cho việc đổi câu chữ, không mở camera."""
+        host = self.headers.get("Host", "")
+        origin = urlsplit(self.headers.get("Origin", ""))
+        return (self.server.public_view and _literal_host(host) and origin.netloc == host
+                and ipaddress.ip_address(self.client_address[0]).is_private)
+
+    def _sign_gloss(self):
+        """Câu chữ -> chuỗi ký hiệu cho avatar; từ chối thì nói rõ từ nào. Không ghi log nội dung."""
+        self._json(200, signs.parse(self._page_text(signs.MAX_TEXT)), cache=False)
+
+    def _offline_voice(self):
+        """Đọc mô tả triệu chứng bằng giọng trên máy. Không bao giờ chuyển sang giọng cloud."""
+        text = self._page_text(MAX_OFFLINE_TEXT)
+        voice = self.server.offline_voice
+        if voice is None or not voice.ready:
+            raise ApiError(503, "offline_voice_unavailable")
+        try:
+            data = voice.wav(text)
+        except VoiceBusy:
+            raise ApiError(429, "voice_busy") from None
+        except Exception as exc:
+            log.warning("offline_voice_failed type=%s", type(exc).__name__)
+            raise ApiError(503, "offline_voice_failed") from None
+        self._send(200, "audio/wav", data, cache=False)
+
     def _web(self, parts):
         """Giao diện web. Token chỉ trao cho trình duyệt chạy trên chính máy này."""
         if parts == [""]:
@@ -232,6 +325,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._is_local():
                 raise ApiError(403, "token_only_for_local_browser")
             return self._json(200, {"token": self.server.token}, cache=False)
+        if parts == ["web", "features.json"]:
+            voice, recognizer = self.server.offline_voice, self.server.speech_recognizer
+            return self._json(200, {"extras": self.server.extras, "offline_voice": bool(voice and voice.ready),
+                                    "offline_stt": bool(recognizer and recognizer.ready)}, cache=False)
         if parts in (["web", "state"], ["web", "preview.mjpg"]):
             # Xem kết quả và hình camera: máy này, hoặc máy khác có token trong ?t=.
             query = parse_qs(urlsplit(self.path).query)
@@ -248,6 +345,13 @@ class Handler(BaseHTTPRequestHandler):
         path = self.server.web_root / parts[1]
         if content_type is None or not path.is_file():
             raise ApiError(404, "not_found")
+        if parts[1] in WEB_CACHED:
+            info = path.stat()
+            tag = '"%x-%x"' % (info.st_mtime_ns, info.st_size)
+            fresh = {"ETag": tag, "Cache-Control": "no-cache"}
+            if self.headers.get("If-None-Match") == tag:
+                return self._send(304, content_type, b"", extra=fresh)
+            return self._send(200, content_type, path.read_bytes(), extra=fresh)
         self._send(200, content_type, path.read_bytes(), cache=False)
 
     def _discard_small_body(self):
@@ -327,8 +431,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.close_connection:
             self.send_header("Connection", "close")
         # Gộp header và thân vào một lần ghi để không bị trễ do delayed ACK.
-        self._headers_buffer.append(b"\r\n" + data)
+        self._headers_buffer.append(b"\r\n" + data[:CHUNK])
         self.flush_headers()
+        for start in range(CHUNK, len(data), CHUNK):
+            self.wfile.write(data[start:start + CHUNK])
 
 
 class ApiServer(ThreadingHTTPServer):
@@ -396,19 +502,22 @@ def _literal_host(host):
 
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
-                max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova"):
+                max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
+                speech_recognizer=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
     trusted_networks: dải IP được tự nhận token như trình duyệt trên máy này, ví dụ ["192.168.50.0/24"].
     public_view: ai vào được mạng cũng XEM được (giao diện, /web/state, ảnh xem trước, MP3) không cần token.
         Gửi ảnh camera và mở phiên (/v1/sessions...) vẫn bắt buộc token.
+    extras: bật avatar ký hiệu (/v1/signs/gloss) và Mô tả triệu chứng (giọng /v1/voice/offline từ offline_voice).
     """
     if not token:
         raise ValueError("token is required")
     server = ApiServer((host, port))
     server.hub, server.find_audio, server.token = hub, find_audio, token
     server.web_root = web_root
+    server.extras, server.offline_voice, server.speech_recognizer = extras, offline_voice, speech_recognizer
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
     server.preview_slots = threading.BoundedSemaphore(max_previews)

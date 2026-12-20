@@ -14,6 +14,11 @@ Trừ `/v1/health`, mọi yêu cầu phải có `Authorization: Bearer <token>`.
 | `GET /v1/sessions/{id}/events?after=N` | 200, trạng thái và sự kiện. Client gọi khi không có ảnh mới |
 | `DELETE /v1/sessions/{id}` | 200, giải phóng phiên khi client thoát |
 | `GET /v1/audio/{id}.mp3`, lấy đường dẫn từ sự kiện | 200 `audio/mpeg`; 503 nếu đang tạo; 404 nếu không có hoặc không tạo được |
+| `GET /web/features.json` | 200 `{"extras":bool,"offline_voice":bool,"offline_stt":bool}`; website dùng để hiện hoặc ẩn hai thẻ và chọn cách nghe Mic |
+| `POST /v1/signs/gloss` (chỉ khi `--extras`) | 200, danh sách ký hiệu hoặc lý do từ chối và từ gây lỗi |
+| `POST /v1/voice/offline` (chỉ khi `--extras`) | 200, âm thanh tạo tại server; không ghi nội dung vào log, không bao giờ dùng giọng cloud |
+| `POST /v1/voice/say` | 200, `X-Voice: offline` (WAV, khi `--extras` và đã nạp giọng), nếu không thì `nova` hoặc `edge` (MP3, cần Internet) |
+| `POST /v1/speech/recognize` (chỉ khi `--extras`) | Thân: PCM int16 một kênh, tối đa 12 s, header `X-Sample-Rate` 8000–48000. 200 `{"text":...}` (rỗng nếu không có giọng người); 429 bận; 503 chưa nạp. Không lưu, không ghi log |
 
 ## Khung xương xem trước (17-12-2026)
 

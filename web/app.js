@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-17-skeleton";
+var WEB_BUILD = "2026-12-20-offline-speech";
 var skeleton = window.SignSkeleton ? window.SignSkeleton.create(document.getElementById("skeleton"), function () {
   var media = $(CLIENT_MODE ? "preview" : "video");
   if (!running || currentPage !== "sign" || linkProblem || cameraSwitch || !media.classList.contains("on")) return null;
@@ -595,10 +595,11 @@ function renderDiag() {
   $("diag").textContent = parts.join(" · ");
 }
 function showPage(page) {
+  if (currentPage === "avatar" && page !== "avatar" && window.SignAvatar) window.SignAvatar.leave();
   if (page !== currentPage) setChatStatus("");   // thông báo của màn trước không đi theo sang màn khác
   currentPage = page;
   $("conversation-menu").hidden = true;
-  ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter"].forEach(function (id) {
+  ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter", "avatar"].forEach(function (id) {
     $(id + "-page").hidden = id !== page;
   });
   if (page === "home") {
@@ -785,6 +786,14 @@ function stopMic() {
   if (!micRequested && !micStopping) return;
   micRequested = false; micStopping = true;
   clearTimeout(micRestartTimer);
+  if (serverMic) {
+    var mic = serverMic; serverMic = null;
+    mic.stop().then(function () {
+      micStopping = false; micPartial = "";
+      setChatStatus("Mic đã dừng. Phiên hội thoại vẫn mở."); renderConversation();
+    });
+    renderConversation(); return;
+  }
   if (window.DeafSpeech) {
     window.DeafSpeech.stop();
     clearTimeout(micStopTimer);
@@ -799,7 +808,45 @@ function stopMic() {
   }, 1600);
   renderConversation();
 }
+// Lời nói nhận ngay trên server (offline, mic.js): dùng khi server đã nạp model và trang mở bằng HTTPS hoặc trên chính máy.
+// App Android cũ không cho trang web dùng Mic nên vẫn đi đường DeafSpeech.
+var serverMic = null;
+function startServerMic() {
+  if (composing) { composing = false; saveChat(); }
+  micRequested = true; micStopping = false; micPartial = "";
+  setChatStatus("Đang mở Mic…");
+  var handle = serverMic = window.DcvMic.start({
+    ready: function () { if (serverMic === handle) setChatStatus("Đang nghe lời nói…"); },
+    speaking: function (on) { if (serverMic === handle) { micPartial = on ? "…" : ""; renderConversation(); } },
+    working: function () { setChatStatus("Đang chuyển lời nói thành chữ…"); },
+    text: function (text) {
+      if (text) addChatTurn(text, "speech", "partner");
+      if (serverMic === handle) setChatStatus(text ? "Đang nghe lời nói…" : "Đang nghe lời nói… Chưa rõ câu vừa rồi, hãy nói lại.");
+    },
+    error: function (message, fatal) {
+      if (fatal) {
+        if (serverMic === handle) { handle.stop(); serverMic = null; }
+        micRequested = false; micStopping = false; micPartial = "";
+      }
+      setChatStatus(message); renderConversation();
+    }
+  });
+  renderConversation();
+}
 function startMic() {
+  if (!window.DeafSpeech && window.DcvMic && window.isSecureContext && navigator.mediaDevices) {
+    if (micStopping) return;   // đang chốt câu cuối
+    micRequested = true; renderConversation();
+    fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .catch(function () { return {}; }).then(function (features) {
+        if (!micRequested) return;   // người dùng đã bấm dừng
+        if (features.offline_stt) startServerMic(); else { micRequested = false; startDeviceMic(); renderConversation(); }
+      });
+    return;
+  }
+  startDeviceMic();
+}
+function startDeviceMic() {
   if (window.DeafSpeech) {
     if (composing) composing = false;
     micRequested = true; micStopping = false; micPartial = "";
@@ -874,7 +921,7 @@ window.deafNativeSpeech = {
   }
 };
 // Phát câu đã chốt. App WebView: giọng Android (TextToSpeech, như APK) nếu máy có tiếng Việt. Còn lại: giọng server
-// (/v1/voice/say: NOVA nếu server có cấu hình, nếu không thì giọng đọc Edge như câu ký hiệu);
+// (/v1/voice/say: giọng offline trên máy nếu server đã nạp, nếu không thì NOVA hoặc Edge qua Internet);
 // server không phát được thì dùng giọng đọc tiếng Việt của trình duyệt nếu máy có.
 var voiceName = null;   // giọng server vừa dùng: "nova" thì phải hiện thông báo giọng AI
 function showVoiceNote() {
@@ -974,7 +1021,7 @@ function nextSignSpeech() {
     body: JSON.stringify({ text: text }) }).then(function (response) {
     if (!response.ok) {
       throw new Error(response.status === 429 ? "Giọng đọc đang bận (đọc quá nhiều câu trong 1 phút)."
-        : response.status === 503 ? "Server chưa tạo được giọng đọc (Jetson cần Internet)."
+        : response.status === 503 ? "Server chưa tạo được giọng đọc."
         : response.status === 403 ? "Server không cho trang này dùng giọng đọc."
         : "Server lỗi giọng đọc (" + response.status + ").");
     }
@@ -1343,10 +1390,22 @@ function backToConversation() {
 }
 $("toggle").addEventListener("click", function () { leaveSign(); });
 window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
-startFreshVisit();
+// Vừa quay lại từ màn Mô tả triệu chứng (trang riêng) thì vẫn là người dùng đó: giữ hội thoại đang mở.
+var returning = false;
+try { returning = sessionStorage.getItem("dcv_returning") === "1"; sessionStorage.removeItem("dcv_returning"); } catch (e) { /* bị chặn lưu */ }
+if (!returning) startFreshVisit();
 render();
 $("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
 showPage("home");
 setTimeout(renderDiag, 1500);  // giọng đọc Android báo sẵn sàng sau khi app mở một lúc
+// Phần bổ sung (avatar.js): chỉ hiện khi server chạy với --extras.
+window.DeafConnectPages = {
+  show: showPage,
+  latestText: function () {
+    var session = activeChat(), turns = session ? session.turns : [];
+    return turns.length ? turns[turns.length - 1].text : "";
+  },
+  stopMic: stopMic
+};
 window.__dcvReady = true;
 })();

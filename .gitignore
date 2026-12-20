@@ -14,3 +14,7 @@ docs/sign_reference/
 server/models/mediapipe/pose_landmarker_lite.task
 # Hồ sơ trình duyệt dùng khi chụp màn hình bằng chứng: có dữ liệu đăng nhập/bộ nhớ đệm, không đưa lên git
 docs/evidence/**/.chrome-*/
+# Giọng đọc offline (63 MB): tải bằng python -m server.tools.setup_voice
+server/models/piper/
+# Nhận lời nói offline (34 MB, giấy phép CC BY-NC-ND 4.0): tải bằng python -m server.tools.setup_voice
+server/models/zipformer-vi-30M-int8/

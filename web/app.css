@@ -1,5 +1,5 @@
 /* Deaf Connect web/WebView. Một bộ màu và chữ cho mọi màn, theo thứ tự và nút của app Android (S01–S11).
-   Ba cỡ: điện thoại (WebView, < 700 px), màn dọc lớn (thẻ giữa màn), màn ngang lớn của Jetson/laptop (≥ 960 px). */
+   Các cỡ: điện thoại (WebView, < 700 px), iPad dọc (≥ 700 px, dùng hết màn hình), màn ngang lớn của iPad/Jetson/laptop (≥ 960 px). */
 :root {
   --bg: #f4f8f6;
   --card: #ffffff;
@@ -194,6 +194,28 @@ button:active { transform: translateY(1px); }
 .conn.ok { color: var(--accent); }
 .conn.bad { color: var(--amber); font-weight: 600; }
 
+/* ---------- Chữ -> Ký hiệu (avatar) ---------- */
+.avatar-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 14px max(12px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.avatar-stage { position: relative; flex: 1 1 280px; min-height: 240px; border-radius: 16px; overflow: hidden; background: #e8eeec; }
+.avatar-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.avatar-loading { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .94); color: var(--muted); font-size: 14px; text-align: center; }
+.avatar-panel { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.avatar-sentence { font-size: 20px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.avatar-sentence:empty { display: none; }
+.avatar-sentence mark { background: #ffe2b8; color: var(--ink); border-radius: 5px; padding: 0 3px; }
+.avatar-signs { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.avatar-signs:empty { display: none; }
+.avatar-signs li { padding: 7px 12px; border: 1px solid #bcd8d0; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 650; }
+.avatar-signs li[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: white; }
+.avatar-problem { margin-top: 6px; color: var(--amber); font-size: 15px; line-height: 1.4; }
+.avatar-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.avatar-controls button, .avatar-samples button { min-height: var(--tap); border: 1px solid #bcd8d0; border-radius: 12px; background: var(--soft); color: var(--accent); font-weight: 700; }
+.avatar-controls button:disabled { opacity: .45; }
+.avatar-controls button[aria-pressed="true"] { background: var(--accent); color: white; }
+.avatar-panel .composer-row { margin: 0; }
+.avatar-samples { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.avatar-samples button { flex: none; max-width: 78%; padding: 8px 14px; text-align: left; font-size: 14px; font-weight: 600; line-height: 1.3; background: var(--card); color: var(--ink); }
+
 /* ---------- Hộp thoại Sửa câu (AlertDialog) ---------- */
 .dialog-backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .dialog { width: min(100%, 420px); background: white; border-radius: 14px; padding: 20px 18px 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
@@ -210,10 +232,91 @@ button:active { transform: translateY(1px); }
   .sentence { font-size: 22px; }
 }
 
-/* ---------- màn dọc lớn: thẻ ở giữa màn như điện thoại ---------- */
-@media (min-width: 700px) {
+/* ---------- điện thoại xoay ngang: thẻ ở giữa màn ---------- */
+@media (min-width: 700px) and (max-width: 959px) and (max-height: 599px) {
   body { padding: 18px 0; }
   .page { width: min(520px, 100%); height: calc(100vh - 36px); height: calc(100dvh - 36px); border-radius: 22px; overflow: hidden; box-shadow: 0 10px 40px #163c3830; }
+}
+
+/* ---------- iPad / máy tính bảng dọc: dùng hết màn hình, chữ và nút lớn hơn.
+   Vế sau giữ nguyên bố cục khi bàn phím mở làm màn thấp hơn chiều ngang. ---------- */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: portrait), (min-width: 700px) and (max-width: 959px) and (min-height: 600px) {
+  .page { padding-top: env(safe-area-inset-top); }
+  .page-scroll { padding: 28px 36px; }
+  .conversation-head, .sign-screen .head { padding: 18px 36px 14px; gap: 16px; }
+  .conversation-head h1, .sign-screen h1 { font-size: 28px; }
+  .conversation-head p, .hint { font-size: 16px; }
+  .head-button { width: 56px; height: 56px; font-size: 25px; }
+  .conversation-menu { top: calc(84px + env(safe-area-inset-top)); right: 36px; }
+
+  #home-page .page-scroll { display: flex; flex-direction: column; justify-content: safe center; }
+  #home-page .page-scroll > * { flex: none; width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; }
+  .home-brand { font-size: 16px; }
+  .eyebrow, .home-tag { font-size: 14px; }
+  #home-page h1 { font-size: 44px; }
+  .page-subtitle, .home-card p { font-size: 20px; }
+  .home-card { padding: 34px 32px; margin-top: 30px; border-radius: 22px; }
+  .home-card h2 { font-size: 36px; }
+  .home-action { min-height: 64px; font-size: 20px; padding: 12px 22px; margin-top: 26px; }
+  .home-shortcuts { gap: 16px; margin-top: 16px; }
+  .home-shortcuts button { min-height: 128px; padding: 20px 22px; font-size: 21px; }
+  .home-shortcuts small { font-size: 16px; line-height: 1.35; margin-top: 8px; }
+  .diag { font-size: 12px; }
+
+  .conversation-scroll { padding-top: 0; }
+  .latest-card { min-height: 46vh; padding: 26px; }
+  .latest-card h2, .previous-heading { font-size: 17px; }
+  .latest-card p { font-size: clamp(38px, 5.6vw, 58px); }
+  .latest-card .sign-words, .previous-turns { font-size: 18px; }
+  .latest-actions { gap: 12px; }
+  .latest-actions button, .sign-review-actions button { min-height: 60px; font-size: 18px; }
+  .conversation-dock { padding: 14px 36px max(20px, env(safe-area-inset-bottom)); }
+  .composer-row textarea { min-height: 68px; font-size: 20px; }
+  .composer-row button { min-height: 68px; min-width: 96px; font-size: 19px; }
+  .quick-link { font-size: 18px; min-height: 52px; }
+  .communication-tools { gap: 14px; }
+  .communication-tool { min-height: 112px; gap: 5px; }
+  .communication-tool span { font-size: 26px; }
+  .communication-tool strong { font-size: 20px; }
+  .communication-tool small, .conversation-status { font-size: 15px; }
+
+  .page-scroll > label, .phrase-card p { font-size: 15px; }
+  .input { min-height: 58px; font-size: 19px; padding: 12px 16px; }
+  .phrase-card { padding: 24px; }
+  .phrase-card h2 { font-size: 25px; }
+  .phrase-item { min-height: 62px; font-size: 19px; padding: 14px 18px; margin: 10px 0; }
+  .phrase-options button, .history-actions button { min-height: 52px; font-size: 17px; }
+  .full-action, .sign-panel .android-button { min-height: 62px; font-size: 19px; }
+  .history-item { padding: 20px; font-size: 19px; }
+  .history-item small { font-size: 16px; }
+  .presenter-text { padding: 40px; font-size: clamp(52px, 8.5vw, 88px); }
+  .dialog { width: min(100%, 560px); }
+
+  .avatar-body { gap: 16px; padding: 0 36px max(22px, env(safe-area-inset-bottom)); }
+  .avatar-panel { gap: 14px; }
+  .avatar-sentence { font-size: 27px; }
+  .avatar-signs { gap: 9px; }
+  .avatar-signs li { font-size: 19px; padding: 9px 17px; }
+  .avatar-problem { font-size: 19px; }
+  .avatar-controls { gap: 12px; }
+  .avatar-controls button { min-height: 58px; font-size: 18px; }
+  .avatar-samples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow: visible; padding: 0; }
+  .avatar-samples button { max-width: none; min-height: 58px; font-size: 16px; }
+  .avatar-samples button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  .sign-body { padding: 4px 36px max(22px, env(safe-area-inset-bottom)); }
+  .status { font-size: 20px; margin-top: 16px; }
+  .sentence { font-size: 36px; }
+  .translate { padding: 18px 20px; }
+  .translate h2 { font-size: 14px; }
+  .ai { font-size: 32px; }
+  .note, .voice-note { font-size: 16px; }
+  .voice-button { min-height: 50px; font-size: 17px; padding: 0 20px; }
+  .ready-pill { font-size: 19px; padding: 11px 18px 11px 14px; }
+  .fps { font-size: 15px; }
+  .camera-note, .camera-toast { font-size: 17px; }
+  .camera-switch { width: 64px; height: 64px; }
+  .camera-toast { right: 90px; }
 }
 
 /* ---------- màn ngang lớn (Jetson, laptop): dùng hết chiều ngang ---------- */
@@ -233,6 +336,7 @@ button:active { transform: translateY(1px); }
   .home-card h2 { font-size: 30px; }
   .home-shortcuts { grid-template-columns: 1fr; margin-top: 20px; }
   .home-shortcuts button { font-size: 18px; padding: 18px; }
+  #home-page .page-scroll > #home-extras { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
 
   .conversation-scroll { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
   .conversation-scroll .latest-card { grid-row: 1 / span 2; min-height: calc(100dvh - 330px); }
@@ -244,6 +348,14 @@ button:active { transform: translateY(1px); }
   .communication-tool small { font-size: 13px; }
 
   #quick-page .page-scroll, #phrase-editor-page .page-scroll, #history-page .page-scroll { max-width: 860px; margin: 0 auto; width: 100%; }
+
+  .avatar-body { flex-direction: row; gap: 24px; padding: 0 40px 20px; }
+  .avatar-stage { flex: 1.5 1 0; }
+  .avatar-panel { flex: 1 1 0; min-width: 320px; max-width: 520px; gap: 16px; overflow-y: auto; }
+  .avatar-sentence { font-size: 28px; }
+  .avatar-signs li { font-size: 18px; padding: 9px 16px; }
+  .avatar-samples { flex-direction: column; overflow: visible; }
+  .avatar-samples button { max-width: none; font-size: 16px; }
 
   .sign-screen .head { padding: 16px 32px 6px; }
   .sign-screen h1 { font-size: 28px; }
@@ -259,6 +371,18 @@ button:active { transform: translateY(1px); }
   .ready-pill { font-size: 17px; padding: 9px 16px 9px 12px; }
   .ready-pill i { width: 13px; height: 13px; }
   .fps { font-size: 14px; }
+}
+
+/* iPad ngang trong Safari (thanh địa chỉ chiếm chỗ): thu gọn để cột phải không phải cuộn. */
+@media (min-width: 960px) and (max-height: 760px) and (orientation: landscape) {
+  .conversation-head { padding-top: 10px; padding-bottom: 10px; }
+  .avatar-body { padding-bottom: 14px; }
+  .avatar-panel { gap: 9px; }
+  .avatar-sentence { font-size: 22px; }
+  .avatar-signs li { font-size: 16px; padding: 6px 12px; }
+  .avatar-panel .composer-row textarea, .avatar-panel .composer-row button { min-height: 52px; }
+  .avatar-samples { gap: 6px; }
+  .avatar-samples button { min-height: 44px; padding: 5px 14px; font-size: 14px; line-height: 1.2; }
 }
 
 /* Màn Full HD trở lên (màn hình Jetson xem từ xa): phóng to toàn trang 1,35 lần; chiều cao trang chia lại

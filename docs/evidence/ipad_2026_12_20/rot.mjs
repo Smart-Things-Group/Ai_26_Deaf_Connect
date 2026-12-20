@@ -1,0 +1,10 @@
+import { webkit } from 'playwright-core'; import fs from 'fs'; fs.mkdirSync('rot',{recursive:true});
+const b = await webkit.launch(); const p = await (await b.newContext({ viewport: { width: 820, height: 1106 }, hasTouch: true })).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+const V=820, P={width:820,height:1106}, L={width:1180,height:746};
+const chk=async n=>{await p.waitForTimeout(400);await p.screenshot({path:`rot/${n}.png`});console.log(n,await p.evaluate(()=>[innerWidth,innerHeight,document.documentElement.scrollWidth<=innerWidth,document.documentElement.scrollHeight<=innerHeight+1,...(document.querySelector('#avatar-canvas')?.clientWidth?[(()=>{const c=document.querySelector('#avatar-canvas');return 'canvas '+(c.width/c.height/(c.clientWidth/c.clientHeight)).toFixed(3)})()]:[])].join(' ')));};
+await p.goto('http://127.0.0.1:8460/?camera=phone'); await p.waitForSelector('#home-extras:not([hidden])');
+await p.click('#home-avatar'); await p.waitForFunction(()=>document.getElementById('avatar-loading').hidden,null,{timeout:60000}); await p.click('#avatar-samples button:nth-child(1)'); await p.waitForTimeout(1500);
+await chk('av-doc'); await p.setViewportSize(L); await chk('av-ngang'); await p.setViewportSize(P); await chk('av-doc2');
+await p.click('#avatar-back'); await p.click('#open-conversation'); await p.click('#open-text'); await p.setViewportSize({width:820,height:700}); await chk('phim-doc'); await p.setViewportSize({width:1180,height:380}); await chk('phim-ngang'); 
+await p.setViewportSize(P); await p.goto('http://127.0.0.1:8460/web/symptom.html'); await p.locator('.zone[data-region="abdomen"]').click(); await p.click('[data-action="after-region"]'); await chk('sy-the'); await p.click('[data-symptom="pain"]'); await p.click('[data-impact="sleep"]'); await chk('sy-xacnhan'); await p.click('[data-action="save"]'); await p.click('[data-action="present"]'); await chk('sy-doc'); await p.setViewportSize(L); await chk('sy-ngang');
+console.log('lỗi',errs); await b.close();

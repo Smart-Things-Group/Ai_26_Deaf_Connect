@@ -3,7 +3,8 @@
 #   ./start_https.sh                  chạy ngay (Ctrl+C để tắt)
 #   sudo ./start_https.sh --install   tự chạy mỗi khi bật Jetson (dịch vụ deafconnect-https)
 #   sudo ./start_https.sh --remove    gỡ tự chạy
-# Tuỳ chọn: MODEL=k16_a6 (mặc định model của server), MAX_SESSIONS=3, PORT=8443, LLM=assist|strict.
+# Trang chủ có thêm avatar Chữ → Ký hiệu và Mô tả triệu chứng (tắt: EXTRAS=0). Giọng đọc và Mic offline: requirements-voice.txt.
+# Tuỳ chọn: MODEL=k16_a6 (mặc định model của server), MAX_SESSIONS=3, PORT=8443, LLM=assist|strict, STT=0 (không nạp nhận lời nói offline).
 # Cần dist/private/tls/server.crt và server.key (tạo trên laptop: python -m server.tools.create_local_tls --server-ip 192.168.50.1).
 # Điện thoại mở: https://192.168.50.1:8443/?camera=phone
 set -euo pipefail
@@ -28,6 +29,8 @@ fi
 ARGS=(--port "$PORT" --multi-session --max-sessions "$MAX_SESSIONS" --llm "$LLM"
       --tls-cert "$CERT" --tls-key "$KEY" --public-view)
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
+[ "${EXTRAS:-1}" = "1" ] && ARGS+=(--extras)
+[ "${STT:-1}" = "1" ] || ARGS+=(--no-stt)
 
 if [ "${1:-}" = "--install" ]; then
     [ "$(id -u)" = 0 ] || { echo "Hãy chạy: sudo $0 --install"; exit 1; }

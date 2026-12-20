@@ -1,0 +1,199 @@
+head/pain: Tôi bị đau đầu. Tôi thấy đau nhói, đau âm ỉ, đau giật theo nhịp, đau như bị siết chặt, đau một bên đầu, đau phía sau đầu. Ánh sáng làm tôi đau hơn. Đau hơn khi tôi cúi xuống hoặc ho. Tôi buồn nôn khi đau đầu. Cơn đau đến rất đột ngột.
+head/dizzy: Tôi bị chóng mặt. Tôi thấy mọi thứ quay tròn, lâng lâng như sắp ngất, đứng không vững. Chóng mặt hơn khi tôi đứng dậy. Tôi phải vịn mới đi được.
+head/faint: Tôi đã bị ngất. Tôi bị ngã khi ngất. Tôi không nhớ chuyện đã xảy ra.
+head/hit: Tôi bị va đập vào đầu. Sau đó tôi bị chảy máu, bị sưng một cục, buồn nôn, thấy buồn ngủ, bị ngất.
+head/lump: Tôi có một cục nổi trên đầu. Cục này đau khi chạm vào, cứng, mềm, to dần.
+head/itch: Tôi bị ngứa da đầu. Da đầu có gàu, đỏ, có mụn, bị rụng tóc. Tôi khó ngủ vì ngứa.
+head/memory: Tôi thấy lẫn lộn, khó nhớ. Tôi bị như vậy đột ngột. Tôi khó tập trung.
+face/pain: Tôi bị đau ở mặt. Tôi thấy đau nhói, đau âm ỉ, đau như điện giật, đau tức nặng. Đau hơn khi tôi nhai. Đau hơn khi tôi cúi xuống.
+face/swelling: Mặt tôi bị sưng. Tôi bị sưng má, quanh mắt, môi, hàm. Tôi khó nuốt hoặc khó thở.
+face/droop: Một bên mặt tôi bị xệ xuống. Tôi bị ở bên trái. Tôi bị như vậy đột ngột. Tay hoặc chân tôi cũng yếu.
+face/numb: Mặt tôi bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê một bên mặt.
+face/rash: Mặt tôi bị nổi mẩn hoặc mụn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra.
+face/wound: Tôi có vết thương ở mặt. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+eye/pain: Tôi bị đau mắt trái. Tôi thấy đau nhói, đau âm ỉ, đau nóng rát, đau giật theo nhịp. Đau hơn khi tôi đưa mắt nhìn. Ánh sáng làm mắt tôi đau.
+eye/red: Hai mắt bị đỏ. Tôi đang đeo kính áp tròng. Người gần tôi cũng bị đỏ mắt.
+eye/vision: Mắt phải nhìn không rõ. Tôi nhìn thấy mờ như có sương, một vật thành hai, đốm đen bay, chớp sáng, mất một phần hình. Tôi bị như vậy đột ngột. Tôi khó nhìn người khác ký hiệu.
+eye/itch: Mắt trái bị ngứa. Tôi phải dụi mắt liên tục.
+eye/water: Hai mắt bị chảy nước mắt. Nước mắt chảy liên tục.
+eye/discharge: Mắt phải ra nhiều ghèn. Ghèn màu vàng hoặc xanh, màu trắng, làm dính mắt khi ngủ dậy.
+eye/lid: Mí mắt trái bị sưng. Mí mắt đỏ, đau, có cục nhỏ, khó mở.
+eye/foreign: Tôi thấy cộm trong hai mắt. Mắt tôi bị dính bụi, hóa chất, mảnh kim loại hoặc thủy tinh. Tôi không mở mắt được.
+ear/pain: Tôi bị đau tai phải. Tôi thấy đau nhói, đau âm ỉ, đau giật theo nhịp, đau tức nặng. Đau hơn khi tôi nuốt hoặc nhai. Đau hơn khi chạm vào tai.
+ear/discharge: Tai trái bị chảy dịch. Dịch trong như nước, màu vàng hoặc xanh, có máu, có mùi hôi.
+ear/itch: Hai tai bị ngứa. Tôi ngứa ở bên trong tai. Tôi ngứa ở vành tai.
+ear/tinnitus: Tai phải bị ù. Tôi thấy rung trong tai, rít liên tục, đập theo nhịp tim. Tôi khó ngủ vì ù tai.
+ear/blocked: Tai trái thấy đầy và bít. Tôi có nhiều ráy tai. Nước vào tai tôi.
+ear/hearing: Hai tai nghe kém hơn trước. Tôi bị như vậy đột ngột. Trước đây tôi nghe được một ít.
+ear/aid: Tôi khó chịu ở tai phải khi đeo máy trợ thính. Chỗ đeo máy bị đau, bị ngứa, đỏ hoặc trầy da. Máy trợ thính không hoạt động.
+ear/foreign: Có vật lạ trong tai trái. Có côn trùng chui vào tai tôi.
+nose/blocked: Tôi bị nghẹt mũi. Tôi phải thở bằng miệng. Tôi khó ngủ vì nghẹt mũi.
+nose/runny: Tôi bị sổ mũi. Nước mũi trong như nước, màu trắng đục, màu vàng hoặc xanh, có máu.
+nose/bleed: Tôi bị chảy máu mũi. Máu vẫn đang chảy. Tôi hay bị chảy máu mũi. Tôi bị sau khi va đập.
+nose/sneeze: Tôi bị hắt hơi nhiều. Tôi bị khi gặp bụi, phấn hoa hoặc lông thú.
+nose/pain: Tôi bị đau nhức vùng mũi. Tôi thấy đau tức nặng, đau âm ỉ, đau nóng rát. Đau hơn khi tôi cúi xuống. Tôi nhức cả trán và má.
+nose/itch: Tôi bị ngứa mũi. Tôi bị khi gặp bụi, phấn hoa hoặc lông thú.
+nose/smell: Tôi không ngửi thấy mùi. Tôi ăn cũng không thấy vị.
+mouth/tooth: Tôi bị đau răng. Tôi thấy đau nhói, đau âm ỉ, đau giật theo nhịp, đau buốt. Đau khi tôi ăn đồ lạnh hoặc nóng. Đau khi tôi nhai. Tôi khó ngủ vì đau răng.
+mouth/gum: Nướu răng tôi có vấn đề. Nướu bị sưng, chảy máu khi đánh răng, có mủ, bị đau.
+mouth/broken: Răng tôi bị gãy hoặc lung lay. Tôi bị sau khi va đập. Răng của tôi đã rụng ra.
+mouth/ulcer: Tôi bị loét trong miệng. Tôi bị loét ở lưỡi, môi, má trong, nướu. Tôi đau khi ăn uống.
+mouth/dry: Tôi bị khô miệng. Tôi khát nước nhiều. Tôi khó nuốt đồ khô.
+mouth/lips: Môi hoặc lưỡi tôi bị sưng. Tôi bị sau khi ăn hoặc uống thuốc. Tôi thấy khó thở.
+mouth/jaw: Tôi bị đau hàm và khó há miệng. Tôi không nhai được. Hàm bị kẹt khi tôi há miệng.
+mouth/taste: Tôi bị đắng miệng hoặc hôi miệng. Tôi bị nhiều hơn khi mới ngủ dậy.
+throat/pain: Tôi bị đau họng. Tôi thấy đau nóng rát, đau nhói, đau âm ỉ. Đau hơn khi tôi nuốt. Tôi không ăn uống được vì đau.
+throat/cough: Tôi bị ho. Tôi ho khan không có đờm, có đờm trắng, có đờm vàng hoặc xanh, ra máu. Tôi bị thức giấc vì ho. Tôi đau ngực khi ho.
+throat/swallow: Tôi bị khó nuốt. Tôi thấy vướng trong họng, bị nghẹn khi ăn, bị sặc khi uống.
+throat/choke: Tôi bị hóc. Tôi bị hóc xương, thức ăn, vật khác. Tôi thấy khó thở.
+throat/hoarse: Tôi bị khàn giọng. Tôi gần như mất tiếng.
+throat/lump: Cổ tôi bị sưng hoặc nổi hạch. Chỗ sưng đau khi chạm vào, cứng, to dần, đỏ.
+throat/itch: Tôi bị ngứa họng. Tôi ngứa họng sau khi ăn.
+throat/phlegm: Tôi có nhiều đờm trong họng. Đờm màu trắng, màu vàng hoặc xanh, có máu, đặc và khó khạc ra.
+nape/pain: Tôi bị đau cổ gáy. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau như điện giật. Đau khi tôi quay đầu. Đau lan xuống vai hoặc tay. Tôi khó ngủ vì đau.
+nape/stiff: Cổ tôi bị cứng. Tôi không quay đầu được, không cúi đầu được, không ngửa đầu được. Tôi cũng bị sốt hoặc đau đầu.
+nape/numb: Gáy tôi bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi tê lan xuống tay.
+nape/swelling: Gáy tôi bị sưng hoặc nổi cục. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm.
+nape/hit: Tôi bị va đập ở cổ gáy. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tay hoặc chân tôi bị tê sau đó.
+nape/rash: Da ở gáy bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+chest/pain: Tôi bị đau ngực. Tôi thấy đau nhói, đau tức nặng, đau như bị siết chặt, đau nóng rát, đau âm ỉ. Đau lan ra tay, cổ, hàm hoặc lưng. Đau hơn khi tôi hít sâu. Đau khi tôi vận động. Tôi đổ mồ hôi khi đau.
+chest/breath: Tôi bị khó thở. Tôi thở không đủ hơi, thở gấp, thấy nặng ngực, thở khò khè. Tôi khó thở cả khi nghỉ. Tôi khó thở khi đi lại. Tôi khó thở khi nằm.
+chest/heart: Tim tôi đập bất thường. Tim tôi đập rất nhanh, đập mạnh, đập không đều, như hụt một nhịp. Tôi thấy chóng mặt khi đó.
+chest/cough: Tôi bị ho. Tôi ho khan không có đờm, có đờm trắng, có đờm vàng hoặc xanh, ra máu. Tôi bị thức giấc vì ho. Tôi đau ngực khi ho.
+chest/burn: Tôi bị ợ nóng, ợ chua. Tôi bị nhiều hơn sau khi ăn. Tôi bị nhiều hơn khi nằm.
+chest/breast: Tôi có vấn đề ở vú. Vú tôi bị đau, có cục, chảy dịch ở núm vú, đổi màu da.
+chest/hit: Tôi bị va đập ở ngực. Sau đó tôi bị bầm tím, đau khi thở, bị chảy máu.
+chest/rash: Da ở ngực bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+abdomen/pain: Tôi bị đau ở bụng dưới bên phải. Tôi thấy đau quặn từng cơn, đau âm ỉ, đau nhói, đau nóng rát, đau tức nặng. Đau hơn sau khi tôi ăn. Đau hơn khi tôi đói. Đau hơn khi ấn vào. Cơn đau đến rất đột ngột.
+abdomen/nausea: Tôi bị buồn nôn. Tôi không ăn được. Tôi có thể đang mang thai.
+abdomen/vomit: Tôi bị nôn ói. Tôi nôn ra thức ăn, nước, dịch màu vàng hoặc xanh, máu. Tôi uống nước cũng nôn ra.
+abdomen/diarrhea: Tôi bị tiêu chảy. Phân lỏng như nước, có nhầy, có máu, màu đen. Tôi phải đi nhiều lần trong ngày. Tôi thấy khát và mệt.
+abdomen/constipation: Tôi bị táo bón. Tôi đi ngoài rất khó và phải rặn, bị đau, ra phân cứng, ra máu. Nhiều ngày rồi tôi chưa đi ngoài.
+abdomen/bloating: Tôi bị đầy hơi, chướng bụng. Tôi ợ hoặc xì hơi nhiều. Bụng tôi to hơn bình thường. Tôi bị nhiều hơn sau khi ăn.
+abdomen/burn: Tôi bị ợ nóng, ợ chua. Tôi bị nhiều hơn sau khi ăn. Tôi bị nhiều hơn khi nằm.
+abdomen/appetite: Tôi không muốn ăn. Tôi ăn một chút là thấy no. Tôi bị sụt cân.
+abdomen/lump: Tôi sờ thấy một cục quanh rốn. Cục này đau khi chạm vào, cứng, to dần, lồi ra khi ho.
+private/pee-pain: Tôi bị đau rát khi đi tiểu. Tôi đi tiểu nhiều lần. Nước tiểu đục hoặc có mùi hôi. Tôi cũng bị đau bụng dưới.
+private/pee-often: Tôi đi tiểu nhiều lần. Mỗi lần chỉ ra một ít. Tôi phải dậy đi tiểu ban đêm. Tôi không nhịn được.
+private/pee-hard: Tôi khó đi tiểu. Tôi không đi tiểu được. Tôi phải rặn mới ra.
+private/pee-blood: Nước tiểu của tôi có máu. Nước tiểu màu hồng, màu đỏ, màu nâu. Tôi cũng bị đau khi đi tiểu.
+private/pain: Tôi bị đau ở vùng kín. Tôi thấy đau nhói, đau âm ỉ, đau nóng rát, đau tức nặng. Đau khi quan hệ. Cơn đau đến rất đột ngột.
+private/itch: Vùng kín của tôi bị ngứa hoặc nổi mụn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra.
+private/discharge: Tôi bị ra dịch bất thường ở vùng kín. Dịch màu trắng đục, màu vàng hoặc xanh, có mùi hôi, có máu.
+private/period: Tôi bị đau bụng kinh. Tôi thấy đau quặn từng cơn, đau âm ỉ, đau tức nặng. Kinh nguyệt ra nhiều hơn bình thường. Tôi bị trễ kinh.
+private/bleeding: Tôi bị ra máu âm đạo bất thường. Tôi đang mang thai. Tôi không trong kỳ kinh. Máu ra rất nhiều.
+back-upper/pain: Tôi bị đau ở lưng trên. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau nóng rát. Đau hơn khi tôi hít sâu hoặc ho. Đau hơn khi tôi ngồi lâu. Tôi khó ngủ vì đau.
+back-upper/stiff: Lưng trên của tôi bị cứng. Tôi không xoay người được, không thẳng lưng được. Tôi bị cứng khi mới ngủ dậy.
+back-upper/numb: Lưng trên của tôi bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác.
+back-upper/hit: Tôi bị va đập ở lưng trên. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tay hoặc chân tôi bị tê sau đó.
+back-upper/lump: Lưng trên của tôi bị sưng hoặc nổi cục. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm.
+back-upper/wound: Tôi có vết thương ở lưng trên. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+back-upper/rash: Da ở lưng bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+back-lower/pain: Tôi bị đau thắt lưng. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau như điện giật. Đau khi tôi cúi xuống. Đau hơn khi tôi đứng hoặc ngồi lâu. Đau lan xuống chân. Tôi khó ngủ vì đau.
+back-lower/flank: Tôi bị đau một bên hông lưng. Tôi đau bên phải, bên trái, quặn từng cơn, âm ỉ. Tôi cũng đau khi đi tiểu. Tôi cũng bị sốt.
+back-lower/stiff: Thắt lưng của tôi bị cứng. Tôi không cúi xuống được, không đứng thẳng được, không xoay người được. Tôi bị cứng khi mới ngủ dậy.
+back-lower/numb: Tôi bị tê từ thắt lưng xuống chân. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Chân tôi yếu. Tôi không kiểm soát được việc đi tiểu.
+back-lower/hit: Tôi bị va đập ở thắt lưng. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi không đi được sau đó.
+back-lower/wound: Tôi có vết thương ở thắt lưng. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+back-lower/rash: Da ở thắt lưng bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+buttocks/pain: Tôi bị đau ở mông. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau như điện giật. Đau khi tôi ngồi. Đau lan xuống chân.
+buttocks/anus: Tôi bị đau hậu môn. Tôi thấy đau nhói, đau nóng rát, đau âm ỉ. Đau khi tôi đi ngoài. Đau khi tôi ngồi.
+buttocks/bleed: Tôi đi ngoài ra máu. Máu màu đỏ tươi, màu đen, lẫn trong phân, dính trên giấy. Máu ra rất nhiều.
+buttocks/itch: Tôi bị ngứa hậu môn. Tôi ngứa nhiều hơn ban đêm.
+buttocks/pile: Tôi có cục lồi ra ở hậu môn. Cục này đau, chảy máu, tự thụt vào được, không thụt vào được.
+buttocks/boil: Mông tôi bị nổi nhọt hoặc sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi không ngồi được.
+buttocks/hit: Tôi bị té ngã và đau xương cụt. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi không ngồi được.
+shoulder/pain: Tôi bị đau ở vai phải. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi giơ tay lên. Đau khi tôi nằm nghiêng. Đau lan xuống tay. Tôi khó ngủ vì đau.
+shoulder/swelling: Vai trái bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+shoulder/stiff: Hai vai khó cử động. Tôi không giơ tay lên được, không đưa tay ra sau được, không xoay vai được.
+shoulder/numb: Vai phải bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+shoulder/weak: Vai trái bị yếu. Tôi bị yếu đột ngột.
+shoulder/hit: Tôi bị va đập ở hai vai. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+shoulder/wound: Tôi có vết thương ở vai phải. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+shoulder/rash: Da ở vai trái bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+arm/pain: Tôi bị đau ở hai cánh tay. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi nhấc đồ. Đau khi tôi giơ tay lên. Tôi cũng bị đau ngực. Tôi khó ngủ vì đau.
+arm/swelling: Cánh tay phải bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+arm/stiff: Cánh tay trái khó cử động. Tôi không giơ tay lên được, không gập tay được, không duỗi tay được.
+arm/numb: Hai cánh tay bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+arm/weak: Cánh tay phải bị yếu. Tôi bị yếu đột ngột.
+arm/hit: Tôi bị va đập ở cánh tay trái. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+arm/wound: Tôi có vết thương ở hai cánh tay. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+arm/rash: Da ở cánh tay phải bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+elbow/pain: Tôi bị đau ở khuỷu tay trái. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi cầm hoặc vặn đồ. Đau khi tôi co duỗi tay. Tôi khó ngủ vì đau.
+elbow/swelling: Hai khuỷu tay bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+elbow/stiff: Khuỷu tay phải khó cử động. Tôi không gập khuỷu tay được, không duỗi thẳng tay được.
+elbow/numb: Khuỷu tay trái bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+elbow/weak: Hai khuỷu tay bị yếu. Tôi bị yếu đột ngột.
+elbow/hit: Tôi bị va đập ở khuỷu tay phải. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+elbow/wound: Tôi có vết thương ở khuỷu tay trái. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+elbow/rash: Da ở hai khuỷu tay bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+forearm/pain: Tôi bị đau ở cẳng tay phải. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi xoay tay. Đau khi tôi cầm đồ. Tôi khó ngủ vì đau.
+forearm/swelling: Cẳng tay trái bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+forearm/stiff: Hai cẳng tay khó cử động. Tôi không xoay tay được, không gập cổ tay được.
+forearm/numb: Cẳng tay phải bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+forearm/weak: Cẳng tay trái bị yếu. Tôi bị yếu đột ngột.
+forearm/hit: Tôi bị va đập ở hai cẳng tay. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+forearm/wound: Tôi có vết thương ở cẳng tay phải. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+forearm/rash: Da ở cẳng tay trái bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+hand/pain: Tôi bị đau ở hai bàn tay. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi cầm nắm. Đau ở cổ tay. Đau ở ngón tay. Tôi khó ký hiệu vì đau. Tôi khó ngủ vì đau.
+hand/swelling: Bàn tay phải bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+hand/stiff: Bàn tay trái khó cử động. Tôi không nắm tay lại được, không duỗi ngón tay được, bị cứng khi mới ngủ dậy.
+hand/numb: Hai bàn tay bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+hand/weak: Bàn tay phải bị yếu. Tôi bị yếu đột ngột.
+hand/hit: Tôi bị va đập ở bàn tay trái. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+hand/wound: Tôi có vết thương ở hai bàn tay. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+hand/rash: Da ở bàn tay phải bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+hand/tremor: Bàn tay trái bị run. Tôi khó ký hiệu vì run tay. Tay tôi run cả khi nghỉ.
+thigh/pain: Tôi bị đau ở hai đùi. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi đi lại. Đau khi tôi đứng lên. Đau ở háng. Tôi khó ngủ vì đau.
+thigh/swelling: Đùi phải bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+thigh/stiff: Đùi trái khó cử động. Tôi không nhấc chân lên được, không dạng chân được, không đi được.
+thigh/numb: Hai đùi bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+thigh/weak: Đùi phải bị yếu. Tôi bị yếu đột ngột.
+thigh/hit: Tôi bị va đập ở đùi trái. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+thigh/wound: Tôi có vết thương ở hai đùi. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+thigh/rash: Da ở đùi phải bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+thigh/cramp: Đùi trái bị chuột rút. Tôi bị thức giấc vì chuột rút. Tôi bị chuột rút khi đi lại.
+knee/pain: Tôi bị đau ở hai đầu gối. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi đi lại. Đau khi tôi lên xuống cầu thang. Đau khi tôi ngồi xổm. Tôi khó ngủ vì đau.
+knee/swelling: Đầu gối phải bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+knee/stiff: Đầu gối trái khó cử động. Tôi không gập gối được, không duỗi thẳng chân được, bị kẹt khớp gối.
+knee/numb: Hai đầu gối bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+knee/weak: Đầu gối phải bị yếu. Tôi bị yếu đột ngột.
+knee/hit: Tôi bị va đập ở đầu gối trái. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+knee/wound: Tôi có vết thương ở hai đầu gối. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+knee/rash: Da ở đầu gối phải bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+shin/pain: Tôi bị đau ở cẳng chân trái. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi đi lại. Đau nhiều ở bắp chân. Đau nhiều ở phía trước. Tôi khó ngủ vì đau.
+shin/swelling: Hai cẳng chân bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+shin/stiff: Cẳng chân phải khó cử động. Tôi không đi được, không nhón chân được.
+shin/numb: Cẳng chân trái bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+shin/weak: Hai cẳng chân bị yếu. Tôi bị yếu đột ngột.
+shin/hit: Tôi bị va đập ở cẳng chân phải. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+shin/wound: Tôi có vết thương ở cẳng chân trái. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+shin/rash: Da ở hai cẳng chân bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+shin/cramp: Cẳng chân phải bị chuột rút. Tôi bị thức giấc vì chuột rút. Tôi bị chuột rút khi đi lại.
+foot/pain: Tôi bị đau ở bàn chân trái. Tôi thấy đau nhói, đau âm ỉ, đau nhức mỏi, đau buốt, đau như điện giật. Đau khi tôi đặt chân xuống đất. Đau ở cổ chân. Đau ở gót chân. Đau ở ngón chân. Tôi khó ngủ vì đau.
+foot/swelling: Hai bàn chân bị sưng. Chỗ sưng nóng, đỏ, đau khi chạm vào, ấn vào thì lõm. Tôi khó cử động vì sưng.
+foot/stiff: Bàn chân phải khó cử động. Tôi không đi được, không xoay cổ chân được, không cử động ngón chân được.
+foot/numb: Bàn chân trái bị tê. Tôi thấy như kiến bò, như kim châm, mất cảm giác. Tôi bị tê liên tục.
+foot/weak: Hai bàn chân bị yếu. Tôi bị yếu đột ngột.
+foot/hit: Tôi bị va đập ở bàn chân phải. Chỗ đó bầm tím, sưng, bị lệch, không cử động được. Tôi cảm thấy tiếng rắc khi bị thương.
+foot/wound: Tôi có vết thương ở bàn chân trái. Vết thương đang chảy máu, chảy mủ, sưng đỏ, do bị bỏng, do bị cắn, lâu lành.
+foot/rash: Da ở hai bàn chân bị ngứa hoặc nổi mẩn. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi khó ngủ vì ngứa.
+foot/nail: Móng chân tôi có vấn đề. Móng mọc đâm vào thịt, sưng mủ, đổi màu, bị bật ra.
+whole/fever: Tôi bị sốt. Tôi nóng cả người, ớn lạnh và run, đổ nhiều mồ hôi. Tôi đã uống thuốc hạ sốt. Tôi sốt nhiều hơn về đêm.
+whole/fatigue: Tôi thấy mệt mỏi. Tôi nghỉ ngơi vẫn thấy mệt. Tôi không làm được việc thường ngày. Tôi cần người giúp khi đi lại.
+whole/ache: Tôi bị đau nhức khắp người. Tôi thấy đau nhức mỏi, đau nhói, đau âm ỉ. Tôi đau nhiều ở các khớp. Tôi khó ngủ vì đau.
+whole/rash: Tôi bị nổi mẩn, ngứa khắp người. Chỗ đó ngứa, đỏ, có mụn nước, bong da, nóng rát, lan rộng ra. Tôi bị sau khi ăn hoặc uống thuốc. Tôi thấy khó thở.
+whole/dizzy: Tôi bị chóng mặt. Tôi thấy mọi thứ quay tròn, lâng lâng như sắp ngất, đứng không vững. Chóng mặt hơn khi tôi đứng dậy.
+whole/weakness: Một bên người tôi bị yếu. Tôi bị yếu bên trái. Tôi bị như vậy đột ngột. Tôi không đi được.
+whole/swelling: Người tôi bị phù. Tôi bị phù ở mặt, tay, chân, bụng.
+whole/sleep: Tôi bị khó ngủ. Tôi nằm lâu không ngủ được, hay thức giấc, dậy quá sớm. Ban ngày tôi rất mệt.
+whole/seizure: Tôi đã bị co giật. Tôi không nhớ chuyện đã xảy ra. Trước đây tôi đã từng bị co giật.
+unknown/pain: Tôi bị đau nhưng không rõ ở đâu. Tôi thấy đau nhói, đau âm ỉ, đau quặn từng cơn, đau nóng rát, đau tức nặng. Chỗ đau thay đổi. Tôi khó ngủ vì đau.
+unknown/fever: Tôi bị sốt. Tôi nóng cả người, ớn lạnh và run, đổ nhiều mồ hôi. Tôi đã uống thuốc hạ sốt. Tôi sốt nhiều hơn về đêm.
+unknown/fatigue: Tôi thấy mệt mỏi. Tôi nghỉ ngơi vẫn thấy mệt. Tôi không làm được việc thường ngày. Tôi cần người giúp khi đi lại.
+unknown/breath: Tôi bị khó thở. Tôi thở không đủ hơi, thở gấp, thấy nặng ngực, thở khò khè. Tôi khó thở cả khi nghỉ. Tôi khó thở khi đi lại. Tôi khó thở khi nằm.
+unknown/nausea: Tôi bị buồn nôn. Tôi không ăn được. Tôi có thể đang mang thai.
+unknown/dizzy: Tôi bị chóng mặt. Tôi thấy mọi thứ quay tròn, lâng lâng như sắp ngất, đứng không vững. Chóng mặt hơn khi tôi đứng dậy. Tôi phải vịn mới đi được.
+unknown/anxious: Tôi thấy lo lắng, hoảng sợ. Tôi thấy tim đập nhanh, khó thở, run tay, đổ mồ hôi.
+unknown/allergy: Tôi nghĩ mình bị dị ứng. Tôi nghĩ do thức ăn, thuốc, côn trùng cắn, hóa chất. Tôi thấy khó thở. Mặt hoặc môi tôi bị sưng.
+unknown/poison: Tôi nghĩ mình bị ngộ độc. Tôi nghĩ do thức ăn, thuốc, hóa chất, khói hoặc khí. Tôi bị nôn.

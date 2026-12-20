@@ -247,6 +247,33 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 - **Ký thử có chấm điểm:** `python -m server.tools.sign_session run` rồi `score` (đúng/bỏ lỡ/nhầm, điểm ký hiệu cần ký, tỉ lệ thấy 2/1/0 tay).
 - "Cấp cứu → Tôi" khi ký thật: nhãn đúng; mô phỏng ngồi gần camera chỉ làm Cấp cứu bị bỏ lỡ, không thành Tôi. Cần trace lần ký thật.
 
+## Avatar và mô tả triệu chứng (20-12-2026)
+
+Trang chủ có thêm hai thẻ khi server chạy với `--extras`. `start_https.sh` (8443) bật sẵn, tắt bằng `EXTRAS=0 ./start_https.sh`. Nếu Jetson đã cài tự chạy, phải chạy lại `sudo ./start_https.sh --install` để dịch vụ nhận tuỳ chọn mới. Server 8090 không bật nên không đổi.
+
+- **Chữ → Ký hiệu:** nhập câu hoặc chọn câu mẫu, nhân vật 3D ký lại. Có 16 ký hiệu (K01–K17, bỏ K08). Server chỉ đổi câu thành danh sách ký hiệu bằng luật (`server/language/signs.py`), không gọi Gemini; trình duyệt vẽ và phát chuyển động đã tính sẵn. Câu có từ ngoài danh sách hoặc phủ định thì bị từ chối cả câu và tô từ gây lỗi. Trong Hội thoại, nút "Xem ký hiệu" mở cùng chức năng.
+- **Mô tả triệu chứng:** chọn vị trí → triệu chứng → mô tả thêm → xác nhận → cho nhân viên xem và đọc. Không lưu lịch sử.
+  - Hình người trước/sau bấm được cả trên hình lẫn trên chữ. Chạm đầu thì phóng to khuôn mặt, chạm bụng thì phóng to 9 ô. Bộ phận có hai bên cho chọn phải, trái hoặc cả hai.
+  - 25 vùng, 199 thẻ (6–9 thẻ mỗi vùng). Mỗi thẻ có câu hỏi riêng, chọn được nhiều ý, bỏ qua được.
+  - Sửa nội dung trong [`build_catalog.py`](../experiments/symptom_spike/build_catalog.py) rồi chạy lại; không sửa tay `symptom_catalog.json` và `symptom_icons.js`. Toàn bộ câu: [`tat-ca-cau.txt`](docs/evidence/symptom_map_2026_12_20/tat-ca-cau.txt); ảnh trong cùng thư mục.
+  - Nguồn hình: đường viền cơ thể của react-native-body-highlighter (MIT, giấy phép ghi trong `symptom_shape.js`), biểu tượng Health Icons (CC0). Khuôn mặt và vùng bụng tự vẽ.
+- **Giọng đọc và Mic offline** cần cài một lần khi có Internet: `.venv/bin/python -m pip install -r requirements-voice.txt` (nếu `.venv` do uv tạo: `uv pip install --python .venv/bin/python -r requirements-voice.txt`) rồi `.venv/bin/python -m server.tools.setup_voice` (khoảng 98 MB, kiểm SHA256). Xem mục dưới.
+- **Cập nhật chuyển động hoặc avatar:** sửa trong `experiments/avatar_spike`, chạy `serve.py`, rồi chạy `export_jetson.py` từ thư mục DeafConnect. Script ghi lại `web/signs.json`, `signs.bin`, `avatar.vrm` và thư viện three.js.
+
+Kiểm tra trên laptop, 20-12-2026: 351 test Python và 3 tệp test Node đạt. Chrome cỡ 390×844 và 1366×768: 5 câu mẫu ký đúng thứ tự, từ chối câu phủ định, luồng triệu chứng, giọng offline, quay lại hội thoại và nút Back đều chạy, không lỗi JS, không gọi ra ngoài. Mở avatar mất 0,6–1,6 s (bản thử trước 8,0–9,5 s). **iPad (20-12-2026):** iPad dọc dùng hết màn hình với chữ và nút lớn hơn (trước đó chỉ là thẻ 520 px giữa màn); iPad ngang dùng bố cục hai cột. 12 màn hình ở 12 cỡ từ iPad mini tới iPad Pro 13 inch, gồm cả khi Safari chiếm thanh địa chỉ, không tràn và không phải cuộn. Xoay máy giữa chừng và luồng tổng đạt; WebKit (nhân Safari, bản Windows) chạy được cả avatar. Ảnh: [`ipad_2026_12_20`](docs/evidence/ipad_2026_12_20/). Mở trên iPad bằng `https://192.168.50.1:8443/?camera=phone`. **NOT_RUN:** iPad thật (camera, mic, âm thanh, tốc độ), Jetson (cài Piper ARM64, FPS khi nhận diện chạy cùng), điện thoại thật, người dùng VSL và nhân viên y tế đánh giá.
+
+## Giọng đọc và nhận lời nói offline (20-12-2026)
+
+Chỉ chạy với `--extras` (8443); 8090 không đổi.
+
+- **Đọc (Piper):** Hội thoại và Nhận diện ký hiệu dùng giọng trên máy trước; chưa cài hoặc lỗi thì mới dùng NOVA/Edge qua Internet. Mô tả triệu chứng không bao giờ dùng giọng Internet. App WebView Android vẫn dùng giọng của điện thoại nếu máy có tiếng Việt.
+- **Mic:** trang tách câu khi im 0,8 s (tối đa 10 s), gửi câu đó tới server, chữ hiện sau khi nói xong (không hiện chữ chạy theo lời nói). Cần HTTPS. App WebView Android chưa cho trang dùng Mic nên vẫn dùng nhận lời nói của điện thoại. Server chưa nạp được model thì Mic dùng dịch vụ của trình duyệt như trước.
+- **Model:** Zipformer-30M-RNNT-6000h của hynt, bản int8 của sherpa-onnx, giấy phép **CC BY-NC-ND 4.0: phi thương mại, phải ghi nguồn**. Silero VAD (MIT) xác nhận có giọng người trước.
+- **Bảo vệ Jetson:** đọc và nghe dùng chung một luồng ưu tiên thấp, mỗi lúc một việc, tối đa 2 nhân; còn dưới 800 MB RAM thì không nạp nhận lời nói. Tắt riêng Mic offline: `STT=0 ./start_https.sh`.
+- **Đo trên Jetson (NOT_RUN):** `.venv/bin/python -m server.tools.bench_speech --video <video người ký>`.
+
+Số đo trên laptop và giới hạn: [`offline_speech_2026_12_20`](docs/evidence/offline_speech_2026_12_20/result.md).
+
 ## Lỗi và việc còn mở (cập nhật 07-12-2026)
 
 Danh sách hiện hành; mục nào xong thì xoá ở đây và ghi kết quả vào phần tương ứng. NOT_RUN = chưa chạy, không phải lỗi đã loại trừ.
@@ -284,7 +311,7 @@ Bản đồ thành phần, luồng nhận diện, cách đọc điểm và bản
 13. Qua `http://192.168.50.1:8090` điện thoại **không dùng được camera của chính nó** (WebView chỉ cấp camera cho HTTPS tin cậy);
     mọi máy xem chung một luồng camera USB và cùng nhận các từ ký. Chế độ đa phiên HTTPS: chưa chạy trên Jetson/điện thoại.
 14. Lịch sử và câu cá nhân chỉ lưu trên từng trình duyệt/WebView, không đồng bộ.
-15. Mic chỉ chạy trong app WebView (xem mục 4).
+15. Qua 8090, Mic chỉ chạy trong app WebView (xem mục 4). Qua 8443, trình duyệt dùng được Mic offline (mục Giọng đọc và nhận lời nói offline).
 
 **Vận hành**
 

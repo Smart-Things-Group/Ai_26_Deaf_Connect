@@ -19,6 +19,9 @@ from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
 from .recognition.landmarks import HandPoseTracker, HandTracker
 from .speech.tts import AudioStore, edge_synthesize_retry
+from .speech.offline import MODEL_NAME as OFFLINE_MODEL, OfflineVoice
+from .speech.stt import MODEL_NAME as STT_MODEL, OfflineRecognizer
+from .speech.worker import SpeechWorker
 from .speech.nova import load_settings as load_nova_settings, synthesize as nova_synthesize, MODEL as NOVA_MODEL
 
 
@@ -48,6 +51,7 @@ def main():
     parser.add_argument("--host", default=config.get("host", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=config.get("port", 8000))
     parser.add_argument("--no-tts", action="store_true", help="do not contact the online TTS service")
+    parser.add_argument("--no-stt", action="store_true", help="with --extras: do not load offline speech recognition")
     parser.add_argument("--no-gemini", action="store_true", help="read the recognised words without Gemini")
     parser.add_argument("--model", default=config["model"], choices=sorted(MODELS))
     parser.add_argument("--trust-web-network", action="append", default=config.get("web_trusted_networks", []),
@@ -64,6 +68,8 @@ def main():
                         help="enable independent USB and phone camera sessions (opt-in pilot)")
     parser.add_argument("--max-sessions", type=int, default=2,
                         help="maximum concurrent camera sessions when --multi-session is enabled")
+    parser.add_argument("--extras", action="store_true", default=config.get("extras", False),
+                        help="show the signing avatar (text to sign) and the symptom cards on the web home page")
     parser.add_argument("--tls-cert", help="trusted TLS certificate PEM with the server IP in SAN")
     parser.add_argument("--tls-key", help="private key PEM for --tls-cert")
     args = parser.parse_args()
@@ -120,10 +126,17 @@ def main():
                   composer_factory=composer_factory,
                   speak=(lambda text: None) if args.no_tts else audio.request,
                   record=record)
+    offline_voice = recognizer = None
+    if args.extras:
+        speech = SpeechWorker()  # đọc và nghe dùng chung một luồng ưu tiên thấp
+        offline_voice = OfflineVoice(MODELS_PATH / "piper" / OFFLINE_MODEL, worker=speech)
+        if not args.no_stt:
+            recognizer = OfflineRecognizer(MODELS_PATH / STT_MODEL, worker=speech)
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
                          nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
-                         voice_name="nova" if nova_voice else "edge")
+                         voice_name="nova" if nova_voice else "edge",
+                         extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer)
     log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
              else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:
@@ -137,6 +150,11 @@ def main():
         writer.start()
     if not args.no_tts:
         audio.start()
+    if offline_voice:
+        offline_voice.start()
+        if recognizer:
+            recognizer.start()
+        log.info("Extras ON: signing avatar, symptom cards")
     log.info("READY on %s:%d, sample_interval_ms=%d. Addresses of this laptop: %s",
              args.host, args.port, config["sample_interval_ms"], ", ".join(local_addresses()) or "unknown")
     log.info("Model %s: %d words/sentences. Gemini: %s. Experimental, not for emergency or medical use. "

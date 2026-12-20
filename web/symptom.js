@@ -1,0 +1,197 @@
+// Mô tả triệu chứng (bản ghép vào ứng dụng của experiments/symptom_spike). Mở từ Trang chủ, vào thẳng bước chọn vị trí;
+// kết thúc thì về Trang chủ. Nội dung chỉ ở trong bộ nhớ của trang; giọng đọc là giọng trên máy chủ, không qua Internet.
+import {body,face,belly,mark} from './symptom_body.js';
+import icons from './symptom_icons.js';
+const HOME='/'+location.search+location.hash;
+const app = document.querySelector('#app');
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let catalog, page='home', view='front', draft={}, items=[], editing=-1, audio=null, objectURL=null, request=null, speechEpoch=0, statusTimer;
+let listPage=0, reading=-1, voiceReady=null, returnFromEnd='home', deleted=null;
+// Set while one answer is being changed from the review screen: {page, draft before the change}.
+let change=null;
+// Phóng to trên hình: '' cả người, 'face' khuôn mặt, 'belly' vùng bụng.
+let zoom='';
+const pageSize=()=>window.innerWidth<720?1:2;
+const lastPage=()=>Math.max(0,Math.ceil(items.length/pageSize())-1);
+function pager(){return items.length>pageSize()?`<nav class="pager" aria-label="Chuyển trang">${button('← Trước','list-prev','',listPage===0?'disabled':'')}<span>${listPage+1} / ${lastPage()+1}</span>${button('Sau →','list-next','',listPage>=lastPage()?'disabled':'')}</nav>`:'';}
+const icon = (name,badge) => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 48 48">${icons[name]||''}</svg>${mark(badge)}</span>`;
+const region = id => catalog.regions.find(r=>r.id===id);
+const FACE=['head','face','eye','ear','nose','mouth'];
+const symptom = d => region(d.region)?.symptoms.find(s=>s.id===d.symptom);
+const upper = t => t.charAt(0).toUpperCase()+t.slice(1);
+const SIDES={right:'phải',left:'trái'};
+// "vai phải", "hai vai", "bụng": cụm từ đặt trong câu.
+function phrase(d){const r=region(d.region);return r.pair?(d.part==='both'?'hai '+r.phrase:`${r.phrase}${SIDES[d.part]?' '+SIDES[d.part]:''}`):r.phrase;}
+function where(d){const r=region(d.region),p=r.parts?.find(x=>x.id===d.part);return p?p.at:'ở '+phrase(d);}
+function place(d){const r=region(d.region);return r.parts?.find(x=>x.id===d.part)?.label||(r.pair&&d.part?upper(phrase(d)):r.label);}
+const placed = d => !!d.region&&!((region(d.region).pair||region(d.region).parts)&&!d.part);
+const nameOf = (id,part) => esc(place({region:id,part}));
+function message(text){clearTimeout(statusTimer);document.querySelector('#status').textContent=text;if(text)statusTimer=setTimeout(()=>message(''),8000);}
+function stopSpeech(notify=false){speechEpoch++;reading=-1;request?.abort();request=null;if(audio){audio.pause();audio.src='';audio=null;}if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null;}if(notify)message('Đã dừng phát.');}
+function sentence(item){
+  const at=item.region==='unknown'?'':' '+where(item);
+  if(item.custom) return `${item.custom}${/[.!?]$/.test(item.custom)?'':'.'}${at?` Vị trí tôi chọn: ${place(item).toLowerCase()}.`:''}`;
+  if(item.help) return `Tôi chưa biết mô tả${at?` vấn đề${at}`:''}. Tôi cần nhân viên hỗ trợ giao tiếp.`;
+  const s=symptom(item),r=phrase(item),kinds=(item.kinds||[]).map(i=>s.ask.options[i].text);
+  return [s.say.replace('{R}',upper(r)).replace('{r}',r).replace('{at}',at.trim()),kinds.length?`${s.ask.lead} ${kinds.join(', ')}.`:'',...(item.facts||[]).map(i=>s.facts[i])].filter(Boolean).join(' ');
+}
+function title(item){return `${place(item)} · ${item.custom?'Mô tả của tôi':item.help?'Nhờ hỗ trợ':symptom(item).label}`;}
+function navigate(next){
+  if(next==='home'){stopSpeech();items=[];draft={};location.replace(HOME);return;}
+  stopSpeech();message('');deleted=null;if(next==='review')change=null;
+  page=next;render();(app.querySelector('textarea')||app).focus();app.scrollTop=0;
+  // One extra history entry lets the device Back button go back one step instead of leaving the page.
+  if(page!=='home'&&!history.state?.symptom)history.pushState({symptom:true},'');
+}
+function begin(){draft={};editing=-1;change=null;view='front';zoom='';navigate('region');}
+function end(){stopSpeech();items=[];draft={};editing=-1;change=null;listPage=0;view='front';navigate('home');}
+function confirmEnd(){if(page==='end-confirm')return;returnFromEnd=page;navigate('end-confirm');}
+function goBack(){
+  if(page==='home')return;
+  if(page==='end-confirm')return navigate(returnFromEnd);
+  if(page==='list')return confirmEnd();
+  if(page==='region'&&zoom){zoom='';if(!change)draft=draft.custom||draft.help?draft:{};return navigate('region');}
+  if(change&&(page===change.page||page==='region')){draft=change.draft;return navigate('review');}
+  if(page==='review'&&editing>=0){draft={};editing=-1;return navigate('list');}
+  navigate({region:items.length?'list':'home','region-names':'region',symptom:'region',alternatives:'symptom',custom:'alternatives',help:'alternatives',details:'symptom',present:'list',review:draft.custom?'custom':draft.help?'help':'details'}[page]);
+}
+function setRegion(id,part){
+  // Đổi bên hoặc đổi ô bụng thì giữ nguyên phần đã trả lời; đổi sang bộ phận khác thì triệu chứng cũng khác.
+  if(draft.region===id)draft={...draft,part:part||draft.part};
+  else draft=draft.custom?{region:id,part,custom:draft.custom}:draft.help?{region:id,part,help:true}:{region:id,part};
+}
+// Chạm đầu hoặc bụng trên hình cả người thì phóng to để chọn đúng chỗ.
+function tap(id,part){
+  if(!zoom&&view==='front'&&id==='head'){zoom='face';return;}
+  if(id==='abdomen'&&!part)zoom='belly';
+  setRegion(id,part);
+}
+function showRegion(d){const r=region(d.region);view=!r?'front':r.views.includes(view)?view:r.views[0]||'front';zoom=r?.parts?'belly':view==='front'&&FACE.includes(r?.id)?'face':'';}
+function setPart(part){draft={...draft,part};}
+function afterRegion(){if(!placed(draft))return;navigate(change&&(draft.custom||draft.help||draft.symptom)?'review':'symptom');}
+function step(n){
+  const answers=n===3?[]:[draft.region&&place(draft),draft.symptom&&symptom(draft).label];
+  return `<ol class="steps">${['Vị trí','Triệu chứng','Mô tả thêm','Xác nhận'].map((x,i)=>{
+    const text=`<span>${i+1}. ${x}</span><strong>${i<n&&answers[i]?'✓ '+esc(answers[i]):''}</strong>`;
+    return `<li class="${i===n?'active':i<n?'done':''}" ${i===n?'aria-current="step"':''}>${i<n&&n<3&&answers[i]?`<button data-action="${['region','symptom'][i]}" aria-label="Quay lại bước ${x}: ${esc(answers[i])}">${text}</button>`:`<div>${text}</div>`}</li>`;}).join('')}</ol>`;
+}
+function button(text,action,cls='',extra=''){return `<button class="${cls}" data-action="${action}" ${extra}>${text}</button>`;}
+function dock(actions='',back=true){return `<nav class="step-dock" aria-label="Điều hướng bước">${back?button('← Quay lại','back','back quiet'):''}<div class="actions">${actions}</div></nav>`;}
+function picks(){
+  const r=region(draft.region),chip=(id,text)=>`<button data-pick="${id}" aria-pressed="${draft.part===id}">${draft.part===id?'✓ ':''}${esc(text)}</button>`;
+  if(r?.pair)return `<div class="picks" role="group" aria-label="Chọn bên">${['right','left','both'].map(id=>chip(id,upper(phrase({region:r.id,part:id})))).join('')}</div>`;
+  const text=draft.region&&placed(draft)?'✓ '+esc(place(draft)):zoom==='belly'?'Chạm vào chỗ khó chịu':'Chưa chọn vị trí';
+  return `<p class="chosen-label ${draft.region&&placed(draft)?'':'none'}">${text}</p>`;
+}
+const screens={
+  home:()=>'',
+  region(){
+    const art=zoom==='face'?face(draft,nameOf):zoom==='belly'?belly(draft,nameOf):body(view,draft,nameOf);
+    const head=zoom==='face'?'Chỗ nào trên đầu, mặt?':zoom==='belly'?'Chỗ nào trên bụng?':'Bạn thấy khó chịu ở đâu?';
+    const bar=zoom?`<div class="region-tools two">${button('← Cả người','unzoom')}${zoom==='belly'?`<button data-pick="all" aria-pressed="${draft.part==='all'}">Khắp bụng</button>`:button('Chọn theo tên','region-names')}</div>`
+      :`<div class="toggle">${button('Mặt trước','front','',`aria-pressed="${view==='front'}"`)}${button('Mặt sau','back-view','',`aria-pressed="${view==='back'}"`)}</div>`;
+    const tools=zoom?'':`<div class="region-tools">${['whole','unknown'].map(id=>`<button data-region="${id}" class="${draft.region===id?'selected':''}" aria-pressed="${draft.region===id}">${region(id).label}</button>`).join('')}${button('Chọn theo tên','region-names')}</div>`;
+    return `${step(0)}<div class="map-layout"><section class="panel map-panel">${art}</section><div class="map-side"><h1>${head}</h1><p class="muted">Chạm vào hình hoặc vào chữ. Trái / phải là bên của bạn.</p>${bar}${picks()}${tools}</div></div>${dock(button('Tiếp tục →','after-region','primary',placed(draft)?'':'disabled'))}`;
+  },
+  'region-names':()=>`${step(0)}<h1>Chọn tên vùng cơ thể</h1><div class="regions">${catalog.regions.filter(r=>r.views.length).map(r=>`<button class="${draft.region===r.id?'selected':''}" data-name="${r.id}" aria-pressed="${draft.region===r.id}">${r.label}</button>`).join('')}</div>${dock()}`,
+  symptom:()=>`${step(1)}<h1>${draft.region==='unknown'||draft.region==='whole'?'Bạn đang cảm thấy gì?':`${esc(place(draft))}: bạn bị gì?`}</h1><div class="cards">${region(draft.region).symptoms.map(s=>`<button class="symptom-card ${draft.symptom===s.id?'selected':''}" data-symptom="${s.id}" aria-pressed="${draft.symptom===s.id}">${icon(s.icon,s.mark)}<strong>${esc(s.label)}</strong></button>`).join('')}<button class="symptom-card other" data-action="alternatives"><strong>Không có ở đây</strong></button></div>${dock()}`,
+  alternatives:()=>`${step(1)}<h1>Bạn muốn mô tả cách khác?</h1><div class="options">${button('Tôi muốn nhập chữ','custom','option')}${button('Tôi chưa biết mô tả','help','option')}</div>${dock()}`,
+  details(){
+    const s=symptom(draft),group=(key,q,list)=>list.length?`<section class="ask"><h2>${esc(q)}</h2><div class="chips ${key}">${list.map((t,i)=>{const on=(draft[key]||[]).includes(i);return `<button class="chip" data-toggle="${key}:${i}" aria-pressed="${on}"><span class="check" aria-hidden="true">${on?'✓':''}</span>${esc(t)}</button>`;}).join('')}</div></section>`:'';
+    return `${step(2)}<div class="chosen-symptom">${icon(s.icon,s.mark)}<h1>${esc(s.label)}</h1><p class="muted">Chọn một hoặc nhiều ý. Không có ý đúng thì bấm Xem lại.</p></div><div class="asks">${group('kinds',s.ask?.q||'',(s.ask?.options||[]).map(o=>o.label))}${group('facts','Điều nào đúng với bạn?',s.facts)}</div>${dock(button('Xem lại →','review','primary'))}`;
+  },
+  custom:()=>`${step(1)}<h1><label for="custom">Bạn muốn mô tả điều gì?</label></h1><textarea id="custom" maxlength="300" placeholder="Nhập điều bạn muốn nói…">${esc(draft.custom||'')}</textarea>${dock(button('Xem lại →','custom-review','primary',(draft.custom||'').trim()?'':'disabled'))}`,
+  help:()=>`${step(1)}<h1>Đưa màn hình cho nhân viên</h1><section class="panel"><p class="help-text">Tôi chưa biết mô tả. Xin giúp tôi diễn đạt điều tôi đang cảm thấy.</p><p>Vị trí tôi chọn: <strong>${esc(place(draft))}</strong></p></section><p class="small-note">Màn hình này không gửi thông báo hay gọi nhân viên.</p>${dock(button('Thêm vào danh sách →','help-review','primary'))}`,
+  review(){
+    const row=(label,value,target)=>`<div class="answer"><span>${label}</span><strong>${esc(value)}</strong><button data-change="${target}" aria-label="Đổi ${label.toLowerCase()}">Đổi</button></div>`;
+    const rows=draft.custom||draft.help?row('Mô tả',draft.custom?'Tôi tự nhập':'Nhờ hỗ trợ',draft.custom?'custom':'symptom')
+      :row('Triệu chứng',symptom(draft).label,'symptom')+row('Mô tả thêm',(n=>n?`${n} ý`:'Không chọn')((draft.kinds||[]).length+(draft.facts||[]).length),'details');
+    return `${step(3)}<h1>Đây có đúng ý bạn không?</h1><div class="review">${esc(sentence(draft))}</div><div class="answers">${row('Vị trí',place(draft),'region')}${rows}</div>${dock(button(editing<0?'Đúng, thêm vào danh sách':'Lưu thay đổi','save','primary'))}`;
+  },
+  list(){
+    const start=listPage*pageSize();
+    const rows=items.slice(start,start+pageSize()).map((i,j)=>`<article class="item"><span class="number">${start+j+1}</span><div class="text"><h2>${esc(title(i))}</h2><p>${esc(sentence(i))}</p></div><div class="item-actions"><button data-edit="${start+j}" aria-label="Sửa mục ${start+j+1}">Sửa</button><button data-delete="${start+j}" aria-label="Xóa mục ${start+j+1}">Xóa</button></div></article>`).join('');
+    return `<h1>${items.length?'Bạn còn triệu chứng nào khác không?':'Chưa có triệu chứng nào'}</h1><p class="muted">${items.length?`Danh sách của bạn: ${items.length} mục.`:'Thêm một triệu chứng để tiếp tục.'}</p>${items.length?`<section class="panel summary-panel">${rows}</section>`:''}${deleted?`<div class="undo" role="status"><span>Đã xóa “${esc(title(deleted.item))}”.</span>${button('Hoàn tác','undo')}</div>`:''}${pager()}${dock(button('＋ Thêm triệu chứng','begin',items.length?'':'primary')+(items.length?button('Cho nhân viên xem →','present','primary'):''),false)}`;
+  },
+  present(){
+    const start=listPage*pageSize();
+    const state=voiceReady===false?'Giọng đọc chưa sẵn sàng. Hãy đưa màn hình cho nhân viên đọc.':reading>=0?`🔊 Máy đang đọc câu ${reading+1} / ${items.length}`:'Đưa màn hình cho nhân viên xem, hoặc bấm đọc thành tiếng.';
+    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock(reading>=0?button('■ Dừng','stop','primary stop','id="speech"'):button('▶ Đọc toàn bộ','speak','primary',`id="speech" ${voiceReady===false?'disabled':''}`))}`;
+  },
+  'end-confirm':()=>`<section class="confirm"><h1>Kết thúc phiên này?</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button('Xóa và kết thúc','end','primary'),false)}`
+};
+function fit(box,size,min){if(!box)return;do box.style.fontSize=size+'px'; while(box.scrollHeight>box.clientHeight&&(size-=1)>=min);}
+function focusKey(){
+  const el=document.activeElement;if(!el||el===app||!app.contains(el))return '';
+  if(el.id)return '#'+el.id;
+  const a=[...el.attributes].find(x=>x.name.startsWith('data-'));return a?`[${a.name}="${a.value}"]:not(.hit)`:'';
+}
+function render(){
+  document.querySelector('#end').hidden=page==='home'||page==='end-confirm';
+  const key=app.dataset.page===page?focusKey():'';
+  app.dataset.page=page;listPage=Math.min(listPage,lastPage());
+  app.innerHTML=screens[page]();
+  // Largest text that fits, so nobody has to scroll to read a sentence.
+  const small=window.innerWidth<720,tall=!small&&window.innerHeight>window.innerWidth;
+  fit(app.querySelector('.presenter'),small?36:tall?64:48,20);fit(app.querySelector('.review'),small?21:tall?34:26,16);
+  if(key)(app.querySelector(key)||app).focus();
+}
+// Máy chủ vừa bật cần vài giây nạp giọng: hỏi lại mỗi khi mở màn cho nhân viên xem.
+function checkVoice(){fetch('/web/features.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{const was=voiceReady;voiceReady=f.offline_voice;if(page==='present'&&was!==voiceReady)render();}).catch(()=>{});}
+async function speak(){
+  stopSpeech();const epoch=speechEpoch;const lines=items.map(sentence);request=new AbortController();const signal=request.signal;
+  const show=n=>{reading=n;if(n>=0)listPage=Math.floor(n/pageSize());render();};
+  message('');show(0);
+  try{
+    for(let n=0;n<lines.length;n++){
+      const response=await fetch('/v1/voice/offline',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'DeafConnect'},body:JSON.stringify({text:lines[n]}),signal});
+      if(!response.ok)throw Error(response.status===429?'Giọng đọc đang bận. Hãy thử lại.':'Chưa tạo được giọng đọc trên máy.');
+      const blob=await response.blob();if(epoch!==speechEpoch)return;
+      objectURL=URL.createObjectURL(blob);audio=new Audio(objectURL);if(reading!==n)show(n);
+      await new Promise((resolve,reject)=>{audio.onended=resolve;audio.onerror=()=>reject(Error('Không phát được âm thanh.'));signal.addEventListener('abort',resolve,{once:true});audio.play().catch(()=>reject(Error('Trình duyệt chưa cho phát tiếng. Bấm Đọc toàn bộ để thử lại.')));});
+      if(epoch!==speechEpoch)return;URL.revokeObjectURL(objectURL);objectURL=null;audio=null;
+    }
+    if(epoch===speechEpoch){show(-1);message('Đã đọc xong. Bạn có thể đọc lại.');}
+  }catch(e){if(epoch===speechEpoch&&e.name!=='AbortError'){stopSpeech();render();message(e.message+' Chữ vẫn hiển thị.');}}
+}
+app.addEventListener('input',e=>{if(e.target.id==='custom'){draft.custom=e.target.value;app.querySelector('[data-action=custom-review]').disabled=!draft.custom.trim();}});
+app.addEventListener('keydown',e=>{if(e.target.hasAttribute('data-region')&&e.target.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-region]');if(!b)return;
+ const d=b.dataset;
+ // Text choices move on at once; the body map waits for "Tiếp tục" because small areas are easy to mis-tap.
+ if(d.region){tap(d.region,d.part);render();return;}
+ if(d.pick){setPart(d.pick);render();return;}
+ if(d.name){setRegion(d.name);showRegion(draft);if(placed(draft))afterRegion();else navigate('region');return;}
+ if(d.symptom){if(draft.symptom!==d.symptom)draft={region:draft.region,part:draft.part,symptom:d.symptom};navigate('details');return;}
+ if(d.toggle){const [key,i]=d.toggle.split(':'),n=Number(i),list=key==='kinds'&&symptom(draft).ask.one?(draft[key]||[]).filter(x=>x===n):draft[key]||[];draft={...draft,[key]:(list.includes(n)?list.filter(x=>x!==n):[...list,n]).sort((a,b)=>a-b)};render();return;}
+ if(d.change){change={page:d.change,draft:{...draft}};showRegion(draft);navigate(d.change);return;}
+ if(d.edit){editing=Number(d.edit);draft={...items[editing]};navigate('review');return;}
+ if(d.delete){const n=Number(d.delete);deleted={n,item:items[n]};items.splice(n,1);render();return;}
+ switch(d.action){
+  case 'back':return goBack();
+  case 'begin':return begin();
+  case 'end':return end();
+  case 'front':case 'back-view':view=d.action==='front'?'front':'back';return render();
+  case 'unzoom':zoom='';return render();
+  case 'region':showRegion(draft);return navigate('region');
+  case 'after-region':return afterRegion();
+  case 'custom':draft={region:draft.region,part:draft.part,custom:draft.custom||''};return navigate('custom');
+  case 'custom-review':draft.custom=(draft.custom||'').trim();if(draft.custom)navigate('review');return;
+  case 'help-review':draft={region:draft.region,part:draft.part,help:true};return navigate('review');
+  case 'save':if(editing<0){items.push({...draft});listPage=lastPage();}else items[editing]={...draft};draft={};editing=-1;return navigate('list');
+  case 'undo':items.splice(deleted.n,0,deleted.item);listPage=Math.floor(deleted.n/pageSize());deleted=null;return render();
+  case 'list-next':case 'list-prev':listPage+=d.action==='list-next'?1:-1;return render();
+  case 'present':listPage=0;checkVoice();return navigate('present');
+  case 'speak':return speak();
+  case 'stop':stopSpeech(true);return render();
+  default:if(screens[d.action])navigate(d.action);
+ }
+});
+document.querySelector('#end').onclick=confirmEnd;
+document.querySelector('#brand').onclick=e=>{e.preventDefault();if(page!=='home')confirmEnd();};
+window.addEventListener('popstate',()=>goBack());
+window.addEventListener('resize',()=>{if(['list','present','review'].includes(page))render();});
+window.addEventListener('pagehide',()=>{stopSpeech();items=[];draft={};});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+try{catalog=await fetch('/web/symptom_catalog.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});begin();checkVoice();}catch{app.innerHTML='<h1>Chưa tải được danh mục</h1><p>Kiểm tra kết nối tới máy chủ rồi tải lại trang.</p>';}
