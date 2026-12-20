@@ -4,8 +4,10 @@ Nguyên tắc: thiếu hoặc lệch một ý (phủ định, câu hỏi, ngư�
 cả câu và nói rõ từ nào, không chọn câu gần nghĩa nhất. Thứ tự ký hiệu là thứ tự trong câu tiếng Việt; thứ tự VSL
 chính thức cần người thạo VSL duyệt. Nguồn: experiments/avatar_spike/gloss.py (bộ 60 câu gloss_testset.json).
 """
+import json
 import re
 import unicodedata
+from pathlib import Path
 
 MAX_TEXT = 300
 LEXICON = {  # mã -> (nghĩa, các cách nói được nhận)
@@ -38,8 +40,22 @@ REASONS = (  # (các từ, lý do)
       "rồi", "từ", "khoảng", "đã", "sẽ", "lúc", "khi"}, "từ chỉ thời gian"),
     ({"gì", "sao", "nào", "đâu", "mấy", "bao", "hay", "chứ", "nhỉ", "à"}, "câu hỏi"),
 )
-PHRASES = sorted(((tuple(p.split()), code) for code, (_, names) in LEXICON.items() for p in names),
-                 key=lambda item: -len(item[0]))
+EXTRA = json.loads(Path(__file__).with_name("sign_phrases.json").read_text(encoding="utf-8"))["phrases"]
+
+
+def build_phrases(drafts=False):
+    """Cách nói -> các mã, cụm dài xét trước. drafts: dùng cả cách nói chưa duyệt, chỉ để chạy thử."""
+    rows = [(p, (code,)) for code, (_, names) in LEXICON.items() for p in names]
+    rows += [(item["say"], tuple(item["signs"])) for item in EXTRA if item["approved"] is True or drafts]
+    return sorted(((tuple(p.split()), codes) for p, codes in rows), key=lambda item: -len(item[0]))
+
+
+PHRASES = build_phrases()
+
+
+def use_drafts():
+    global PHRASES
+    PHRASES = build_phrases(drafts=True)
 
 
 def _reject(reason, word=None):
@@ -59,9 +75,9 @@ def parse(text):
         return _reject("Chưa có ký hiệu cho số.", number.group())
     codes, i = [], 0
     while i < len(tokens):
-        hit = next(((code, len(p)) for p, code in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+        hit = next(((found, len(p)) for p, found in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
         if hit:
-            codes.append(hit[0])
+            codes.extend(hit[0])
             i += hit[1]
             continue
         word = tokens[i]

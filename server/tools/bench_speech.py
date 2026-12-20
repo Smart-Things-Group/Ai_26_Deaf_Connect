@@ -33,7 +33,7 @@ def memory_mb():
 def main():
     parser = argparse.ArgumentParser(prog="python -m server.tools.bench_speech")
     parser.add_argument("--video", help="video người ký, để đo nhận diện khi giọng nói chạy cùng")
-    parser.add_argument("--model", default="k12_a5")
+    parser.add_argument("--model", default="k16_a6")
     parser.add_argument("--frames", type=int, default=300)
     args = parser.parse_args()
     report = {"machine": platform.node(), "platform": platform.platform(), "free_mb_before": free_memory_mb(), "rss_mb_before": memory_mb()}

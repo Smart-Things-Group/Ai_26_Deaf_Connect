@@ -252,6 +252,7 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 Trang chủ có thêm hai thẻ khi server chạy với `--extras`. `start_https.sh` (8443) bật sẵn, tắt bằng `EXTRAS=0 ./start_https.sh`. Nếu Jetson đã cài tự chạy, phải chạy lại `sudo ./start_https.sh --install` để dịch vụ nhận tuỳ chọn mới. Server 8090 không bật nên không đổi.
 
 - **Chữ → Ký hiệu:** nhập câu hoặc chọn câu mẫu, nhân vật 3D ký lại. Có 16 ký hiệu (K01–K17, bỏ K08). Server chỉ đổi câu thành danh sách ký hiệu bằng luật (`server/language/signs.py`), không gọi Gemini; trình duyệt vẽ và phát chuyển động đã tính sẵn. Câu có từ ngoài danh sách hoặc phủ định thì bị từ chối cả câu và tô từ gây lỗi. Trong Hội thoại, nút "Xem ký hiệu" mở cùng chức năng.
+  - Cách nói khác ("bụng tôi đau", "thở khó khăn") nằm trong [`sign_phrases.json`](server/language/sign_phrases.json): 61 dòng, **chờ chủ dự án duyệt**, chỉ dòng `"approved": true` được dùng. Nghe thử trước khi duyệt: thêm `--draft-phrases` (chỉ laptop). `tests/test_sign_phrases.py` bảo đảm thêm phủ định, câu hỏi, người khác, thời gian hay mức độ thì vẫn từ chối.
 - **Mô tả triệu chứng:** chọn vị trí → triệu chứng → mô tả thêm → xác nhận → cho nhân viên xem và đọc. Không lưu lịch sử.
   - Hình người trước/sau bấm được cả trên hình lẫn trên chữ. Chạm đầu thì phóng to khuôn mặt, chạm bụng thì phóng to 9 ô. Bộ phận có hai bên cho chọn phải, trái hoặc cả hai.
   - 25 vùng, 199 thẻ (6–9 thẻ mỗi vùng). Mỗi thẻ có câu hỏi riêng, chọn được nhiều ý, bỏ qua được.
@@ -261,6 +262,10 @@ Trang chủ có thêm hai thẻ khi server chạy với `--extras`. `start_https
 - **Cập nhật chuyển động hoặc avatar:** sửa trong `experiments/avatar_spike`, chạy `serve.py`, rồi chạy `export_jetson.py` từ thư mục DeafConnect. Script ghi lại `web/signs.json`, `signs.bin`, `avatar.vrm` và thư viện three.js.
 
 Kiểm tra trên laptop, 20-12-2026: 351 test Python và 3 tệp test Node đạt. Chrome cỡ 390×844 và 1366×768: 5 câu mẫu ký đúng thứ tự, từ chối câu phủ định, luồng triệu chứng, giọng offline, quay lại hội thoại và nút Back đều chạy, không lỗi JS, không gọi ra ngoài. Mở avatar mất 0,6–1,6 s (bản thử trước 8,0–9,5 s). **iPad (20-12-2026):** iPad dọc dùng hết màn hình với chữ và nút lớn hơn (trước đó chỉ là thẻ 520 px giữa màn); iPad ngang dùng bố cục hai cột. 12 màn hình ở 12 cỡ từ iPad mini tới iPad Pro 13 inch, gồm cả khi Safari chiếm thanh địa chỉ, không tràn và không phải cuộn. Xoay máy giữa chừng và luồng tổng đạt; WebKit (nhân Safari, bản Windows) chạy được cả avatar. Ảnh: [`ipad_2026_12_20`](docs/evidence/ipad_2026_12_20/). Mở trên iPad bằng `https://192.168.50.1:8443/?camera=phone`. **NOT_RUN:** iPad thật (camera, mic, âm thanh, tốc độ), Jetson (cài Piper ARM64, FPS khi nhận diện chạy cùng), điện thoại thật, người dùng VSL và nhân viên y tế đánh giá.
+
+## Model mặc định của 8443: A6, 16 từ (20-12-2026)
+
+`start_https.sh` chạy `k16_a6` (K01–K17, bỏ K08). Quay lại A5: `MODEL=k12_a5 ./start_https.sh`. Đã cài tự chạy thì chạy lại `sudo ./start_https.sh --install`. Server 8090 và `python -m server` không tham số vẫn theo `server/config.local.json` (máy mới: A5). Tốc độ A6 trên Jetson và ký thật: NOT_RUN.
 
 ## Giọng đọc và nhận lời nói offline (20-12-2026)
 

@@ -10,6 +10,7 @@ from .api.http_api import make_server
 from .config import ENV_PATH, MODELS_PATH, ROOT, load_or_create
 from . import trace
 from .language.composer import MISSING_NOTICE, k12_composer
+from .language import signs
 from .language.gemini import GeminiWriter, load_settings
 from .language.templates import common_sentences
 from .recognition.classifier import MODELS, pose_task_path, preflight, task_path
@@ -52,6 +53,8 @@ def main():
     parser.add_argument("--port", type=int, default=config.get("port", 8000))
     parser.add_argument("--no-tts", action="store_true", help="do not contact the online TTS service")
     parser.add_argument("--no-stt", action="store_true", help="with --extras: do not load offline speech recognition")
+    parser.add_argument("--draft-phrases", action="store_true",
+                        help="laptop trial only: the avatar also accepts wordings not yet approved in sign_phrases.json")
     parser.add_argument("--no-gemini", action="store_true", help="read the recognised words without Gemini")
     parser.add_argument("--model", default=config["model"], choices=sorted(MODELS))
     parser.add_argument("--trust-web-network", action="append", default=config.get("web_trusted_networks", []),
@@ -127,6 +130,9 @@ def main():
                   speak=(lambda text: None) if args.no_tts else audio.request,
                   record=record)
     offline_voice = recognizer = None
+    if args.draft_phrases:
+        signs.use_drafts()
+        log.warning("Avatar uses UNAPPROVED wordings (--draft-phrases): trial only")
     if args.extras:
         speech = SpeechWorker()  # đọc và nghe dùng chung một luồng ưu tiên thấp
         offline_voice = OfflineVoice(MODELS_PATH / "piper" / OFFLINE_MODEL, worker=speech)
