@@ -17,6 +17,8 @@ Kế hoạch: [doctor-patient-split-plan.md](../../../../docs/project/design/doc
 
 Rà soát bảo mật tự động 23-12: `client_id` của máy tính bảng (chìa khóa vào lại phiên không cần mã ghép đôi) trước tạo bằng `Math.random` + giờ, đoán được. Nay là 128 bit từ `crypto.getRandomValues`; test `clientIdUsesSecureRandom` hỏng trước khi sửa, đạt sau khi sửa.
 
+Sửa giao diện 23-12 (sau khi chụp luồng từng bước): (1) màn triệu chứng mở từ máy tính bảng: nút "Kết thúc phiên" (trùng tên nút của bác sĩ, bấm xong ở lại màn chọn vị trí) nay là "Về phiên khám"; đã gửi bác sĩ thì về `/patient/` ngay, chưa gửi thì hỏi "Về phiên khám?". (2) Màn trình bày triệu chứng khổ dọc 720–800 px: 4 nút đáy không còn xuống dòng. (3) Máy tính bảng tải lại trang (ví dụ quay về từ màn triệu chứng) vẫn đánh dấu Đã hiểu/Chưa hiểu đã chọn. Test `symptom_send` (Về phiên khám) và `chosenAckSurvivesReload` hỏng trước khi sửa, đạt sau khi sửa; (2) kiểm bằng ảnh Chrome 800 và 720 px. Python 414 OK (1 bỏ qua), Node 9/9. Còn lại, chưa sửa: các câu khám nhanh của bác sĩ chưa có ký hiệu nên chỉ gửi chữ (thiếu dữ liệu ký hiệu, không phải lỗi giao diện).
+
 Rà soát bảo mật tự động 23-12 (lần 3): máy tính bảng còn câu chờ đọc khi phiên kết thúc thì vẫn phát cho người dùng sau. Nay `stopSpeech()` hủy tải giọng, dừng tiếng đang phát và bỏ hàng chờ khi rời phiên hoặc rời trang; test `speechQueueClearedWhenRoomCloses` hỏng trước khi sửa, đạt sau khi sửa.
 
 Lỗi tìm được nhờ chạy trong trình duyệt và đã sửa: trình duyệt không gửi `Origin` với GET cùng nguồn, nên `GET /v1/consult/events` và `/phrases` bị 403. Đã sửa bằng `_consult_page()`; test `test_browser_get_without_origin_header` hỏng trước khi sửa và đạt sau khi sửa.

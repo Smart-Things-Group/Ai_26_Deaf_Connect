@@ -12,6 +12,10 @@ let catalog, page='home', view='front', draft={}, items=[], editing=-1, audio=nu
 let listPage=0, reading=-1, voiceReady=null, returnFromEnd='home', deleted=null;
 // heard: đã đọc trọn danh sách trên màn cho nhân viên xem, kết thúc không cần hỏi lại. leaving: hộp hỏi mở từ logo (về Trang chủ).
 let heard=false, leaving=false;
+// 23-12: trên máy tính bảng bệnh nhân, nút kết thúc là "Về phiên khám" (không trùng nút Kết thúc phiên của bác sĩ).
+// sentList: danh sách đã gửi bác sĩ; còn đúng danh sách đó thì về /patient/ không cần hỏi.
+const END_LABEL=PATIENT?'Về phiên khám':'Kết thúc phiên';
+let sentList=null;
 // Set while one answer is being changed from the review screen: {page, draft before the change}.
 let change=null;
 // Phóng to trên hình: '' cả người, 'face' khuôn mặt, 'belly' vùng bụng.
@@ -55,7 +59,10 @@ function end(){
   begin();message('Đã xóa phiên trước. Sẵn sàng cho phiên mới.');
 }
 function confirmEnd(home=false){if(page==='end-confirm')return;leaving=home;returnFromEnd=page;navigate('end-confirm');}
-function finish(){if(page==='present'&&heard){leaving=false;end();}else confirmEnd();}
+function finish(){
+  if(PATIENT)return sentList!==null&&sentList===JSON.stringify(items)?navigate('home'):confirmEnd(true);
+  if(page==='present'&&heard){leaving=false;end();}else confirmEnd();
+}
 function goBack(){
   if(page==='home')return;
   if(page==='end-confirm')return navigate(returnFromEnd);
@@ -126,9 +133,9 @@ const screens={
   present(){
     const start=listPage*pageSize();
     const state=voiceReady===false?'Giọng đọc chưa sẵn sàng. Hãy đưa màn hình cho nhân viên đọc.':reading>=0?`🔊 Máy đang đọc câu ${reading+1} / ${items.length}`:'Đưa màn hình cho nhân viên xem, hoặc bấm đọc thành tiếng.';
-    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock((reading>=0?button('■ Dừng','stop','primary stop','id="speech"'):button(heard?'▶ Đọc lại':'▶ Đọc toàn bộ','speak',heard?'':'primary',`id="speech" ${voiceReady===false?'disabled':''}`))+(consult&&consult.hasRoom()?button('➜ Gửi cho bác sĩ','send-doctor','primary'):'')+button('Kết thúc phiên','finish',heard&&reading<0?'primary':''))}`;
+    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock((reading>=0?button('■ Dừng','stop','primary stop','id="speech"'):button(heard?'▶ Đọc lại':'▶ Đọc toàn bộ','speak',heard?'':'primary',`id="speech" ${voiceReady===false?'disabled':''}`))+(consult&&consult.hasRoom()?button('➜ Gửi cho bác sĩ','send-doctor','primary'):'')+button(END_LABEL,'finish',heard&&reading<0?'primary':''))}`;
   },
-  'end-confirm':()=>`<section class="confirm"><h1>${leaving?'Về Trang chủ?':'Kết thúc phiên này?'}</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button(leaving?'Xóa và về Trang chủ':'Xóa và kết thúc','end','primary'),false)}`
+  'end-confirm':()=>`<section class="confirm"><h1>${leaving?(PATIENT?'Về phiên khám?':'Về Trang chủ?'):'Kết thúc phiên này?'}</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button(leaving?(PATIENT?'Xóa và về phiên khám':'Xóa và về Trang chủ'):'Xóa và kết thúc','end','primary'),false)}`
 };
 function fit(box,size,min){if(!box)return;do box.style.fontSize=size+'px'; while(box.scrollHeight>box.clientHeight&&(size-=1)>=min);}
 function focusKey(){
@@ -154,7 +161,7 @@ async function sendDoctor(){
   message('Đang gửi cho bác sĩ…');
   const list=items.slice(0,20).map(i=>({place:place(i).slice(0,120),label:(i.custom?'Mô tả của tôi':i.help?'Nhờ hỗ trợ':symptom(i).label).slice(0,120),text:sentence(i).slice(0,800)}));
   // 23-12 (chủ dự án): máy tính bảng đọc to triệu chứng vừa gửi để bác sĩ nghe.
-  try{await consult.send('symptoms',{items:list});message('Đã gửi cho bác sĩ.');speak('Đã gửi cho bác sĩ.');}
+  try{await consult.send('symptoms',{items:list});sentList=JSON.stringify(items);message('Đã gửi cho bác sĩ.');speak('Đã gửi cho bác sĩ.');}
   catch(e){message(e.status===401||e.status===410?'Phiên khám đã kết thúc, chưa gửi được.':'Chưa gửi được cho bác sĩ. Hãy thử lại.');}
 }
 async function speak(note=''){
@@ -210,6 +217,7 @@ app.addEventListener('click',e=>{
  }
 });
 document.querySelector('#end').onclick=finish;
+document.querySelector('#end').textContent=END_LABEL;
 document.querySelector('#brand').onclick=e=>{e.preventDefault();if(page!=='home')confirmEnd(true);};
 window.addEventListener('popstate',()=>goBack());
 window.addEventListener('resize',()=>{if(['list','present','review'].includes(page))render();});

@@ -324,6 +324,19 @@ async function oldMessageAfterReloadIsNotAutoPlayed() {
   app.window.DeafConnectSign.stop();
 }
 
+// 23-12: tải lại trang (ví dụ quay về từ màn triệu chứng) vẫn đánh dấu phản hồi bệnh nhân đã chọn cho câu bác sĩ.
+async function chosenAckSurvivesReload() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(5, [msg(4, "Uống thuốc", gloss(["K02"]), 70000),
+    { seq: 5, kind: "ack", from: "patient", message: 4, value: "understood", age_ms: 60000 }]));
+  await wait(500);
+  assert.strictEqual(app.get("doctor-text").textContent, "Uống thuốc");
+  assert.ok(app.get("ack-understood").classList.contains("chosen"), "Đã hiểu vẫn được đánh dấu");
+  assert.ok(!app.get("ack-not-understood").classList.contains("chosen"));
+  assert.deepStrictEqual(kinds(app.consult.posts, "ack"), [], "không gửi lại phản hồi");
+  app.window.DeafConnectSign.stop();
+}
+
 // 23-12: màn bệnh nhân không hiện thông số FPS (chỉ khi đo: /patient/?fps=1); trang chủ giữ như cũ.
 // Chân trang bệnh nhân: một dòng "Bản thử nghiệm · Chưa thẩm định", không hiện dòng lỗi kết nối trùng với nhãn trên camera.
 async function patientHidesFpsAndShowsOneFootLine() {
@@ -417,6 +430,7 @@ async function speechQueueClearedWhenRoomCloses() {
   await sentenceForwardedOnceAsSignAndConfirmSendsStatus();
   await roomClosedStopsCameraAndClearsScreen();
   await oldMessageAfterReloadIsNotAutoPlayed();
+  await chosenAckSurvivesReload();
   await quickPhraseSendsToDoctor();
   await patientCameraErrorDoesNotMentionCode();
   await tabletSpeaksWhatPatientSends();

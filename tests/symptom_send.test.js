@@ -37,7 +37,7 @@ async function open(session, search) {
   });
   await import(pathToFileURL(path.join(WEB, "symptom.js")).href + "?load=" + (++loads));
   const click = (dataset) => app.click({ target: { closest: () => ({ dataset }) } });
-  return { app, status, posts, replaced, brand, click, voice };
+  return { app, status, posts, replaced, brand, click, voice, end };
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Thêm một triệu chứng: Ngực · đau, rồi mở màn cho nhân viên xem.
@@ -80,10 +80,29 @@ const ROOM = { dcv_role: "patient", dcv_consult_patient: JSON.stringify({ room: 
   // 23-12: máy tính bảng đọc to triệu chứng vừa gửi (bác sĩ nghe từ máy tính bảng).
   assert.deepStrictEqual(page.voice, [sent.body.items[0].text], "đọc to câu vừa gửi");
 
+  // 23-12: trong phiên khám, nút kết thúc của bệnh nhân là "Về phiên khám" (không trùng "Kết thúc phiên" của bác sĩ);
+  // đã gửi bác sĩ rồi thì về /patient/ ngay, không ở lại màn chọn vị trí.
+  assert.ok(page.app.innerHTML.indexOf("Về phiên khám") >= 0, "nút dưới là Về phiên khám");
+  assert.ok(page.app.innerHTML.indexOf("Kết thúc phiên") < 0, "không có chữ Kết thúc phiên trên máy bệnh nhân");
+  assert.strictEqual(page.end.textContent, "Về phiên khám", "nút đầu trang cũng là Về phiên khám");
+  page.click({ action: "finish" });
+  assert.deepStrictEqual(page.replaced, ["/patient/"], "đã gửi thì về phiên khám ngay");
+  page.replaced.length = 0;
+  // Chưa gửi: hỏi trước khi bỏ danh sách, rồi về /patient/.
+  const unsent = await open(ROOM);
+  await addChestPain(unsent);
+  unsent.click({ action: "finish" });
+  assert.ok(unsent.app.innerHTML.indexOf("Về phiên khám?") >= 0, unsent.app.innerHTML.slice(0, 200));
+  assert.deepStrictEqual(unsent.replaced, [], "chưa rời trang khi đang hỏi");
+  unsent.click({ action: "end" });
+  assert.deepStrictEqual(unsent.replaced, ["/patient/"]);
+
   // Về: trang bệnh nhân quay lại /patient/ (vẫn trong phiên); trang thường giữ địa chỉ cũ.
-  page.brand.onclick({ preventDefault() {} });
-  page.click({ action: "end" });
-  assert.deepStrictEqual(page.replaced, ["/patient/"]);
+  const back = await open(ROOM);
+  back.click({ region: "chest" });
+  back.brand.onclick({ preventDefault() {} });
+  back.click({ action: "end" });
+  assert.deepStrictEqual(back.replaced, ["/patient/"]);
   const plain = await open({}, "?camera=phone");   // location là biến toàn cục: mở trang mới cho lần kiểm tra này
   plain.click({ region: "chest" });
   plain.brand.onclick({ preventDefault() {} });

@@ -95,13 +95,15 @@ function handleEvents(events, info) {
   } else if (inRoom && peers.doctor) {
     $("doctor-offline").hidden = true;
   }
-  var latest = null;
+  var latest = null, acks = {};
   events.forEach(function (event) {
     if (event.kind === "message" && event.from === "doctor") latest = event;
+    else if (event.kind === "ack" && event.from === "patient" && event.value !== "replay") acks[event.message] = event.value;
     else if (event.kind === "sign" && event.from === "patient") review = { seq: event.seq, text: event.text };
     else if (event.kind === "sign_status" && review && event.sign === review.seq) review = null;
   });
   if (latest) showMessage(latest, latest.seq > info.handled && C.replayable(latest));
+  if (current && acks[current.seq]) markAck(acks[current.seq]);   // tải lại trang: giữ dấu phản hồi đã chọn
   renderReview();
 }
 
@@ -120,6 +122,7 @@ function showMessage(event, autoplay) {
   });
   $("ack-row").hidden = false;
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
+  markAck(null);
   $("avatar-replay").hidden = !view.avatar;
   $("avatar-note").textContent = !view.avatar ? "Câu này chỉ có chữ, hãy đọc câu phía dưới."
     : !autoplay ? "Bấm Ký lại để xem avatar ký." : "";
@@ -273,6 +276,10 @@ $("edit-dialog-save").addEventListener("click", function () {
 $("edit-dialog-cancel").addEventListener("click", function () { editing = null; });
 
 // ---------- phản hồi cho bác sĩ ----------
+var ACK_BUTTON = { understood: "ack-understood", not_understood: "ack-not-understood" };
+function markAck(value) {
+  for (var key in ACK_BUTTON) $(ACK_BUTTON[key]).classList.toggle("chosen", key === value);
+}
 function ack(value, button) {
   if (!current) return;
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
