@@ -37,7 +37,7 @@ function run(opts) {
   const get = (id) => (elements[id] = elements[id] || makeElement("div", id));
   const session = Object.assign({}, opts.session || {});
   const log = [];
-  const spoken = [], synth = [];
+  const spoken = [], synth = [], cloudSay = [];
   const server = Object.assign({
     open: [() => ({ status: 201, body: { room: "r1", doctor_token: "D", seq: 1 } })],
     views: [],
@@ -50,7 +50,8 @@ function run(opts) {
     getElementById: get, querySelector: () => null, querySelectorAll: () => [],
     createElement: (tag) => makeElement(tag, ""), createTextNode: (t) => ({ textContent: t, children: [] }), addEventListener() {},
   };
-  const window = { addEventListener() {}, crypto: require("crypto").webcrypto, speechSynthesis: { speak: (u) => synth.push(u.text), cancel() {}, getVoices: () => [] } };
+  const voices = opts.voices || [{ lang: "vi-VN", name: "máy", localService: true }];
+  const window = { addEventListener() {}, crypto: require("crypto").webcrypto, speechSynthesis: { speak: (u) => synth.push(u.text), cancel() {}, getVoices: () => voices } };
   window.SpeechSynthesisUtterance = function (t) { this.text = t; };
   const respond = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body, blob: async () => ({}), headers: { get: () => null } });
   const ctx = {
@@ -73,7 +74,8 @@ function run(opts) {
       if (u === "/v1/consult/open") { const r = (server.open.shift() || (() => ({ status: 201, body: { room: "r1", doctor_token: "D", seq: 1 } })))(body); return respond(r.status, r.body); }
       if (u === "/v1/consult/preview") return respond(200, server.preview(body.text));
       if (u === "/v1/consult/end") return respond(200, { status: "closed" });
-      if (u === "/v1/voice/say") { spoken.push(body.text); const r = server.voice(body.text); return respond(r.status, {}); }
+      if (u === "/v1/voice/say") { cloudSay.push(body.text); return respond(200, {}); }
+      if (u === "/v1/voice/offline") { spoken.push(body.text); const r = server.voice(body.text); return respond(r.status, {}); }
       if (u === "/v1/consult/events" && method === "POST") return respond(200, { seq: ++seq + 100 });
       if (u.indexOf("/v1/consult/events") === 0) {
         const v = server.views.shift();
@@ -88,7 +90,7 @@ function run(opts) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(WEB, "consult.js"), "utf8"), ctx);
   vm.runInContext(fs.readFileSync(path.join(WEB, "doctor.js"), "utf8"), ctx);
-  return { get, log, spoken, synth, server, posts: (kind) => log.filter((r) => r.method === "POST" && r.url === "/v1/consult/events" && (!kind || r.body.kind === kind)).map((r) => r.body) };
+  return { get, log, spoken, synth, cloudSay, server, posts: (kind) => log.filter((r) => r.method === "POST" && r.url === "/v1/consult/events" && (!kind || r.body.kind === kind)).map((r) => r.body) };
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const view = (seq, events, extra) => Object.assign({ room: "r1", seq, reset: false, open: true, events, peers: { doctor: true, patient: true } }, extra || {});
@@ -246,9 +248,24 @@ async function timelineReadsLikeAClinicRecord() {
   assert.ok(text.indexOf("Đọc lại") >= 0, "nút đọc lại có chữ: " + text);
 }
 
+// Câu bệnh nhân là nội dung khám: chỉ đọc bằng giọng trên máy (/v1/voice/offline, không rơi sang NOVA/Edge),
+// lỗi thì chỉ dùng giọng trình duyệt chạy trên máy (localService), không có thì không đọc (rà soát bảo mật 23-12).
+async function patientSpeechNeverLeavesTheNetwork() {
+  const sign = { seq: 4, kind: "sign", from: "patient", age_ms: 10, ref: "e1", text: "Tôi đau bụng.", words: [], status: "unconfirmed" };
+  const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) },
+    server: { voice: () => ({ status: 503 }) }, voices: [{ lang: "vi-VN", name: "Google tiếng Việt", localService: false }] });
+  app.server.views.push(view(4, [sign]));
+  await wait(400);
+  assert.deepStrictEqual(app.cloudSay, [], "không gọi /v1/voice/say (có thể rơi sang giọng cloud)");
+  assert.deepStrictEqual(app.spoken, ["Tôi đau bụng."], "đọc bằng giọng trên máy");
+  assert.deepStrictEqual(app.synth, [], "giọng trình duyệt qua mạng: không dùng");
+  assert.ok(app.get("composer-status").textContent.indexOf("chưa phát được tiếng") >= 0, app.get("composer-status").textContent);
+}
+
 (async () => {
   await openShowsTimelineAndComposer();
   await timelineReadsLikeAClinicRecord();
+  await patientSpeechNeverLeavesTheNetwork();
   await conflictAsksBeforeTakeover();
   await sendUsesSignModeAndTextOnly();
   await hintShownWhenPreviewCoversLessThanHalf();

@@ -218,14 +218,18 @@ function addSymptoms(event) {
 }
 
 // ---------- đọc câu bệnh nhân ----------
-// Piper trên Jetson trước (/v1/voice/say); bận (429) hoặc lỗi thì giọng của trình duyệt.
+// Câu bệnh nhân là nội dung khám, không được ra khỏi mạng (rà soát bảo mật 23-12):
+// chỉ giọng Piper trên Jetson (/v1/voice/offline; /v1/voice/say có thể rơi sang NOVA/Edge qua Internet).
+// Bận hoặc lỗi thì chỉ dùng giọng trình duyệt chạy trên máy (localService); không có thì không đọc, bác sĩ đọc chữ.
+var MAX_SPEAK = 800;   // giới hạn của /v1/voice/offline (server/speech/offline.py)
 function browserSpeak(text) {
   var synth = window.speechSynthesis;
   if (!synth || !window.SpeechSynthesisUtterance) return false;
+  var voice = synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang) && v.localService === true; })[0];
+  if (!voice) return false;
   var u = new window.SpeechSynthesisUtterance(text);
   u.lang = "vi-VN";
-  var voice = synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0];
-  if (voice) u.voice = voice;
+  u.voice = voice;
   synth.speak(u);
   return true;
 }
@@ -241,15 +245,15 @@ function playBlob(blob) {
 function speak(text) {
   if (!text) return;
   speechQueue = speechQueue.then(function () {
-    return fetch("/v1/voice/say", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
-                                    body: JSON.stringify({ text: text.slice(0, 1000) }) })
+    return fetch("/v1/voice/offline", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+                                        body: JSON.stringify({ text: text.slice(0, MAX_SPEAK) }) })
       .then(function (res) {
         if (!res.ok) throw new Error("voice_" + res.status);
         return res.blob();
       })
       .then(playBlob)
       .catch(function () {
-        if (!browserSpeak(text)) setComposerStatus("Máy này chưa phát được tiếng; hãy đọc câu trên màn hình.");
+        if (!browserSpeak(text)) setComposerStatus("Máy này chưa phát được tiếng (chỉ dùng giọng trên máy); hãy đọc câu trên màn hình.");
       });
   });
 }
