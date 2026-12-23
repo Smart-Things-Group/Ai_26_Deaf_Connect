@@ -5,8 +5,11 @@ import logging.handlers
 import socket
 import ssl
 import sys
+import threading
+import time
 
 from .api.http_api import make_server
+from .consult.room import ConsultRooms
 from .config import ENV_PATH, MODELS_PATH, ROOT, load_or_create
 from . import trace
 from .language.composer import MISSING_NOTICE, k12_composer
@@ -129,7 +132,7 @@ def main():
                   composer_factory=composer_factory,
                   speak=(lambda text: None) if args.no_tts else audio.request,
                   record=record)
-    offline_voice = recognizer = None
+    offline_voice = recognizer = consult = None
     if args.draft_phrases:
         signs.use_drafts()
         log.warning("Avatar uses UNAPPROVED wordings (--draft-phrases): trial only")
@@ -138,11 +141,19 @@ def main():
         offline_voice = OfflineVoice(MODELS_PATH / "piper" / OFFLINE_MODEL, worker=speech)
         if not args.no_stt:
             recognizer = OfflineRecognizer(MODELS_PATH / STT_MODEL, worker=speech)
+        consult = ConsultRooms()  # phiên khám bác sĩ (/doctor/) <-> iPad bệnh nhân (/patient/), chỉ trong RAM
+
+        def sweep_consult():
+            while True:
+                time.sleep(60)
+                consult.sweep()
+        threading.Thread(target=sweep_consult, name="consult-sweep", daemon=True).start()
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
                          nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                          voice_name="nova" if nova_voice else "edge",
-                         extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer)
+                         extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
+                         consult=consult)
     log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
              else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:

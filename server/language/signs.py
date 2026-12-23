@@ -26,8 +26,43 @@ LEXICON = {  # mã -> (nghĩa, các cách nói được nhận)
     "K14": ("Ho", ["ho"]),
     "K15": ("Tiêu chảy", ["tiêu chảy"]),
     "K16": ("Sổ mũi", ["sổ mũi", "chảy nước mũi"]),
-    "K17": ("Mệt mỏi", ["mệt mỏi", "mệt"]),
+    "K17": ("Mệt mỏi", ["mệt mỏi"]),   # «mệt» là từ điển met-khong-8415 (chủ dự án duyệt 22-12-2026)
 }
+# Từ điển tudienngonngukyhieu.com (dict_signs.json, export_jetson.py): chỉ từ chủ dự án đã duyệt chuyển động;
+# từ «bỏ», «cần quay lại», trùng, loại không có trong tệp. Cách nói lấy từ nghĩa: bỏ «?», tách «/», số viết bằng chữ.
+NUMBER_WORDS = ("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười")
+
+
+def _plain_words(text):
+    return re.findall(r"[^\W\d_]+", unicodedata.normalize("NFC", text).lower())
+
+
+def _dict_names(meaning):
+    meaning = re.sub(r"\([^)]*\)", " ", meaning)
+    number = re.fullmatch(r"\s*số (\d+)\s*", meaning)
+    if number:
+        return ["số " + NUMBER_WORDS[int(number.group(1))]]
+    return [" ".join(part.replace("?", " ").split()) for part in meaning.split("/") if part.strip(" ?")]
+
+
+def _tone_variants(name):
+    """Hai cách đặt dấu thanh: «hoá»/«hóa», «khoẻ»/«khỏe», «thuý»/«thúy»."""
+    old, new = [], []
+    for word in name.split():
+        d = unicodedata.normalize("NFD", word)
+        m = re.fullmatch(r"(.*?)([ou])([\u0301\u0300\u0309\u0303\u0323]?)([aey])([\u0301\u0300\u0309\u0303\u0323]?)", d)
+        if m and (m.group(3) or m.group(5)) and not (m.group(1).endswith("q") or m.group(1).endswith("g")):
+            tone = m.group(3) or m.group(5)
+            old.append(unicodedata.normalize("NFC", m.group(1) + m.group(2) + m.group(4) + tone))
+            new.append(unicodedata.normalize("NFC", m.group(1) + m.group(2) + tone + m.group(4)))
+        else:
+            old.append(word)
+            new.append(word)
+    return list(dict.fromkeys([name, " ".join(old), " ".join(new)]))
+
+
+for _code, _meaning in json.loads(Path(__file__).with_name("dict_signs.json").read_text(encoding="utf-8"))["signs"].items():
+    LEXICON[_code] = (_meaning, [v for name in _dict_names(_meaning) for v in _tone_variants(name)])
 # Từ chức năng được bỏ qua vì không đổi nghĩa của các ký hiệu đã chọn.
 FILLERS = {"bị", "đang", "thấy", "và", "với", "cần", "được", "hãy", "xin", "vui", "lòng", "ạ", "cho",
            "cũng", "là", "người", "có"}
@@ -40,7 +75,13 @@ REASONS = (  # (các từ, lý do)
       "rồi", "từ", "khoảng", "đã", "sẽ", "lúc", "khi"}, "từ chỉ thời gian"),
     ({"gì", "sao", "nào", "đâu", "mấy", "bao", "hay", "chứ", "nhỉ", "à"}, "câu hỏi"),
 )
+# Ký hiệu hỏi (nghĩa có «?» hoặc từ hỏi): câu có «?» chỉ được ký khi có ký hiệu hỏi
+QUESTION = {code for code, (meaning, _) in LEXICON.items()
+            if "?" in meaning or set(_plain_words(meaning)) & next(w for w, r in REASONS if r == "câu hỏi")}
 EXTRA = json.loads(Path(__file__).with_name("sign_phrases.json").read_text(encoding="utf-8"))["phrases"]
+# Danh mục câu khám Nội (21-12-2026). Chưa có dữ liệu ký hiệu cho phần lớn từ nên khớp danh mục thì vẫn từ chối, kèm mã câu.
+CLINIC = json.loads(Path(__file__).with_name("clinic_phrases.json").read_text(encoding="utf-8"))["phrases"]
+_SLOT = r"\S+(?: \S+){0,3}"  # [tên], [số]: 1-4 từ
 
 
 def build_phrases(drafts=False):
@@ -58,8 +99,92 @@ def use_drafts():
     PHRASES = build_phrases(drafts=True)
 
 
+def _plain(text):
+    """Chữ thường, bỏ chú thích trong ngoặc tròn và dấu câu, giữ [chỗ điền]."""
+    text = re.sub(r"\([^)]*\)", " ", unicodedata.normalize("NFC", text).lower())
+    return " ".join(re.sub(r"[^\w\[\]]+|_", " ", text).split())
+
+
+def _clinic_patterns():
+    rows = []
+    for item in CLINIC:
+        for sentence in (item["say"], item.get("was")):
+            if sentence:
+                parts = re.split(r"\[[^\]]*\]", _plain(sentence))
+                rows.append((re.compile("^" + _SLOT.join(re.escape(part) for part in parts) + "$"), item))
+    return rows
+
+
+CLINIC_PATTERNS = _clinic_patterns()
+
+
+def _clinic_result(item):
+    """Câu thuộc danh mục khám Nội: chỉ ký khi đã duyệt và có mã ký hiệu; nếu không thì từ chối và nói rõ lý do."""
+    if item["approved"] is True and item["signs"]:
+        signs = [{"code": c, "meaning": LEXICON[c][0]} for c in item["signs"]]
+        return {"status": "ok", "signs": signs, "reason": "", "word": None, "catalog": item["code"]}
+    known = {name for _, names in LEXICON.values() for name in names}
+    missing = [w.strip() for w in item["words"].split(",") if w.strip() and w.strip().lower() not in known]
+    need = ("còn thiếu ký hiệu %s; " % ", ".join(missing)) if missing else "đã có đủ ký hiệu nhưng "
+    reason = ("Câu khám Nội %s đã có trong danh mục nhưng chưa ký được: %schưa được bác sĩ và người dịch VSL duyệt."
+              % (item["code"], need))
+    return {"status": "reject", "signs": [], "reason": reason, "word": None, "catalog": item["code"]}
+
+
 def _reject(reason, word=None):
     return {"status": "reject", "signs": [], "reason": reason, "word": word}
+
+
+# Phiên khám (22-12-2026): các nhóm từ làm avatar ký một phần thành sai nghĩa ("Không nguy hiểm" -> ký "nguy hiểm").
+BLOCKING = ("câu phủ định", "từ chỉ mức độ")
+
+
+def coverage(text):
+    """Câu của bác sĩ -> phần avatar ký được, không từ chối cả câu.
+
+    {"signs", "missing", "total", "covered", "blocked", "catalog"}: total đếm cụm có ký hiệu và từ thiếu
+    (bỏ từ chức năng); blocked là lý do không cho avatar ký (phủ định, mức độ, số), khi đó signs rỗng.
+    """
+    text = unicodedata.normalize("NFC", text).strip().lower()
+    result = {"signs": [], "missing": [], "total": 0, "covered": 0, "blocked": None, "catalog": None}
+    if not text:
+        return result
+    plain = _plain(text)
+    for pattern, item in CLINIC_PATTERNS:
+        if pattern.match(plain):
+            found = _clinic_result(item)
+            result.update(signs=found["signs"], catalog=item["code"], total=max(1, len(found["signs"])),
+                          covered=len(found["signs"]))
+            return result
+    if re.search(r"\d", text):
+        result["blocked"] = "Câu có số: chỉ gửi chữ."
+    tokens = re.findall(r"[^\W\d_]+", text)
+    i = 0
+    while i < len(tokens):
+        hit = next(((found, len(p)) for p, found in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+        if hit:
+            result["signs"].extend({"code": c, "meaning": LEXICON[c][0]} for c in hit[0])
+            result["covered"] += 1
+            result["total"] += 1
+            i += hit[1]
+            continue
+        word = tokens[i]
+        i += 1
+        if word in FILLERS:
+            continue
+        reason = next((reason for words, reason in REASONS if word in words), None)
+        if reason in BLOCKING and not result["blocked"]:
+            result["blocked"] = "Câu có %s «%s»: chỉ gửi chữ." % (reason, word)
+        result["missing"].append(word)
+        result["total"] += 1
+    if result["blocked"]:
+        result["signs"] = []
+    return result
+
+
+def _has_question_sign(tokens):
+    names = [tuple(n.split()) for code in QUESTION for n in LEXICON[code][1]]
+    return any(tuple(tokens[i:i + len(n)]) == n for n in names for i in range(len(tokens)))
 
 
 def parse(text):
@@ -68,7 +193,11 @@ def parse(text):
     tokens = re.findall(r"[^\W\d_]+", text)
     if not text:
         return _reject("Chưa có nội dung.")
-    if "?" in text:
+    plain = _plain(text)
+    for pattern, item in CLINIC_PATTERNS:
+        if pattern.match(plain):
+            return _clinic_result(item)
+    if "?" in text and not _has_question_sign(tokens):   # câu hỏi chỉ ký khi có ký hiệu hỏi (bao nhiêu, thế nào, ...)
         return _reject("Chưa ký được câu hỏi.", "?")
     number = re.search(r"\d+", text)
     if number:

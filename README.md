@@ -251,7 +251,7 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 
 Trang chủ có thêm hai thẻ khi server chạy với `--extras`. `start_https.sh` (8443) bật sẵn, tắt bằng `EXTRAS=0 ./start_https.sh`. Nếu Jetson đã cài tự chạy, phải chạy lại `sudo ./start_https.sh --install` để dịch vụ nhận tuỳ chọn mới. Server 8090 không bật nên không đổi.
 
-- **Chữ → Ký hiệu:** nhập câu hoặc chọn câu mẫu, nhân vật 3D ký lại. Có 16 ký hiệu (K01–K17, bỏ K08). Server chỉ đổi câu thành danh sách ký hiệu bằng luật (`server/language/signs.py`), không gọi Gemini; trình duyệt vẽ và phát chuyển động đã tính sẵn. Câu có từ ngoài danh sách hoặc phủ định thì bị từ chối cả câu và tô từ gây lỗi. Trong Hội thoại, nút "Xem ký hiệu" mở cùng chức năng.
+- **Chữ → Ký hiệu:** nhập câu hoặc chọn câu mẫu, nhân vật 3D ký lại. Có 86 ký hiệu: 16 ký hiệu K (K01–K17, bỏ K08) và, từ 22-12-2026, 70 từ điển đã duyệt (xem mục dưới). Server chỉ đổi câu thành danh sách ký hiệu bằng luật (`server/language/signs.py`), không gọi Gemini; trình duyệt vẽ và phát chuyển động đã tính sẵn. Câu có từ ngoài danh sách hoặc phủ định thì bị từ chối cả câu và tô từ gây lỗi. Trong Hội thoại, nút "Xem ký hiệu" mở cùng chức năng.
   - Cách nói khác ("bụng tôi đau", "thở khó khăn") nằm trong [`sign_phrases.json`](server/language/sign_phrases.json): 61 dòng, **chờ chủ dự án duyệt**, chỉ dòng `"approved": true` được dùng. Nghe thử trước khi duyệt: thêm `--draft-phrases` (chỉ laptop). `tests/test_sign_phrases.py` bảo đảm thêm phủ định, câu hỏi, người khác, thời gian hay mức độ thì vẫn từ chối.
 - **Mô tả triệu chứng:** chọn vị trí → triệu chứng → mô tả thêm → xác nhận → cho nhân viên xem và đọc. Không lưu lịch sử.
   - Hình người trước/sau bấm được cả trên hình lẫn trên chữ. Chạm đầu thì phóng to khuôn mặt, chạm bụng thì phóng to 9 ô. Bộ phận có hai bên cho chọn phải, trái hoặc cả hai.
@@ -262,6 +262,23 @@ Trang chủ có thêm hai thẻ khi server chạy với `--extras`. `start_https
 - **Cập nhật chuyển động hoặc avatar:** sửa trong `experiments/avatar_spike`, chạy `serve.py`, rồi chạy `export_jetson.py` từ thư mục DeafConnect. Script ghi lại `web/signs.json`, `signs.bin`, `avatar.vrm` và thư viện three.js.
 
 Kiểm tra trên laptop, 20-12-2026: 351 test Python và 3 tệp test Node đạt. Chrome cỡ 390×844 và 1366×768: 5 câu mẫu ký đúng thứ tự, từ chối câu phủ định, luồng triệu chứng, giọng offline, quay lại hội thoại và nút Back đều chạy, không lỗi JS, không gọi ra ngoài. Mở avatar mất 0,6–1,6 s (bản thử trước 8,0–9,5 s). **iPad (20-12-2026):** iPad dọc dùng hết màn hình với chữ và nút lớn hơn (trước đó chỉ là thẻ 520 px giữa màn); iPad ngang dùng bố cục hai cột. 12 màn hình ở 12 cỡ từ iPad mini tới iPad Pro 13 inch, gồm cả khi Safari chiếm thanh địa chỉ, không tràn và không phải cuộn. Xoay máy giữa chừng và luồng tổng đạt; WebKit (nhân Safari, bản Windows) chạy được cả avatar. Ảnh: [`ipad_2026_12_20`](docs/evidence/ipad_2026_12_20/). Mở trên iPad bằng `https://192.168.50.1:8443/?camera=phone`. **NOT_RUN:** iPad thật (camera, mic, âm thanh, tốc độ), Jetson (cài Piper ARM64, FPS khi nhận diện chạy cùng), điện thoại thật, người dùng VSL và nhân viên y tế đánh giá.
+
+### Mic cho bác sĩ, xoay avatar, kết thúc phiên (21-12-2026)
+
+- **Mic ở Chữ → Ký hiệu:** bấm Mic và nói, chữ nối tiếp vào ô nhập (tối đa 300 ký tự). Phải dừng Mic, kiểm tra hoặc sửa rồi tự bấm **Ký**; máy không tự ký. Dùng chung đường nhận lời nói với Hội thoại, nhưng chữ không vào Hội thoại hay Lịch sử. Vẫn chỉ ký được câu nằm trong danh sách ký hiệu.
+- **Xoay avatar:** kéo chuột hoặc một ngón; ngang 360°, dọc có giới hạn. Câu đang ký chạy tiếp. Nút **Góc mặc định** hiện khi đã xoay; rời màn hình cũng về mặc định.
+- **Kết thúc phiên ở Mô tả triệu chứng:** xóa hết và về Bước 1. Đã đọc trọn danh sách thì kết thúc ngay, chưa đọc xong thì hỏi lại. Về Trang chủ bằng logo, hoặc Quay lại ở Bước 1 khi danh sách trống.
+
+Kiểm tra trên laptop: `node tests/web_mic_target.test.js` và [78 kiểm tra trình duyệt ở 5 cỡ màn hình](docs/evidence/doctor_mic_2026_12_21/result.txt) đạt ([mã kiểm tra và ảnh](docs/evidence/doctor_mic_2026_12_21/)). Micro trong phép thử là tệp giọng máy. **NOT_RUN:** Jetson, iPad/điện thoại, micro và giọng người thật, người Điếc đánh giá góc xoay.
+
+## Danh mục câu khám Nội trong Chữ → Ký hiệu (21-12-2026)
+
+`server/language/clinic_phrases.json` có 60 câu bác sĩ khoa Nội hay dùng (tiêu hóa, hô hấp, cảm cúm), lấy từ [danh mục thiết kế](../docs/project/design/vsl-avatar-cau-giao-tiep-noi-khoa.md). `signs.parse` nhận ra câu (không phân biệt hoa thường, dấu câu, bỏ chú thích trong ngoặc; `[tên]`, `[số]` khớp 1–4 từ) và trả `status: reject` kèm `catalog` (mã câu) và lý do nêu các từ còn cần. Giao diện web hiển thị lý do này như các lần từ chối khác.
+
+- **Chưa câu nào được ký:** câu chưa được bác sĩ Nội và người dịch VSL duyệt. Lý do từ chối nêu các từ còn thiếu ký hiệu, hoặc ghi «đã có đủ ký hiệu nhưng chưa được duyệt».
+- **Cách bật một câu:** đặt `approved: true` và điền `signs` (mã trong `LEXICON`) sau khi có động tác và đã duyệt. Mặc định tất cả `false`.
+- **Câu gốc:** 16 câu đã thay từ vẫn được nhận ra qua trường `was`.
+- **Kiểm thử:** `python -m unittest tests.test_clinic_phrases tests.test_sign_phrases tests.test_language` trong `jetson/`. Chạy trên laptop; Jetson NOT_RUN.
 
 ## Model mặc định của 8443: A6, 16 từ (20-12-2026)
 
@@ -278,6 +295,18 @@ Chỉ chạy với `--extras` (8443); 8090 không đổi.
 - **Đo trên Jetson (NOT_RUN):** `.venv/bin/python -m server.tools.bench_speech --video <video người ký>`.
 
 Số đo trên laptop và giới hạn: [`offline_speech_2026_12_20`](docs/evidence/offline_speech_2026_12_20/result.md).
+
+## Phiên khám Bác sĩ / Bệnh nhân (22-12-2026)
+
+Hai thiết bị, một phiên khám, chỉ chạy trên server 8443 (`--extras`, `start_https.sh` bật sẵn). Phương án và quyết định: [proposal](../docs/project/design/doctor-patient-split-proposal.html), [kế hoạch](../docs/project/design/doctor-patient-split-plan.md), [decisions.md](../docs/project/decisions.md) 22-12-2026.
+
+- **Máy tính bác sĩ** mở `https://192.168.50.1:8443/doctor/` → bấm **Mở phiên khám** (bác sĩ không cần mã). Khi chưa có máy tính bảng, đầu trang hiện **Mã ghép đôi** 4 số. Gõ chữ, chọn câu khám nhanh hoặc bấm Mic → **Gửi** (chữ lớn + avatar ký phần ký được) hoặc **Chỉ gửi chữ**. Dòng xem trước nói avatar ký được từ nào; ký dưới một nửa số từ thì nhắc dùng Chỉ gửi chữ; câu có phủ định, số hoặc từ chỉ mức độ thì không có avatar. Câu bệnh nhân ký hiện ngay với nhãn "chưa xác nhận" và được đọc thành tiếng ở máy này (Piper trên Jetson, bận thì giọng trình duyệt). **Kết thúc phiên** xóa nội dung ở cả hai máy.
+- **Máy tính bảng bệnh nhân (Samsung Galaxy Tab S11, đặt dọc; chủ dự án đính chính 22-12)** mở `https://192.168.50.1:8443/patient/` bằng Chrome (luôn dùng camera của máy, không cần `?camera=phone`). Màn dọc không phải cuộn: camera (khung 3:4 dọc như ảnh gửi đi) cạnh avatar ở nửa trên; chữ bác sĩ, nút Đã hiểu / Chưa hiểu / Ký lại, câu vừa ký và nút triệu chứng ở nửa dưới. Chưa có phiên thì hiện màn chờ; bác sĩ mở phiên thì máy tính bảng hỏi **mã 4 số** trên màn bác sĩ, nhập đúng thì camera tự bật. Tải lại trang trên cùng máy tính bảng không phải nhập lại. Câu ký gửi bác sĩ ngay rồi bệnh nhân bấm Đúng / Sửa / Bỏ. Avatar ký thì camera tạm dừng (chạm khung camera để ký tiếp). Nút Chọn triệu chứng mở màn triệu chứng, có thêm **Gửi cho bác sĩ**, rồi quay về `/patient/`.
+- Mỗi lúc một phiên, mỗi vai trò một máy. Máy bác sĩ thứ hai phải bấm **Tiếp quản**; máy tính bảng thứ hai chỉ vào được khi bác sĩ bấm **Đổi máy tính bảng** rồi nhập mã mới. Mã đổi sau mỗi lần ghép đôi thành công, khi bấm Đổi máy tính bảng, và sau 5 lần nhập sai (khóa 30 giây). Máy tiếp quản và máy tính bảng vào sau chỉ thấy nội dung từ lúc vào, không đọc được phần khám trước đó. Phiên chỉ ở trong RAM, tự đóng sau 30 phút không ai dùng; log chỉ ghi `consult_opened` / `consult_closed events=N`, không ghi nội dung.
+- **Chuẩn bị:** không bắt buộc cài chứng chỉ. Như buổi demo 11-12, lần đầu mở trang trên mỗi máy, Chrome báo cảnh báo bảo mật → **Nâng cao → Tiếp tục**. Muốn hết cảnh báo thì có thể cài `ca.crt` làm chứng chỉ CA (tùy chọn). Cho phép camera (máy tính bảng) và Mic (máy tính). Máy tính bảng: tắt Tự động xoay và giữ dọc, bật Ghim ứng dụng cho Chrome, kéo dài thời gian tắt màn hình; đặt trên chân đế dọc cách bệnh nhân 1–1,5 m. Kiểm tra camera trước nằm ở cạnh nào khi đặt dọc: nếu ở cạnh bên thì người ký lệch khỏi giữa khung, xem hình camera trên màn trước khi khám. Đặt ngang vẫn chạy được (hai bên ảnh bị cắt bỏ, màn hình làm mờ phần đó).
+- **Trong buổi khám nên tắt 8090 và camera USB** để Jetson dành CPU/GPU cho máy tính bảng: `sudo systemctl stop deafconnect-server deafconnect-camera`; bật lại: `sudo systemctl start deafconnect-server deafconnect-camera`. Đã cài tự chạy 8443 thì chạy lại `sudo ./start_https.sh --install` sau `git pull`.
+- Màn bệnh nhân không hiện thông số FPS; khi cần đo tốc độ nhận diện thì mở `/patient/?fps=1`. Trang bác sĩ ghi giờ từng mục và giờ bắt đầu phiên (theo đồng hồ máy bác sĩ).
+- Kiểm tra trên laptop 22-12-2026: xem [`consult_2026_12_22`](docs/evidence/consult_2026_12_22/result.md). **NOT_RUN:** Galaxy Tab S11 thật, máy tính bác sĩ thật, Jetson, FPS khi đặt dọc, buổi khám thử 30 phút, nhập mã ghép đôi trên Tab S11.
 
 ## Lỗi và việc còn mở (cập nhật 07-12-2026)
 
@@ -476,3 +505,23 @@ bằng `sh yanshee_client/start.sh --no-ui`.
 | `--no-ui` | Chạy không cần màn hình, kết quả ghi ra terminal (chữ có dấu hiện dạng `\x..`) |
 
 Mạng LAN dùng HTTP không mã hóa, nên người cùng mạng có thể xem được ảnh camera và token. Chỉ dùng trong mạng tin cậy.
+
+## Từ điển ký hiệu trong Chữ → Ký hiệu (22-12-2026)
+
+Chủ dự án đã duyệt chuyển động của 70 từ lấy từ tudienngonngukyhieu.com, qua 3 vòng ([quyết định](../docs/project/decisions.md)). 70 từ này được đưa vào avatar cùng 16 ký hiệu K. Từ «bỏ», «cần quay lại», trùng, loại hay đã có trong K thì không đưa vào.
+
+- **Dữ liệu:**
+  - `web/signs.bin` (6,3 MB) và `web/signs.json` chứa 87 động tác và 7.743 đoạn nối tính sẵn.
+  - `server/language/dict_signs.json` ghi mã và nghĩa.
+  - Cả ba tệp do `experiments/avatar_spike/export_jetson.py` sinh ra. Script nạp trang `?set=all` của `serve.py`; trong venv cần có playwright, ví dụ `AI_edge/.venv-review`.
+- **Cách nói:**
+  - `signs.py` lấy cách nói từ nghĩa của từ: bỏ «?», tách «/».
+  - Số viết bằng chữ: «số ba» ký số 3. Chữ số «3» vẫn chỉ gửi chữ.
+  - Nhận cả hai cách bỏ dấu, ví dụ «tiêu hoá» và «tiêu hóa».
+  - «mệt» nay ký bằng từ điển `met-khong-8415`; K17 giữ «mệt mỏi».
+- **Câu hỏi:** câu có «?» chỉ được ký khi có ký hiệu hỏi (bao nhiêu, bao giờ, thế nào, lúc nào, đúng không, tên là gì). Câu khác vẫn bị từ chối với lý do «câu hỏi».
+- **Kiểm tra trên laptop (22-12-2026):**
+  - 413 test Python: tất cả test ký hiệu và dữ liệu đạt. Mỗi lần chạy toàn bộ có 1 test thời gian chập chờn (`test_speech`, `test_sequence` hoặc `test_http_tts`); chạy riêng thì đạt.
+  - 8 tệp test Node đạt.
+  - Chrome 1366×768: avatar mở trong 1,7 s; ký đúng 4 câu có từ điển; từ chối «Tôi bị buồn nôn» và «Tôi đau tai»; không có lỗi JS.
+- **NOT_RUN:** Jetson (tải 6,3 MB qua WiFi, FPS), máy tính bảng thật, người Điếc và người dịch VSL đánh giá.

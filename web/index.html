@@ -109,10 +109,11 @@ window.addEventListener("unhandledrejection", function (e) {
 </main>
 
 <main id="avatar-page" class="page" hidden>
-  <header class="conversation-head"><button id="avatar-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Chữ → Ký hiệu</h1><p>Bản thử nghiệm · 16 ký hiệu</p></div></header>
+  <header class="conversation-head"><button id="avatar-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Chữ → Ký hiệu</h1><p>Bản thử nghiệm · 86 ký hiệu</p></div></header>
   <div class="avatar-body">
     <div class="avatar-stage">
-      <canvas id="avatar-canvas" aria-label="Nhân vật 3D ký câu đã nhập"></canvas>
+      <canvas id="avatar-canvas" aria-label="Nhân vật 3D ký câu đã nhập. Kéo để xoay."></canvas>
+      <button id="avatar-view" class="avatar-view" type="button" hidden>Góc mặc định</button>
       <p id="avatar-loading" class="avatar-loading" role="status" hidden></p>
     </div>
     <div class="avatar-panel">
@@ -126,9 +127,14 @@ window.addEventListener("unhandledrejection", function (e) {
         <button id="avatar-slow" type="button" aria-pressed="false">Ký chậm</button>
       </div>
       <form id="avatar-form" class="composer-row">
-        <textarea id="avatar-text" maxlength="300" rows="2" placeholder="Nhập câu cần ký…" aria-label="Câu cần ký"></textarea>
-        <button type="submit">Ký</button>
+        <textarea id="avatar-text" maxlength="300" rows="2" placeholder="Nhập hoặc nói câu cần ký…" aria-label="Câu cần ký"></textarea>
+        <button id="avatar-mic" class="avatar-mic" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>
+          <span id="avatar-mic-label">Mic</span>
+        </button>
+        <button id="avatar-sign" type="submit">Ký</button>
       </form>
+      <p id="avatar-mic-status" class="avatar-mic-status" role="status" hidden></p>
       <div id="avatar-samples" class="avatar-samples" aria-label="Câu gợi ý"></div>
     </div>
   </div>
@@ -159,6 +165,8 @@ window.addEventListener("unhandledrejection", function (e) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14.5 9.5v1.7h-1.7M9.5 16.5v-1.7h1.7"/></svg>
       </button>
       <div id="camera-toast" class="camera-toast" role="alert" hidden></div>
+      <!-- Máy tính bảng đặt ngang: phần ảnh không gửi đi (ngoài khung 3:4 dọc ở giữa) được làm mờ. -->
+      <div id="crop-guide" class="crop-guide" aria-hidden="true" hidden><i class="left"></i><i class="right"></i></div>
     </div>
 
     <div class="sign-panel">
@@ -179,8 +187,55 @@ window.addEventListener("unhandledrejection", function (e) {
       <button id="toggle" class="android-button" type="button">Về hội thoại</button>
       <p class="foot"><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm <span id="sign-count">12</span> ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
     </div>
+
+    <!-- Avatar ký câu bác sĩ: cạnh camera ở nửa trên màn dọc (Samsung Galaxy Tab S11, chủ dự án 22-12). -->
+    <div id="patient-avatar-box" class="patient-avatar" hidden>
+      <canvas id="patient-avatar" aria-label="Avatar ký câu của bác sĩ"></canvas>
+      <p id="avatar-note" class="avatar-note"></p>
+    </div>
+    <!-- Phiên khám (trang /patient/ trên máy tính bảng, 22-12-2026): chỉ patient.js mở khối này. -->
+    <section id="patient-panel" class="patient-panel" aria-live="polite" hidden>
+      <p id="patient-foot" class="patient-foot">Bản thử nghiệm · Chưa thẩm định · Không dùng cho cấp cứu</p>
+      <p id="doctor-offline" class="doctor-offline" role="status" hidden>Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.</p>
+      <div class="doctor-card">
+        <h2>Bác sĩ nói</h2>
+        <p id="doctor-text" class="doctor-text empty">Chờ bác sĩ…</p>
+        <ol id="doctor-signs" class="doctor-signs"></ol>
+        <div id="ack-row" class="ack-row" hidden>
+          <button id="ack-understood" type="button">✓ Đã hiểu</button>
+          <button id="ack-not-understood" type="button">✗ Chưa hiểu</button>
+          <button id="avatar-replay" type="button">↻ Ký lại</button>
+        </div>
+      </div>
+      <div id="sign-review" class="patient-review" hidden>
+        <h2>Câu bạn vừa ký · đã gửi bác sĩ</h2>
+        <p id="sign-review-text" class="patient-review-text"></p>
+        <div class="ack-row">
+          <button id="sign-confirm" type="button">✓ Đúng</button>
+          <button id="sign-edit" type="button">✎ Sửa</button>
+          <button id="sign-discard" type="button">✗ Bỏ</button>
+        </div>
+      </div>
+      <button id="open-symptoms" class="android-button" type="button">Chọn triệu chứng</button>
+    </section>
   </div>
 </div>
+
+<!-- Máy tính bảng bệnh nhân chưa có phiên khám: màn chờ, camera tắt. -->
+<main id="patient-waiting" class="page patient-waiting" hidden>
+  <div class="patient-waiting-box">
+    <div class="home-brand">DEAF CONNECT VIETNAM</div>
+    <h1 id="patient-waiting-title">Chờ bác sĩ mở phiên khám</h1>
+    <p id="patient-waiting-hint">Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.</p>
+    <!-- Mã ghép đôi (chủ dự án 22-12): máy tính bảng chỉ vào phiên khi nhập đúng mã đang hiện ở màn bác sĩ. -->
+    <form id="pair-form" class="pair-form" autocomplete="off" hidden>
+      <label for="pair-input">Mã trên màn hình bác sĩ</label>
+      <input id="pair-input" class="pair-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-describedby="patient-waiting-note">
+      <button id="pair-submit" class="android-button" type="submit">Vào phiên khám</button>
+    </form>
+    <p id="patient-waiting-note" class="patient-waiting-note" role="status"></p>
+  </div>
+</main>
 
 <!-- Sửa câu ký hiệu: hộp thoại như AlertDialog của app Android; chỉ Lưu mới đổi câu đang chờ. -->
 <div id="edit-dialog" class="dialog-backdrop" hidden>
@@ -200,6 +255,8 @@ window.addEventListener("unhandledrejection", function (e) {
 <script src="/web/mic.js"></script>
 <script src="/web/app.js"></script>
 <script src="/web/avatar.js"></script>
+<script src="/web/consult.js"></script>
+<script src="/web/patient.js"></script>
 <script>
 if (!window.__dcvReady) {
   document.getElementById("diag").textContent = "Trang không chạy được: "

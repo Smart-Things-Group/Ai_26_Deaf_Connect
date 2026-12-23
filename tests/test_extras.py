@@ -140,7 +140,17 @@ class SignDataTest(unittest.TestCase):
 
     def test_spelling_variants_and_word_reported(self):
         self.assertEqual(signs.parse("BÁC SỸ giúp tôi")["status"], "ok")
-        self.assertEqual(signs.parse("Tôi bị sốt")["word"], "sốt")
+        self.assertEqual(signs.parse("Tôi bị ngứa")["word"], "ngứa")
+        self.assertEqual(signs.parse("Tiêu hóa")["signs"], signs.parse("Tiêu hoá")["signs"])
+
+    def test_dictionary_signs(self):
+        # từ điển 22-12-2026: có từ đã duyệt; từ «bỏ»/«cần quay lại» (buồn nôn, táo bón, đau tai, ...) không có
+        self.assertEqual([s["code"] for s in signs.parse("Tôi bị sốt")["signs"]], ["K01", "sot-7275"])
+        for text in ("Tôi buồn nôn", "Tôi bị táo bón", "Tôi đau tai", "Tôi mang thai"):
+            self.assertEqual(signs.parse(text)["status"], "reject", text)
+        self.assertEqual(signs.parse("Sốt bao nhiêu?")["status"], "ok")
+        self.assertEqual(signs.parse("Sốt?")["reason"], "Chưa ký được câu hỏi.")
+        self.assertEqual(signs.parse("Uống 2 viên thuốc")["word"], "2")
         self.assertEqual(signs.parse("ho 3 ngày")["word"], "3")
 
 

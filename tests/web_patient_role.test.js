@@ -1,0 +1,354 @@
+// Chạy: node jetson/tests/web_patient_role.test.js
+// Trang /patient/ (iPad bệnh nhân, 22-12-2026): app.js chạy vai trò "patient" — bắt buộc camera của chính iPad,
+// không ghi localStorage, có móc window.DeafConnectSign để patient.js nhận câu ký và tạm dừng camera khi avatar ký.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const WEB = path.join(__dirname, "..", "web");
+
+function classes() {
+  const set = new Set();
+  return { set, add: (c) => set.add(c), remove: (c) => set.delete(c), toggle: (c, on) => (on === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : on ? set.add(c) : set.delete(c)), contains: (c) => set.has(c) };
+}
+
+function makeElement(id) {
+  const handlers = {};
+  const el = {
+    id, hidden: false, value: "", className: "", src: "", disabled: false, width: 0, height: 0,
+    naturalWidth: 0, naturalHeight: 0, videoWidth: 480, videoHeight: 640, clientWidth: 480, clientHeight: 640,
+    dataset: {}, style: {}, children: [], firstChild: { textContent: "" }, parentNode: { hidden: false },
+    classList: classes(),
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    removeEventListener() {},
+    dispatch(type) { (handlers[type] || []).forEach((fn) => fn.call(el, { target: el, preventDefault() {} })); },
+    appendChild(child) { el.children.push(child); return child; },
+    append(...kids) { kids.forEach((k) => el.children.push(k)); },
+    focus() {}, scrollIntoView() {}, querySelector() { return makeElement("q"); },
+    querySelectorAll() { return []; }, setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+    play() { return Promise.resolve(); }, pause() {},
+    getContext() { return { drawImage() {} }; },
+    toBlob(cb) { cb({ size: 100 }); },
+    get innerHTML() { return ""; }, set innerHTML(v) { el.children = []; },
+  };
+  let text = "";
+  Object.defineProperty(el, "textContent", { get() { return text; }, set(v) { text = v; el.children = []; } });
+  return el;
+}
+
+function run(opts) {
+  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [] };
+  const elements = {};
+  const get = (id) => (elements[id] = elements[id] || makeElement(id));
+  const storage = Object.assign({}, opts.saved || {});
+  const writes = [];
+  const calls = [];
+  const states = [];
+  let last = { phase: "waiting_motion", hands_visible: false, events: [], phrases: [] };
+  const body = makeElement("body");
+  const document = {
+    readyState: "complete", activeElement: null, body,
+    getElementById: get, querySelector: () => get("__q"), querySelectorAll: () => [],
+    createElement: () => makeElement("new"), createTextNode: (t) => ({ textContent: t }), addEventListener() {},
+  };
+  const window = { addEventListener() {}, crypto: require("crypto").webcrypto, DcvSignReview: { removeLastSign: (p) => p }, isSecureContext: true };
+  const track = { addEventListener() {}, stop() {} };
+  const fakeStream = { getVideoTracks: () => [track], getTracks: () => [track] };
+  function HTMLVideoElement() {}
+  const reply = () => {
+    const s = states.shift() || Object.assign({}, last, { events: [] });
+    last = s;
+    return { ok: true, status: 200, json: async () => s };
+  };
+  const ctx = {
+    Audio: function () { this.play = () => Promise.resolve(); }, HTMLVideoElement,
+    URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
+    window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
+    location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1" },
+    navigator: { mediaDevices: { getUserMedia: async () => fakeStream, enumerateDevices: async () => [] } },
+    performance: { now: () => Date.now() },
+    localStorage: { getItem: (k) => storage[k] || null, setItem: (k, v) => { writes.push(k); storage[k] = String(v); }, removeItem() {} },
+    sessionStorage: (() => { const d = Object.assign({}, opts.session || {}); return { data: d, getItem: (k) => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; } }; })(),
+    setTimeout: (fn, ms) => { if (ms <= 5000) setImmediate(fn); return 1; }, clearTimeout() {},
+    setInterval: () => 0, clearInterval() {}, confirm: () => true, alert() {},
+    fetch: async (url, o) => {
+      const method = (o && o.method) || "GET";
+      calls.push(method + " " + String(url).split("?")[0]);
+      if (String(url) === "/v1/phone-sessions") return { ok: true, status: 201, json: async () => ({ session_id: "p1", session_token: "tk" }) };
+      if (String(url).indexOf("/v1/sessions/p1/") === 0) return reply();
+      if (String(url).indexOf("/v1/consult/") === 0) {
+        await new Promise((r) => setTimeout(r, 5));   // như mạng thật: nhường lượt
+        const ok = (v) => ({ ok: true, status: 200, json: async () => v });
+        if (String(url).indexOf("/v1/consult/patient") === 0) {
+          consult.claimBodies.push(JSON.parse(o.body));
+          const c = consult.claims.shift() || { room: "r1", patient_token: "P", seq: 0 };
+          return c.status ? { ok: false, status: c.status, json: async () => ({ error: c.error }) } : ok(c);
+        }
+        if (method === "POST" && String(url) === "/v1/consult/events") {
+          consult.posts.push(JSON.parse(o.body));
+          return ok({ seq: 100 + consult.posts.length });
+        }
+        if (String(url).indexOf("/v1/consult/events") === 0) {
+          const v = consult.views.shift();
+          if (v && v.status) return { ok: false, status: v.status, json: async () => ({ error: v.error }) };
+          await new Promise((r) => setTimeout(r, 15));
+          return ok(v || { room: "r1", seq: consult.seq, reset: false, open: true, events: [], peers: { doctor: true, patient: true } });
+        }
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+  };
+  ctx.window.document = document;
+  vm.createContext(ctx);
+  if (opts.patient) {
+    // Avatar giả: ghi lại câu được ký; test tự gọi onSign/onEnd như signs.js.
+    window.__dcvSignPlayerFactory = async (canvas, handlers) => {
+      const player = { handlers, codes: null, paused: false, has: () => true, play(codes) { this.codes = codes; consult.played.push(codes); }, pause() { this.paused = true; }, reset() {} };
+      consult.players.push(player);
+      return player;
+    };
+  }
+  vm.runInContext(fs.readFileSync(path.join(WEB, "app.js"), "utf8"), ctx);
+  if (opts.patient) {
+    vm.runInContext(fs.readFileSync(path.join(WEB, "consult.js"), "utf8"), ctx);
+    vm.runInContext(fs.readFileSync(path.join(WEB, "patient.js"), "utf8"), ctx);
+  }
+  return { get, body, writes, calls, push: (s) => states.push(s), window, consult, session: ctx.sessionStorage };
+}
+
+// Ảnh được chụp theo thời gian thật (trần ~30 ảnh/s), nên chờ theo mili giây chứ không theo lượt.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const state = (events, extra) => Object.assign({ phase: "in_motion", hands_visible: true, phrases: [], events }, extra || {});
+const count = (calls, what) => calls.filter((c) => c === what).length;
+const FRAMES = "POST /v1/sessions/p1/frames", EVENTS = "GET /v1/sessions/p1/events";
+const KEY = "dcv_web_conversations_v1";
+const OLD = JSON.stringify({ activeId: "a", draft: "nháp", autoSpeak: false, personal: [],
+  sessions: [{ id: "a", createdAt: 1, lifecycle: "active", turns: [{ id: "t", text: "Câu cũ", source: "manual", role: "me", at: 1 }] }] });
+
+async function patientRoleForcesPhoneCameraAndNeverTouchesStorage() {
+  const app = run({ pathname: "/patient/", saved: { [KEY]: OLD } });
+  assert.ok(app.body.classList.contains("role-patient"), "phải có class role-patient");
+  assert.strictEqual(app.get("toggle").hidden, true, "nút Về hội thoại phải ẩn");
+  assert.deepStrictEqual(app.writes, [], "trang bệnh nhân không được ghi localStorage");
+  const sign = app.window.DeafConnectSign;
+  assert.ok(sign && sign.video === app.get("video"), "phải có window.DeafConnectSign với video");
+  sign.start();
+  await wait(200);
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") >= 0, "phải mở phiên camera điện thoại");
+  assert.ok(count(app.calls, FRAMES) > 0, "phải gửi ảnh từ camera iPad");
+  assert.ok(app.calls.every((c) => c.indexOf("/web/state") < 0 && c.indexOf("/web/config.json") < 0), "không dùng webcam Jetson");
+  assert.strictEqual(app.get("sign-page").hidden, false);
+  sign.stop();
+  await wait(50);
+  assert.ok(app.calls.indexOf("DELETE /v1/sessions/p1") >= 0, "stop() phải đóng phiên camera");
+  assert.deepStrictEqual(app.writes, []);
+}
+
+async function onSentenceFiresOncePerSentenceEvenIfPolledTwice() {
+  const app = run({ pathname: "/patient" });
+  const got = [], acts = [];
+  app.window.DeafConnectSign.onSentence((s) => got.push(s));
+  app.window.DeafConnectSign.onActivity((a) => acts.push(a));
+  const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Tôi", "Đau bụng"], age_ms: 5 };
+  app.push(state([{ cursor: 1, event_id: "p1:1", phrase: 1, kind: "word", text: "Đau bụng", age_ms: 5 }]));
+  app.push(state([sentence]));
+  app.push(state([sentence]));
+  app.window.DeafConnectSign.start();
+  await wait(500);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(got)), [{ id: "p1:2", text: "Tôi đau bụng.", words: ["Tôi", "Đau bụng"], incomplete: false }]);
+  assert.ok(acts.some((a) => a.signing === true), "onActivity phải báo đang ký khi cụm còn nhận");
+  assert.ok(acts.length && acts[acts.length - 1].signing === false && acts[acts.length - 1].cameraOk === true);
+  app.window.DeafConnectSign.stop();
+}
+
+async function pauseWaitsForReceivingPhraseThenPollsWithoutFrames() {
+  const app = run({ pathname: "/patient/" });
+  const sign = app.window.DeafConnectSign;
+  const acts = [];
+  sign.onActivity((a) => acts.push(a));
+  app.push(state([{ cursor: 1, event_id: "p1:1", phrase: 1, kind: "word", text: "Đau bụng", age_ms: 5 }]));
+  sign.start();
+  await wait(150);
+  sign.pause();
+  assert.strictEqual(acts[acts.length - 1].paused, false, "cụm còn nhận: chưa thật sự dừng");
+  const before = count(app.calls, FRAMES);
+  await wait(150);
+  assert.ok(count(app.calls, FRAMES) > before, "cụm còn nhận thì vẫn gửi ảnh");
+  app.push(state([{ cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Đau bụng.", words: ["Đau bụng"], age_ms: 5 }]));
+  await wait(150);
+  assert.strictEqual(sign.paused(), true);
+  const frames = count(app.calls, FRAMES), polls = count(app.calls, EVENTS);
+  await wait(500);
+  assert.strictEqual(count(app.calls, FRAMES), frames, "đã dừng thì không gửi ảnh");
+  assert.ok(count(app.calls, EVENTS) > polls, "đã dừng vẫn đọc sự kiện");
+  assert.strictEqual(acts[acts.length - 1].paused, true);
+
+  sign.resume();
+  assert.strictEqual(sign.paused(), false);
+  await wait(200);
+  assert.ok(count(app.calls, FRAMES) > frames, "resume phải gửi ảnh lại");
+  assert.strictEqual(acts[acts.length - 1].paused, false);
+  sign.stop();
+}
+
+async function indexPageKeepsOldBehaviour() {
+  const app = run({ pathname: "/", saved: { [KEY]: OLD } });
+  assert.ok(!app.body.classList.contains("role-patient"));
+  assert.deepStrictEqual(app.writes.filter((k) => k !== "dcv_probe"), [KEY], "trang chính vẫn đóng hội thoại cũ như trước");
+  assert.strictEqual(app.get("home-page").hidden, false);
+  assert.strictEqual(app.get("toggle").hidden, false);
+}
+
+// ---------- patient.js: giao diện iPad trong phiên khám ----------
+const roomView = (seq, events, extra) => Object.assign({ room: "r1", seq, reset: false, open: true, events, peers: { doctor: true, patient: true } }, extra || {});
+const gloss = (codes, extra) => Object.assign({ signs: codes.map((c) => ({ code: c, meaning: "nghĩa " + c })), missing: [], total: codes.length, covered: codes.length, blocked: null, catalog: null }, extra || {});
+const msg = (seq, text, g, age) => ({ seq, kind: "message", from: "doctor", age_ms: age === undefined ? 50 : age, text, mode: "sign", gloss: g });
+const kinds = (posts, kind) => posts.filter((p) => p.kind === kind);
+
+async function waitingScreenUntilRoomOpens() {
+  const app = run({ pathname: "/patient/", patient: true, claims: [{ room: null }, { room: null }] });
+  await wait(5);
+  assert.strictEqual(app.get("patient-waiting").hidden, false, "chưa có phiên: màn chờ");
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") < 0, "chưa có phiên thì chưa bật camera");
+  await wait(500);
+  assert.strictEqual(app.get("patient-waiting").hidden, true, "có phiên: rời màn chờ");
+  assert.strictEqual(app.get("patient-panel").hidden, false);
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") >= 0, "có phiên: bật camera iPad");
+  app.window.DeafConnectSign.stop();
+}
+
+async function pairingCodeScreenThenJoin() {
+  const app = run({ pathname: "/patient/", patient: true, claims: [{ status: 403, error: "code_required" }, { status: 403, error: "code_wrong" }] });
+  await wait(300);
+  assert.strictEqual(app.get("patient-waiting").hidden, false);
+  assert.strictEqual(app.get("pair-form").hidden, false, "có phiên: hiện ô nhập mã");
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") < 0, "chưa ghép đôi thì chưa bật camera");
+  app.get("pair-input").value = "1111";
+  app.get("pair-form").dispatch("submit");
+  await wait(300);
+  assert.ok(app.get("patient-waiting-note").textContent.indexOf("chưa đúng") >= 0, "mã sai: báo");
+  assert.strictEqual(app.get("pair-form").hidden, false);
+  app.get("pair-input").value = "4821";
+  app.get("pair-form").dispatch("submit");
+  await wait(400);
+  assert.deepStrictEqual(app.consult.claimBodies.map((b) => b.code || null), [null, "1111", "4821"]);
+  assert.strictEqual(app.get("patient-waiting").hidden, true, "mã đúng: vào phiên");
+  assert.strictEqual(app.get("pair-form").hidden, true);
+  assert.strictEqual(app.get("pair-input").value, "", "xóa mã sau khi dùng");
+  app.window.DeafConnectSign.stop();
+}
+
+async function signMessagePausesCameraReportsProgressResumesAtEnd() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(5, [msg(5, "Bạn đau bụng ở đâu?", gloss(["K10"], { total: 4, covered: 1, missing: ["bạn", "ở", "đâu"] }))]));
+  await wait(500);
+  assert.strictEqual(app.get("doctor-text").textContent, "Bạn đau bụng ở đâu?");
+  assert.deepStrictEqual(app.consult.played, [["K10"]], "avatar phải ký phần ký được");
+  assert.strictEqual(app.get("patient-avatar-box").hidden, false);
+  const player = app.consult.players[0];
+  player.handlers.onSign(0);
+  await wait(80);
+  const playing = kinds(app.consult.posts, "avatar").filter((p) => p.state === "playing");
+  assert.ok(playing.length >= 1 && playing[0].message === 5 && playing[0].count === 1, "phải báo avatar đang ký");
+  assert.ok(app.window.DeafConnectSign.paused(), "avatar ký thì camera tạm dừng");
+  assert.ok(kinds(app.consult.posts, "status").some((p) => p.activity === "watching"), "báo bác sĩ bệnh nhân đang xem");
+  player.handlers.onEnd();
+  await wait(80);
+  assert.ok(kinds(app.consult.posts, "avatar").some((p) => p.state === "done" && p.message === 5));
+  assert.strictEqual(app.window.DeafConnectSign.paused(), false, "avatar xong thì camera chạy lại");
+  app.get("ack-understood").dispatch("click");
+  await wait(80);
+  assert.deepStrictEqual(kinds(app.consult.posts, "ack").map((p) => [p.message, p.value]), [[5, "understood"]]);
+  app.window.DeafConnectSign.stop();
+}
+
+async function blockedMessageShowsTextOnlyAndNeverPauses() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(3, [msg(3, "Không nguy hiểm", gloss([], { blocked: "Câu có phủ định", total: 2, covered: 1, missing: ["không"] }))]));
+  await wait(500);
+  assert.strictEqual(app.get("doctor-text").textContent, "Không nguy hiểm");
+  assert.deepStrictEqual(app.consult.played, []);
+  assert.strictEqual(app.get("avatar-note").textContent, "Câu này chỉ có chữ, hãy đọc câu phía dưới.");
+  assert.strictEqual(app.window.DeafConnectSign.paused(), false);
+  assert.strictEqual(app.get("avatar-replay").hidden, true);
+  app.window.DeafConnectSign.stop();
+}
+
+async function sentenceForwardedOnceAsSignAndConfirmSendsStatus() {
+  const app = run({ pathname: "/patient/", patient: true });
+  const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Tôi", "Đau bụng"], age_ms: 5 };
+  app.push(state([{ cursor: 1, event_id: "p1:1", phrase: 1, kind: "word", text: "Đau bụng", age_ms: 5 }]));
+  app.push(state([sentence]));
+  app.push(state([sentence]));
+  await wait(500);
+  const sent = kinds(app.consult.posts, "sign");
+  assert.deepStrictEqual(sent.map((p) => [p.ref, p.text, p.words]), [["p1:2", "Tôi đau bụng.", ["Tôi", "Đau bụng"]]]);
+  assert.strictEqual(app.get("sign-review").hidden, false);
+  assert.strictEqual(app.get("sign-review-text").textContent, "Tôi đau bụng.");
+  app.get("sign-confirm").dispatch("click");
+  await wait(80);
+  const seq = 100 + app.consult.posts.indexOf(sent[0]) + 1;
+  assert.deepStrictEqual(kinds(app.consult.posts, "sign_status").map((p) => [p.sign, p.value]), [[seq, "confirmed"]]);
+  assert.strictEqual(app.get("sign-review").hidden, true);
+  app.window.DeafConnectSign.stop();
+}
+
+async function roomClosedStopsCameraAndClearsScreen() {
+  // Sau khi bác sĩ kết thúc, server không còn phiên: iPad chờ phiên mới.
+  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
+  const app = run({ pathname: "/patient/", patient: true, claims });
+  app.consult.views.push(roomView(2, [msg(2, "Chờ một chút", gloss(["K01"]))]));
+  app.consult.views.push(roomView(3, [{ seq: 3, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
+  await wait(500);
+  assert.ok(app.calls.indexOf("DELETE /v1/sessions/p1") >= 0, "kết thúc phiên: tắt camera, đóng phiên nhận diện");
+  assert.strictEqual(app.get("patient-waiting").hidden, false, "về màn chờ");
+  assert.strictEqual(app.get("doctor-text").textContent, "Chờ bác sĩ…");
+  assert.strictEqual(app.session.getItem("dcv_consult_patient") === null || JSON.parse(app.session.getItem("dcv_consult_patient")).token === "P", true);
+  app.window.DeafConnectSign.stop();
+}
+
+async function oldMessageAfterReloadIsNotAutoPlayed() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(4, [msg(4, "Uống thuốc", gloss(["K02"]), 70000)]));
+  await wait(500);
+  assert.strictEqual(app.get("doctor-text").textContent, "Uống thuốc");
+  assert.deepStrictEqual(app.consult.played, [], "câu cũ hơn 60 s không tự phát");
+  assert.strictEqual(app.get("avatar-replay").hidden, false, "vẫn có nút Ký lại");
+  app.get("avatar-replay").dispatch("click");
+  await wait(80);
+  assert.deepStrictEqual(app.consult.played, [["K02"]]);
+  assert.ok(kinds(app.consult.posts, "ack").some((p) => p.value === "replay"));
+  app.window.DeafConnectSign.stop();
+}
+
+// 23-12: màn bệnh nhân không hiện thông số FPS (chỉ khi đo: /patient/?fps=1); trang chủ giữ như cũ.
+// Chân trang bệnh nhân: một dòng "Bản thử nghiệm · Chưa thẩm định", không hiện dòng lỗi kết nối trùng với nhãn trên camera.
+async function patientHidesFpsAndShowsOneFootLine() {
+  assert.strictEqual(run({ pathname: "/patient/" }).get("fps").hidden, true, "bệnh nhân: ẩn FPS");
+  assert.strictEqual(run({ pathname: "/patient/", search: "?fps=1" }).get("fps").hidden, false, "?fps=1: hiện FPS để đo");
+  assert.strictEqual(run({ pathname: "/" }).get("fps").hidden, false, "trang chủ: giữ FPS");
+  const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
+  const foot = (html.match(/<p id="patient-foot"[^>]*>([^<]*)<\/p>/) || [])[1] || "";
+  assert.ok(foot.indexOf("Chưa thẩm định") >= 0 && foot.indexOf("khám chữa bệnh") < 0, "chân trang bệnh nhân: " + foot);
+  const css = fs.readFileSync(path.join(WEB, "app.css"), "utf8");
+  assert.ok(/\.role-patient \.sign-panel \.foot\s*\{[^}]*display:\s*none/.test(css), "ẩn chân trang lỗi trùng ở màn bệnh nhân");
+}
+
+(async () => {
+  await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
+  await patientHidesFpsAndShowsOneFootLine();
+  await onSentenceFiresOncePerSentenceEvenIfPolledTwice();
+  await pauseWaitsForReceivingPhraseThenPollsWithoutFrames();
+  await indexPageKeepsOldBehaviour();
+  await waitingScreenUntilRoomOpens();
+  await pairingCodeScreenThenJoin();
+  await signMessagePausesCameraReportsProgressResumesAtEnd();
+  await blockedMessageShowsTextOnlyAndNeverPauses();
+  await sentenceForwardedOnceAsSignAndConfirmSendsStatus();
+  await roomClosedStopsCameraAndClearsScreen();
+  await oldMessageAfterReloadIsNotAutoPlayed();
+  console.log("PASS web_patient_role");
+  process.exit(0);
+})().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

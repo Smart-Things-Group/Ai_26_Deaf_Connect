@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Bác sĩ · Deaf Connect</title>
+<link rel="stylesheet" href="/web/doctor.css">
+</head>
+<body>
+<!-- Trang bác sĩ của phiên khám (22-12-2026): máy tính bác sĩ mở https://<Jetson>:8443/doctor/, máy tính bảng bệnh nhân mở /patient/. -->
+<header class="top">
+  <div class="brand">DEAF CONNECT VIETNAM<small>Phiên khám · Bác sĩ <span class="prototype">Bản thử nghiệm · Chưa thẩm định</span></small></div>
+  <div class="session">
+    <p id="patient-status" class="patient-status" role="status" aria-live="polite">Chưa mở phiên</p>
+    <p id="room-started" class="room-started"></p>
+  </div>
+  <p id="pair-code" class="pair-code" hidden>Mã ghép đôi <b id="pair-code-value"></b></p>
+  <div class="top-actions">
+    <button id="release-patient" class="quiet" type="button" hidden>Đổi máy tính bảng</button>
+    <button id="end-room" class="danger" type="button" hidden>Kết thúc phiên</button>
+  </div>
+</header>
+
+<main id="start-screen" class="start">
+  <h1>Phiên khám với người bệnh Điếc</h1>
+  <p>Bấm Mở phiên khám, rồi trên máy tính bảng của bệnh nhân mở địa chỉ <b>/patient/</b> của máy này và nhập mã 4 số hiện ở đầu trang này.</p>
+  <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
+  <p id="start-note" class="note" role="status"></p>
+</main>
+
+<div id="takeover-dialog" class="dialog-backdrop" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="takeover-title">
+    <h2 id="takeover-title">Phiên đang mở trên máy khác</h2>
+    <p>Một máy bác sĩ khác đang giữ phiên khám. Tiếp quản thì máy kia sẽ không gửi được nữa.</p>
+    <div class="dialog-actions">
+      <button id="takeover-no" type="button">Hủy</button>
+      <button id="takeover-yes" class="primary" type="button">Tiếp quản</button>
+    </div>
+  </div>
+</div>
+
+<main id="room-screen" class="room" hidden>
+  <section class="col timeline-col" aria-label="Diễn biến phiên khám">
+    <h2>Diễn biến</h2>
+    <ol id="timeline" class="timeline" aria-live="polite"></ol>
+  </section>
+
+  <div class="side">
+  <section class="col composer-col" aria-label="Nói với bệnh nhân">
+    <h2>Nói với bệnh nhân</h2>
+    <textarea id="message-text" maxlength="500" placeholder="Nhập câu, chọn câu khám nhanh, hoặc bấm Mic…"></textarea>
+    <p id="message-count" class="count">0 / 500</p>
+    <div id="preview" class="preview"></div>
+    <p id="hint" class="hint" hidden></p>
+    <div class="actions">
+      <button id="mic" class="mic" type="button">Mic</button>
+      <button id="send-text" type="button">Chỉ gửi chữ</button>
+      <button id="send-sign" class="primary" type="button">Gửi</button>
+    </div>
+    <p id="composer-status" class="note" role="status"></p>
+  </section>
+
+  <section class="col phrases-col" aria-label="Câu khám nhanh">
+    <h2>Câu khám nhanh</h2>
+    <input id="phrase-filter" type="search" placeholder="Tìm câu…" aria-label="Tìm câu khám nhanh">
+    <div id="phrases" class="phrases"></div>
+  </section>
+  </div>
+</main>
+<script src="/web/consult.js"></script>
+<script src="/web/mic.js"></script>
+<script src="/web/doctor.js"></script>
+</body>
+</html>

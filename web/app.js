@@ -4,7 +4,10 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-20-offline-speech";
+var WEB_BUILD = "2026-12-22-consult";
+// Trang /patient/ (iPad bệnh nhân trong phiên khám, 22-12-2026): luôn dùng camera của iPad, không lưu hội thoại,
+// patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
+var ROLE = /^\/patient\/?$/.test(location.pathname || "") ? "patient" : "";
 var skeleton = window.SignSkeleton ? window.SignSkeleton.create(document.getElementById("skeleton"), function () {
   var media = $(CLIENT_MODE ? "preview" : "video");
   if (!running || currentPage !== "sign" || linkProblem || cameraSwitch || !media.classList.contains("on")) return null;
@@ -25,6 +28,7 @@ var SEEN_SIZE = 300;
 // Mức: off (lỗi, không ký được), wait (chưa ký được), ready (bắt đầu ký), busy (đang ghi nhận), done (vừa nhận).
 // Trước 08-12, waiting_rest cũng báo "Sẵn sàng" dù hệ thống còn chờ tay yên và bỏ qua động tác lúc đó.
 var CONNECTING = ["off", "Đang kết nối…", "Đang kết nối tới máy nhận diện."];
+var PAUSED = ["wait", "Tạm dừng · đang xem bác sĩ", "Chạm vào khung camera để ký tiếp."];
 var BUSY = ["busy", "Đang ghi nhận…", "Ký trọn động tác, rồi dừng nhẹ."];
 var PHASES = {
   waiting_frame: ["wait", "Đang mở camera và model", "Chờ vài giây, chưa ký được."],
@@ -314,9 +318,17 @@ async function loop(id) {
     try {
       if (!sessionId) await openSession();
       var res, sent;
-      if (running) {
+      if (running && pausedNow()) {
+        // Avatar đang ký trên iPad: ngừng chụp và gửi ảnh, vẫn đọc câu của cụm vừa xong (như nhánh draining).
+        if (producerOn) stopProducer();
+        await sleep(300);
+        if (!running || !pausedNow()) continue;
+        sent = now();
+        res = await fetch("/v1/sessions/" + sessionId + "/events?after=" + cursor, { headers: auth() });
+      } else if (running) {
         if (cameraSwitch) await cameraSwitch;
         if (!stream) { await openCamera(); startProducer(); }
+        if (!producerOn) startProducer();
         var waitFrom = now();
         var frame = await takeFrame(1000);
         stats.waitMs += now() - waitFrom;
@@ -342,7 +354,7 @@ async function loop(id) {
       } else {
         break;
       }
-      if (running) stats.fetchMs += now() - sent;
+      if (running && !pausedNow()) stats.fetchMs += now() - sent;
       if (res.status === 409) { sessionId = null; continue; }
       if (!res.ok) throw httpError(res.status);
       linkProblem = null;
@@ -377,7 +389,7 @@ function handleState(state, roundTrip, session) {
   skeleton.update(state.skeleton, roundTrip * 1000);
   session = session || sessionId;
   if (running && !leaving) {
-    showReady(linkProblem || readyFor(state.phase, state.hands_visible));
+    showReady(linkProblem || (pausedNow() ? PAUSED : readyFor(state.phase, state.hands_visible)));
     showFps(state);
   }
   var events = state.events || [];
@@ -393,6 +405,8 @@ function handleState(state, roundTrip, session) {
     if (status.state === "pending") p.state = "pending";
   });
   render();
+  lastPhase = state.phase || "";
+  reportActivity();
 }
 
 // ---------- cụm từ và câu ----------
@@ -423,6 +437,11 @@ function accept(item, ageS) {
     remember(finished, key, SEEN_SIZE);
   }
   addHistory(item.text, item.source, item.words || [], !!item.incomplete, item.ai_corrections || [], item.ai_confidence || "");
+  if (item.kind === "sentence") {
+    var said = { id: item.event_id, text: item.text, words: Array.isArray(item.words) ? item.words.slice() : [],
+                 incomplete: !!item.incomplete };
+    sentenceHooks.forEach(function (fn) { fn(said); });
+  }
   if (signCaptureActive) speakSign(item.text);
   if (signCaptureActive) {
     signDraftParts.push({ id: item.event_id, text: item.text, words: Array.isArray(item.words) ? item.words.slice() : [] });
@@ -523,6 +542,7 @@ function loadChat() {
 }
 var chat = loadChat();
 function saveChat() {
+  if (ROLE === "patient") return;   // iPad dùng chung: không giữ gì của bệnh nhân trên máy
   try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); }
   catch (e) { setChatStatus("Không lưu được trên trình duyệt này; hãy kiểm tra dung lượng hoặc chế độ riêng tư."); }
 }
@@ -775,12 +795,23 @@ function openPhraseEditor(phrase) {
   showPage("phrase-editor"); $("phrase-editor-text").focus();
 }
 
+// Nơi nhận lời nói, chọn lúc bắt đầu nghe: null là Hội thoại; màn khác đưa { text(chữ), status(thông báo), state(trạng thái) }.
+// Chữ về trễ vẫn đi đúng nơi đã chọn, không lọt sang màn đang mở.
+var micTarget = null;
+function micText(target, text, source) { if (target) target.text(text); else addChatTurn(text, source, "partner"); }
+function micStatus(target, message) { if (target) target.status(message); else setChatStatus(message); }
+function micRender() {
+  var target = micTarget;
+  if (!micRequested && !micStopping) micTarget = null;
+  if (target) target.state({ listening: micRequested, stopping: micStopping, partial: micPartial });
+  renderConversation();
+}
 // Web Speech chỉ chốt kết quả final. Chữ interim được hiện lớn nhưng chưa lưu.
 // Khi người dùng chủ động dừng, chờ final trước; chỉ dùng partial nếu dịch vụ kết thúc mà không có final.
 function finishMicFromPartial() {
   var text = micPartial.trim(); micPartial = ""; micStopping = false;
-  if (text) addChatTurn(text, "speech_partial", "partner");
-  renderConversation();
+  if (text) micText(micTarget, text, "speech_partial");
+  micRender();
 }
 function stopMic() {
   if (!micRequested && !micStopping) return;
@@ -790,15 +821,15 @@ function stopMic() {
     var mic = serverMic; serverMic = null;
     mic.stop().then(function () {
       micStopping = false; micPartial = "";
-      setChatStatus("Mic đã dừng. Phiên hội thoại vẫn mở."); renderConversation();
+      micStatus(micTarget, "Mic đã dừng. Phiên hội thoại vẫn mở."); micRender();
     });
-    renderConversation(); return;
+    micRender(); return;
   }
   if (window.DeafSpeech) {
     window.DeafSpeech.stop();
     clearTimeout(micStopTimer);
     micStopTimer = setTimeout(function () { if (micStopping) finishMicFromPartial(); }, 1800);
-    renderConversation(); return;
+    micRender(); return;
   }
   try { if (micRecognition) micRecognition.stop(); else finishMicFromPartial(); }
   catch (e) { finishMicFromPartial(); }
@@ -806,70 +837,75 @@ function stopMic() {
   micStopTimer = setTimeout(function () {
     if (micStopping) { try { if (micRecognition) micRecognition.abort(); } catch (e) {} finishMicFromPartial(); }
   }, 1600);
-  renderConversation();
+  micRender();
 }
 // Lời nói nhận ngay trên server (offline, mic.js): dùng khi server đã nạp model và trang mở bằng HTTPS hoặc trên chính máy.
 // App Android cũ không cho trang web dùng Mic nên vẫn đi đường DeafSpeech.
 var serverMic = null;
 function startServerMic() {
-  if (composing) { composing = false; saveChat(); }
+  var target = micTarget;
+  if (!target && composing) { composing = false; saveChat(); }
   micRequested = true; micStopping = false; micPartial = "";
-  setChatStatus("Đang mở Mic…");
+  micStatus(target, "Đang mở Mic…");
   var handle = serverMic = window.DcvMic.start({
-    ready: function () { if (serverMic === handle) setChatStatus("Đang nghe lời nói…"); },
-    speaking: function (on) { if (serverMic === handle) { micPartial = on ? "…" : ""; renderConversation(); } },
-    working: function () { setChatStatus("Đang chuyển lời nói thành chữ…"); },
+    ready: function () { if (serverMic === handle) micStatus(target, "Đang nghe lời nói…"); },
+    speaking: function (on) { if (serverMic === handle) { micPartial = on ? "…" : ""; micRender(); } },
+    working: function () { micStatus(target, "Đang chuyển lời nói thành chữ…"); },
     text: function (text) {
-      if (text) addChatTurn(text, "speech", "partner");
-      if (serverMic === handle) setChatStatus(text ? "Đang nghe lời nói…" : "Đang nghe lời nói… Chưa rõ câu vừa rồi, hãy nói lại.");
+      if (text) micText(target, text, "speech");
+      if (serverMic === handle) micStatus(target, text ? "Đang nghe lời nói…" : "Đang nghe lời nói… Chưa rõ câu vừa rồi, hãy nói lại.");
     },
     error: function (message, fatal) {
       if (fatal) {
         if (serverMic === handle) { handle.stop(); serverMic = null; }
         micRequested = false; micStopping = false; micPartial = "";
       }
-      setChatStatus(message); renderConversation();
+      micStatus(target, message); micRender();
     }
   });
-  renderConversation();
+  micRender();
 }
-function startMic() {
+// target: không có thì lời nói thành lượt Hội thoại.
+function startMic(target) {
+  if (micRequested || (micStopping && (micTarget || target))) return;   // màn kia còn đang chốt câu cuối
+  micTarget = target || null;
   if (!window.DeafSpeech && window.DcvMic && window.isSecureContext && navigator.mediaDevices) {
     if (micStopping) return;   // đang chốt câu cuối
-    micRequested = true; renderConversation();
+    micRequested = true; micRender();
     fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.json(); })
       .catch(function () { return {}; }).then(function (features) {
         if (!micRequested) return;   // người dùng đã bấm dừng
-        if (features.offline_stt) startServerMic(); else { micRequested = false; startDeviceMic(); renderConversation(); }
+        if (features.offline_stt) startServerMic(); else { micRequested = false; startDeviceMic(); micRender(); }
       });
     return;
   }
   startDeviceMic();
 }
 function startDeviceMic() {
+  var target = micTarget;
   if (window.DeafSpeech) {
-    if (composing) composing = false;
+    if (!target && composing) composing = false;
     micRequested = true; micStopping = false; micPartial = "";
-    setChatStatus("Đang mở Mic…"); renderConversation();
+    micStatus(target, "Đang mở Mic…"); micRender();
     window.DeafSpeech.start(); return;
   }
   var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Theo quyết định 07-12: Mic chỉ dùng trong app WebView Android (SpeechRecognizer như APK). Trình duyệt chỉ thử
   // khi có HTTPS hoặc chạy trên chính máy (secure context); http://IP thì trình duyệt luôn từ chối mic.
   if (!Recognition || !window.isSecureContext) {
-    setChatStatus("Mic dùng được trong app Deaf Connect trên Android. Trên trình duyệt, hãy dùng Nhập chữ.");
-    return;
+    micStatus(target, "Mic dùng được trong app Deaf Connect trên Android. Trên trình duyệt, hãy dùng Nhập chữ.");
+    micRender(); return;
   }
-  if (composing) { composing = false; saveChat(); }
+  if (!target && composing) { composing = false; saveChat(); }
   micRequested = true; micStopping = false; micPartial = "";
   var generation = ++micGeneration;
   function begin() {
-    if (!micRequested || generation !== micGeneration || currentPage !== "conversation") return;
+    if (!micRequested || generation !== micGeneration || currentPage !== (target ? "avatar" : "conversation")) return;
     var recognizer = new Recognition(); micRecognition = recognizer;
     micCommitted = new Set();
     recognizer.lang = "vi-VN"; recognizer.continuous = true;
     recognizer.interimResults = true; recognizer.maxAlternatives = 1;
-    recognizer.onstart = function () { if (generation === micGeneration) setChatStatus("Đang nghe lời nói…"); };
+    recognizer.onstart = function () { if (generation === micGeneration) micStatus(target, "Đang nghe lời nói…"); };
     recognizer.onresult = function (event) {
       if (generation !== micGeneration) return;
       var provisional = "";
@@ -879,45 +915,45 @@ function startDeviceMic() {
         if (result.isFinal) {
           if (!micCommitted.has(i)) {
             micCommitted.add(i); micPartial = "";
-            addChatTurn(text, "speech", "partner");
+            micText(target, text, "speech");
           }
         } else provisional += (provisional ? " " : "") + text;
       }
-      micPartial = provisional; renderConversation();
+      micPartial = provisional; micRender();
     };
     recognizer.onerror = function (event) {
       if (generation !== micGeneration) return;
       var fatal = event.error === "not-allowed" || event.error === "service-not-allowed";
-      setChatStatus(fatal ? "Mic chưa có quyền hoặc dịch vụ nhận lời nói bị từ chối." : "Mic gián đoạn · đang thử nghe lại.");
-      if (fatal) { micRequested = false; micStopping = false; micPartial = ""; renderConversation(); }
+      micStatus(target, fatal ? "Mic chưa có quyền hoặc dịch vụ nhận lời nói bị từ chối." : "Mic gián đoạn · đang thử nghe lại.");
+      if (fatal) { micRequested = false; micStopping = false; micPartial = ""; micRender(); }
     };
     recognizer.onend = function () {
       if (generation !== micGeneration) return;
       micRecognition = null;
-      if (micStopping) { clearTimeout(micStopTimer); finishMicFromPartial(); setChatStatus("Mic đã dừng. Phiên hội thoại vẫn mở."); return; }
+      if (micStopping) { clearTimeout(micStopTimer); finishMicFromPartial(); micStatus(target, "Mic đã dừng. Phiên hội thoại vẫn mở."); return; }
       if (micRequested) micRestartTimer = setTimeout(begin, 450);
     };
     try { recognizer.start(); }
-    catch (e) { micRequested = false; micRecognition = null; setChatStatus("Không mở được Mic; bạn vẫn có thể nhập chữ."); renderConversation(); }
+    catch (e) { micRequested = false; micRecognition = null; micStatus(target, "Không mở được Mic; bạn vẫn có thể nhập chữ."); micRender(); }
   }
-  begin(); renderConversation();
+  begin(); micRender();
 }
 window.deafNativeSpeech = {
   onStatus: function (message) {
-    setChatStatus(message);
+    micStatus(micTarget, message);
     if (message.includes("chưa có quyền") || message.includes("chưa có dịch vụ") || message.includes("Không mở được")) {
       micRequested = false; micStopping = false; micPartial = "";
     }
     if (message.startsWith("Mic đã dừng")) { micRequested = false; micStopping = false; clearTimeout(micStopTimer); }
-    renderConversation();
+    micRender();
   },
-  onPartial: function (text) { if (micRequested || micStopping) { micPartial = text; renderConversation(); } },
+  onPartial: function (text) { if (micRequested || micStopping) { micPartial = text; micRender(); } },
   onFinal: function (text) {
     if (!micRequested && !micStopping) return;
     clearTimeout(micStopTimer); micPartial = "";
-    addChatTurn(text, "speech", "partner");
+    micText(micTarget, text, "speech");
     if (micStopping) micStopping = false;
-    renderConversation();
+    micRender();
   }
 };
 // Phát câu đã chốt. App WebView: giọng Android (TextToSpeech, như APK) nếu máy có tiếng Việt. Còn lại: giọng server
@@ -983,7 +1019,7 @@ function deviceVoice() {
   return synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang); })[0] || null;
 }
 function speakSign(text, manual) {
-  if (!text) return;
+  if (!text || ROLE === "patient") return;   // câu của bệnh nhân được đọc ở máy bác sĩ, iPad không tự đọc
   lastSignText = text;
   var bridge = window.DeafSpeech;
   if (bridge && bridge.speak && (!bridge.canSpeak || bridge.canSpeak())) {
@@ -1100,7 +1136,7 @@ function speakText(text) {
 
 // ---------- chế độ xem: camera do yanshee_client đọc, trang chỉ hiển thị ----------
 // Mặc định. Client Python gửi ảnh đều 30 ảnh/giây; trình duyệt không phải nén ảnh.
-var CAMERA_MODE = new URLSearchParams(location.search).get("camera");
+var CAMERA_MODE = ROLE === "patient" ? "phone" : new URLSearchParams(location.search).get("camera");
 var PHONE_MODE = CAMERA_MODE === "phone";
 var CLIENT_MODE = CAMERA_MODE !== "browser" && !PHONE_MODE;
 var watchedSession = null;
@@ -1393,11 +1429,18 @@ window.addEventListener("pagehide", function () { stopMic(); closeSession(); });
 // Vừa quay lại từ màn Mô tả triệu chứng (trang riêng) thì vẫn là người dùng đó: giữ hội thoại đang mở.
 var returning = false;
 try { returning = sessionStorage.getItem("dcv_returning") === "1"; sessionStorage.removeItem("dcv_returning"); } catch (e) { /* bị chặn lưu */ }
-if (!returning) startFreshVisit();
+if (!returning && ROLE !== "patient") startFreshVisit();
 render();
 $("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
-showPage("home");
-setTimeout(renderDiag, 1500);  // giọng đọc Android báo sẵn sàng sau khi app mở một lúc
+if (ROLE === "patient") {
+  document.body.classList.add("role-patient");
+  $("toggle").hidden = true;
+  // Bệnh nhân không cần thông số kỹ thuật; khi đo tốc độ thì mở /patient/?fps=1 (23-12).
+  if (!/[?&]fps=1(&|$)/.test(location.search || "")) $("fps").hidden = true;
+} else {
+  showPage("home");
+}
+if (ROLE !== "patient") setTimeout(renderDiag, 1500);  // giọng đọc Android báo sẵn sàng sau khi app mở một lúc
 // Phần bổ sung (avatar.js): chỉ hiện khi server chạy với --extras.
 window.DeafConnectPages = {
   show: showPage,
@@ -1405,7 +1448,37 @@ window.DeafConnectPages = {
     var session = activeChat(), turns = session ? session.turns : [];
     return turns.length ? turns[turns.length - 1].text : "";
   },
+  startMic: startMic,
   stopMic: stopMic
+};
+// Móc cho patient.js (trang /patient/): bật/tắt camera, tạm dừng khi avatar ký, nhận câu ký đã ghép.
+var sentenceHooks = [], activityHooks = [], pauseWanted = false, lastPhase = "";
+function pausedNow() { return pauseWanted && !stillReceiving(); }
+function reportActivity() {
+  var info = { signing: stillReceiving(), phase: lastPhase, cameraOk: !linkProblem, paused: running && pausedNow() };
+  activityHooks.forEach(function (fn) { fn(info); });
+}
+window.DeafConnectSign = {
+  start: function () {
+    pauseWanted = false;
+    clearSignScreen();
+    showPage("sign");
+    if (!running) start();
+  },
+  stop: function () {
+    pauseWanted = false;
+    running = false; draining = false; loopToken += 1;
+    closeCamera();
+    endSession();
+    closeSession();
+    render();
+  },
+  pause: function () { pauseWanted = true; reportActivity(); },
+  resume: function () { pauseWanted = false; reportActivity(); },
+  paused: function () { return running && pausedNow(); },
+  onSentence: function (fn) { sentenceHooks.push(fn); },
+  onActivity: function (fn) { activityHooks.push(fn); },
+  video: $("video")
 };
 window.__dcvReady = true;
 })();

@@ -6,14 +6,17 @@ function $(id) { return document.getElementById(id); }
 var pages = window.DeafConnectPages;
 if (!pages) return;
 var SAMPLES = ["Tôi là bác sĩ, tôi giúp đỡ", "Khó thở, nguy hiểm, cần cấp cứu", "Chảy máu, nguy hiểm, gọi điện cấp cứu",
-  "Đau bụng, nôn ói và tiêu chảy, cần gọi điện cho bác sĩ", "Ho, sổ mũi và mệt mỏi, bác sĩ giúp đỡ"];
+  "Đau bụng, nôn ói và tiêu chảy, cần gọi điện cho bác sĩ", "Ho, sổ mũi và mệt mỏi, bác sĩ giúp đỡ",
+  "Tôi bị sốt và ho, cần nghỉ ngơi", "Tôi không hiểu, bác sĩ giúp đỡ"];
 var player = null, loading = null, turn = 0, backTo = "home", open = false, slow = false;
+var MAX_TEXT = 300, visit = 0, micBusy = false, micOn = false, micNote = "";
 
 function loadPlayer() {
   if (loading) return loading;
   note("Đang tải nhân vật 3D…");
   loading = import("/web/signs.js").then(function (module) {
-    return module.createSignPlayer($("avatar-canvas"), { onSign: highlight, onEnd: controls });
+    return module.createSignPlayer($("avatar-canvas"), { onSign: highlight, onEnd: controls,
+      onView: function (turned) { $("avatar-view").hidden = !turned; } });
   }).then(function (created) {
     player = created;
     player.setSpeed(slow ? 0.5 : 1);
@@ -62,7 +65,44 @@ function showSentence(text, word) {
 }
 function problem(text) { $("avatar-problem").textContent = text; $("avatar-problem").hidden = false; }
 
+// ---- Mic: lời nói chỉ vào ô nhập; người nói kiểm tra, sửa rồi tự bấm Ký ----
+function micMessage(text) { $("avatar-mic-status").textContent = text; $("avatar-mic-status").hidden = !text; }
+function showMic(state) {
+  var ended = micBusy && !state.listening && !state.stopping;
+  micOn = state.listening; micBusy = state.listening || state.stopping;
+  $("avatar-mic").setAttribute("aria-pressed", String(micOn));
+  $("avatar-mic").disabled = state.stopping;
+  $("avatar-mic-label").textContent = micOn ? "Dừng" : state.stopping ? "Đang chốt" : "Mic";
+  $("avatar-sign").disabled = micBusy;
+  Array.prototype.forEach.call($("avatar-samples").children, function (button) { button.disabled = micBusy; });
+  if (micOn && state.partial && state.partial !== "…") micMessage("Đang nghe: " + state.partial);
+  // Lỗi hoặc báo quá dài thì giữ nguyên; còn lại nhắc kiểm tra.
+  else if (ended && !micNote) micMessage($("avatar-text").value.trim() ? "Hãy kiểm tra, sửa chữ nếu cần rồi bấm Ký." : "");
+}
+function micTarget() {
+  var mine = visit;   // kết quả của lần mở màn trước thì bỏ
+  micNote = "";
+  return {
+    text: function (text) {
+      if (mine !== visit || !open) return;
+      var box = $("avatar-text"), joined = (box.value.trim() + " " + text.trim()).trim();
+      if (joined.length > MAX_TEXT) { micNote = "Câu quá " + MAX_TEXT + " ký tự nên chưa thêm phần vừa nói. Hãy xóa bớt chữ."; micMessage(micNote); return; }
+      box.value = joined; micNote = "";
+      box.scrollTop = box.scrollHeight;
+    },
+    status: function (message) {
+      if (mine !== visit || !open || message.indexOf("Mic đã dừng") === 0) return;
+      if (message.indexOf("Đang") !== 0) micNote = message;
+      else if (micNote) return;
+      micMessage(message);
+    },
+    state: function (state) { showMic(mine === visit && open ? state : { listening: false, stopping: state.listening || state.stopping }); }
+  };
+}
+
 async function sign(text) {
+  if (micBusy) { micMessage("Hãy dừng Mic và kiểm tra chữ trước khi ký."); return; }
+  micMessage("");
   text = text.trim();
   if (!text) { $("avatar-text").focus(); return; }
   clear();
@@ -94,15 +134,19 @@ async function sign(text) {
   }
 }
 function show(from, text) {
-  backTo = from; open = true;
   pages.stopMic();
+  backTo = from; open = true; visit += 1; micNote = "";
+  micMessage("");
   pages.show("avatar");
   clear();
   $("avatar-text").value = text || "";
   if (text) sign(text); else loadPlayer().catch(function () {});
 }
 
-window.SignAvatar = { leave: function () { open = false; clear(); } };
+window.SignAvatar = { leave: function () {
+  open = false; pages.stopMic(); clear();
+  if (player) player.resetView();
+} };
 $("avatar-back").addEventListener("click", function () { pages.show(backTo); });
 $("avatar-form").addEventListener("submit", function (event) { event.preventDefault(); $("avatar-text").blur(); sign($("avatar-text").value); });
 $("avatar-text").addEventListener("keydown", function (event) {
@@ -113,6 +157,8 @@ $("avatar-play").addEventListener("click", function () {
   if (player.playing) player.pause(); else if (player.ended) player.replay(); else player.resume();
   controls();
 });
+$("avatar-mic").addEventListener("click", function () { if (micOn) pages.stopMic(); else pages.startMic(micTarget()); });
+$("avatar-view").addEventListener("click", function () { if (player) player.resetView(); });
 $("avatar-slow").addEventListener("click", function () {
   slow = !slow;
   $("avatar-slow").setAttribute("aria-pressed", String(slow));

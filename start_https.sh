@@ -54,8 +54,10 @@ EOF
     systemctl enable --now deafconnect-https.service
     echo "Đã cài. Xem: systemctl status deafconnect-https · log: journalctl -u deafconnect-https -f"
     echo "Điện thoại mở: https://192.168.50.1:$PORT/?camera=phone"
+    [ "${EXTRAS:-1}" = "1" ] && echo "Phiên khám: bác sĩ mở https://192.168.50.1:$PORT/doctor/ · iPad bệnh nhân mở https://192.168.50.1:$PORT/patient/"
     exit 0
 fi
 
+[ "${EXTRAS:-1}" = "1" ] && echo "Phiên khám: bác sĩ mở https://192.168.50.1:$PORT/doctor/ · iPad bệnh nhân mở https://192.168.50.1:$PORT/patient/"
 echo "Điện thoại (WiFi DeafConnect) mở: https://192.168.50.1:$PORT/?camera=phone   · Ctrl+C để tắt"
 exec .venv/bin/python -m server "${ARGS[@]}"

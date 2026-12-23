@@ -1,0 +1,78 @@
+PASS phone: avatar không tràn ngang
+PASS phone: kéo làm đổi góc | 13.518
+PASS phone: hiện nút Góc mặc định
+PASS phone: về đúng góc ban đầu
+PASS phone: đang nghe thì khóa Ký
+PASS phone: lời nói thành chữ trong ô | Tôi là bác sĩ tôi giúp đỡ
+PASS phone: chưa tự ký
+PASS phone: xoay không đổi thứ tự ký hiệu | [0, 1, 2, 3]
+PASS phone: xoay không đổi thời lượng | 6498 / 6498 ms
+PASS phone: rời màn thì về góc mặc định
+PASS phone: triệu chứng không tràn
+PASS phone: chưa đọc thì hỏi lại
+PASS phone: đang đọc dở cũng hỏi lại
+PASS phone: kết thúc về Bước 1, trống
+PASS phone: đọc xong thì kết thúc ngay về Bước 1
+PASS phone: phiên mới chỉ có 1 mục
+PASS phone: logo về Trang chủ
+PASS phone: nút Back sau khi kết thúc về Trang chủ
+PASS phone: không lỗi JS
+PASS phone_small: avatar không tràn ngang
+PASS phone_small: kéo làm đổi góc | 19.922
+PASS phone_small: hiện nút Góc mặc định
+PASS phone_small: về đúng góc ban đầu
+PASS phone_small: triệu chứng không tràn
+PASS phone_small: chưa đọc thì hỏi lại
+PASS phone_small: đang đọc dở cũng hỏi lại
+PASS phone_small: kết thúc về Bước 1, trống
+PASS phone_small: đọc xong thì kết thúc ngay về Bước 1
+PASS phone_small: phiên mới chỉ có 1 mục
+PASS phone_small: logo về Trang chủ
+PASS phone_small: nút Back sau khi kết thúc về Trang chủ
+PASS phone_small: không lỗi JS
+PASS ipad: avatar không tràn ngang
+PASS ipad: kéo làm đổi góc | 12.113
+PASS ipad: hiện nút Góc mặc định
+PASS ipad: về đúng góc ban đầu
+PASS ipad: triệu chứng không tràn
+PASS ipad: chưa đọc thì hỏi lại
+PASS ipad: đang đọc dở cũng hỏi lại
+PASS ipad: kết thúc về Bước 1, trống
+PASS ipad: đọc xong thì kết thúc ngay về Bước 1
+PASS ipad: phiên mới chỉ có 1 mục
+PASS ipad: logo về Trang chủ
+PASS ipad: nút Back sau khi kết thúc về Trang chủ
+PASS ipad: không lỗi JS
+PASS ipad_landscape: avatar không tràn ngang
+PASS ipad_landscape: kéo làm đổi góc | 12.566
+PASS ipad_landscape: hiện nút Góc mặc định
+PASS ipad_landscape: về đúng góc ban đầu
+PASS ipad_landscape: triệu chứng không tràn
+PASS ipad_landscape: chưa đọc thì hỏi lại
+PASS ipad_landscape: đang đọc dở cũng hỏi lại
+PASS ipad_landscape: kết thúc về Bước 1, trống
+PASS ipad_landscape: đọc xong thì kết thúc ngay về Bước 1
+PASS ipad_landscape: phiên mới chỉ có 1 mục
+PASS ipad_landscape: logo về Trang chủ
+PASS ipad_landscape: nút Back sau khi kết thúc về Trang chủ
+PASS ipad_landscape: không lỗi JS
+PASS desktop: avatar không tràn ngang
+PASS desktop: kéo làm đổi góc | 11.871
+PASS desktop: hiện nút Góc mặc định
+PASS desktop: về đúng góc ban đầu
+PASS desktop: đang nghe thì khóa Ký
+PASS desktop: lời nói thành chữ trong ô | Tôi là bác sĩ tôi giúp đỡ
+PASS desktop: chưa tự ký
+PASS desktop: xoay không đổi thứ tự ký hiệu | [0, 1, 2, 3]
+PASS desktop: xoay không đổi thời lượng | 6510 / 6482 ms
+PASS desktop: rời màn thì về góc mặc định
+PASS Hội thoại: Mic vẫn thành lượt nói
+PASS desktop: triệu chứng không tràn
+PASS desktop: chưa đọc thì hỏi lại
+PASS desktop: đang đọc dở cũng hỏi lại
+PASS desktop: kết thúc về Bước 1, trống
+PASS desktop: đọc xong thì kết thúc ngay về Bước 1
+PASS desktop: phiên mới chỉ có 1 mục
+PASS desktop: logo về Trang chủ
+PASS desktop: nút Back sau khi kết thúc về Trang chủ
+PASS desktop: không lỗi JS

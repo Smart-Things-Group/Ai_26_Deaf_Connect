@@ -1,0 +1,274 @@
+// Giao diện iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026).
+// Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Xác nhận / Sửa / Bỏ.
+// Câu bác sĩ hiện chữ lớn; avatar ký phần ký được (câu phủ định, số, mức độ chỉ hiện chữ). Avatar ký thì camera tạm dừng.
+(function () {
+"use strict";
+if (!document.body || !document.body.classList.contains("role-patient")) return;
+var sign = window.DeafConnectSign, C = window.DcvConsult;
+if (!sign || !C) return;
+function $(id) { return document.getElementById(id); }
+var makePlayer = window.__dcvSignPlayerFactory || function (canvas, handlers) {
+  return import("/web/signs.js").then(function (m) { return m.createSignPlayer(canvas, handlers); });
+};
+
+var inRoom = false, current = null, review = null, editing = null;
+var player = null, loading = null, playing = null;   // playing: {seq, count} khi avatar đang ký
+var activity = { signing: false, cameraOk: true, paused: false }, sentStatus = "", statusTimer = null;
+
+var client = C.createClient({
+  role: "patient", storage: sessionStorage,
+  fetch: function (url, opts) { return fetch(url, opts); },
+  onEvents: handleEvents, onState: handleState
+});
+
+// ---------- màn chờ / vào phiên ----------
+function showWaiting(note, askCode) {
+  $("patient-waiting").hidden = false;
+  $("sign-page").hidden = true;
+  $("patient-waiting-note").textContent = note || "";
+  $("pair-form").hidden = !askCode;
+  $("patient-waiting-title").textContent = askCode ? "Nhập mã của bác sĩ" : "Chờ bác sĩ mở phiên khám";
+  $("patient-waiting-hint").textContent = askCode ? "Bác sĩ đã mở phiên. Nhập mã 4 số đang hiện trên màn hình bác sĩ."
+    : "Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.";
+  if (askCode && $("pair-input").focus) $("pair-input").focus();
+}
+function enterRoom() {
+  inRoom = true;
+  $("pair-input").value = "";
+  $("pair-form").hidden = true;
+  $("patient-waiting").hidden = true;
+  $("patient-panel").hidden = false;
+  $("patient-avatar-box").hidden = false;
+  if (!current) $("avatar-note").textContent = "Avatar sẽ ký câu của bác sĩ ở đây.";
+  sign.start();
+  sentStatus = "";
+  reportStatus();
+}
+function leaveRoom() {
+  inRoom = false;
+  stopAvatar(false);
+  sign.stop();
+  current = null; review = null; editing = null;
+  $("doctor-text").textContent = "Chờ bác sĩ…";
+  $("doctor-text").className = "doctor-text empty";
+  $("doctor-signs").innerHTML = "";
+  $("avatar-note").textContent = "Avatar sẽ ký câu của bác sĩ ở đây.";
+  $("ack-row").hidden = true;
+  $("doctor-offline").hidden = true;
+  $("edit-dialog").hidden = true;
+  renderReview();
+  showWaiting("");
+}
+function handleState(state) {
+  if (state === "open") { if (!inRoom) enterRoom(); $("doctor-offline").hidden = true; return; }
+  if (state === "closed") { leaveRoom(); client.claim(); return; }
+  if (inRoom) {
+    if (state === "offline") {
+      $("doctor-offline").textContent = "Mất kết nối tới máy chủ… Đang kết nối lại.";
+      $("doctor-offline").hidden = false;
+    }
+    return;
+  }
+  if (state === "code") { showWaiting("", true); return; }
+  if (state === "code_wrong") { $("pair-input").value = ""; showWaiting("Mã chưa đúng. Xem lại mã trên màn hình bác sĩ rồi nhập lại.", true); return; }
+  if (state === "code_locked") {
+    $("pair-input").value = "";
+    showWaiting("Nhập sai nhiều lần. Chờ 30 giây; bác sĩ sẽ thấy mã mới.", true);
+    return;
+  }
+  showWaiting(state === "taken" ? "Một máy tính bảng khác đang ở trong phiên khám. Bác sĩ có thể cho máy này vào."
+    : state === "offline" ? "Đang kết nối tới máy chủ…" : "");
+}
+
+// ---------- sự kiện từ server ----------
+function handleEvents(events, info) {
+  var peers = info.peers || {};
+  if (inRoom && peers.doctor === false) {
+    $("doctor-offline").textContent = "Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.";
+    $("doctor-offline").hidden = false;
+  } else if (inRoom && peers.doctor) {
+    $("doctor-offline").hidden = true;
+  }
+  var latest = null;
+  events.forEach(function (event) {
+    if (event.kind === "message" && event.from === "doctor") latest = event;
+    else if (event.kind === "sign" && event.from === "patient") review = { seq: event.seq, text: event.text };
+    else if (event.kind === "sign_status" && review && event.sign === review.seq) review = null;
+  });
+  if (latest) showMessage(latest, latest.seq > info.handled && C.replayable(latest));
+  renderReview();
+}
+
+function showMessage(event, autoplay) {
+  stopAvatar(true);
+  var view = C.messageView(event);
+  current = { seq: event.seq, view: view };
+  $("doctor-text").textContent = view.text;
+  $("doctor-text").className = "doctor-text";
+  var list = $("doctor-signs");
+  list.innerHTML = "";
+  view.meanings.forEach(function (meaning) {
+    var item = document.createElement("li");
+    item.textContent = meaning;
+    list.appendChild(item);
+  });
+  $("ack-row").hidden = false;
+  Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
+  $("avatar-replay").hidden = !view.avatar;
+  $("avatar-note").textContent = !view.avatar ? "Câu này chỉ có chữ, hãy đọc câu phía dưới."
+    : !autoplay ? "Bấm Ký lại để xem avatar ký." : "";
+  if (view.avatar && autoplay) playAvatar();
+}
+
+// ---------- avatar ----------
+function loadPlayer() {
+  if (!loading) {
+    loading = Promise.resolve(makePlayer($("patient-avatar"), { onSign: onSign, onEnd: function () { stopAvatar(true); } }))
+      .then(function (p) { player = p; return p; }, function (error) { loading = null; throw error; });
+  }
+  return loading;
+}
+function playAvatar() {
+  if (!current || !current.view.avatar) return;
+  var seq = current.seq, view = current.view;
+  $("avatar-note").textContent = "";
+  loadPlayer().then(function (p) {
+    if (!current || current.seq !== seq || !inRoom) return;
+    var codes = view.codes.filter(function (code) { return !p.has || p.has(code); });
+    if (!codes.length) { avatarFailed(seq); return; }
+    playing = { seq: seq, count: codes.length };
+    sign.pause();
+    p.play(codes);
+    send("avatar", { message: seq, state: "playing", index: 0, count: codes.length });
+    reportStatus();
+  }, function () { avatarFailed(seq); });
+}
+function avatarFailed(seq) {
+  $("avatar-note").textContent = "Máy này chưa hiện được avatar. Hãy đọc câu chữ phía trên.";
+  send("avatar", { message: seq, state: "failed", index: 0, count: 0 });
+}
+function onSign(index) {
+  Array.prototype.forEach.call($("doctor-signs").children, function (item, i) { item.className = i === index ? "now" : ""; });
+  if (playing && index >= 0) send("avatar", { message: playing.seq, state: "playing", index: index, count: playing.count });
+}
+// Dừng avatar (hết câu, bệnh nhân chạm khung camera, câu mới tới). report: báo bác sĩ "done".
+function stopAvatar(report) {
+  if (!playing) return;
+  var done = playing;
+  playing = null;
+  if (player && player.playing !== false && player.pause) player.pause();
+  Array.prototype.forEach.call($("doctor-signs").children, function (item) { item.className = ""; });
+  if (report) send("avatar", { message: done.seq, state: "done", index: done.count, count: done.count });
+  sign.resume();
+  reportStatus();
+}
+
+// ---------- câu bệnh nhân ký ----------
+sign.onSentence(function (said) {
+  if (!inRoom) return;
+  var text = String(said.text || "").slice(0, 500).trim();
+  if (!text) return;
+  var words = (said.words || []).slice(0, 16).map(function (w) { return String(w).slice(0, 40); })
+    .filter(function (w) { return w; });
+  send("sign", { ref: String(said.id).slice(0, 64), text: text, words: words }).then(function (seq) {
+    if (typeof seq === "number") { review = { seq: seq, text: text }; renderReview(); }
+  });
+});
+function renderReview() {
+  $("sign-review").hidden = !review;
+  $("sign-review-text").textContent = review ? review.text : "";
+}
+function finishReview(value, text) {
+  if (!review) return;
+  var body = { sign: review.seq, value: value };
+  if (text) body.text = text;
+  review = null; renderReview();
+  send("sign_status", body);
+}
+$("sign-confirm").addEventListener("click", function () { finishReview("confirmed"); });
+$("sign-discard").addEventListener("click", function () { finishReview("discarded"); });
+$("sign-edit").addEventListener("click", function () {
+  if (!review) return;
+  editing = review.seq;
+  $("edit-dialog-text").value = review.text;
+  $("edit-dialog-count").textContent = review.text.length + " / 500";
+  $("edit-dialog").hidden = false;
+  $("edit-dialog-text").focus();
+});
+$("edit-dialog-save").addEventListener("click", function () {
+  if (editing === null) return;
+  var text = $("edit-dialog-text").value.trim();
+  if (!text || !review || review.seq !== editing) return;
+  editing = null;
+  $("edit-dialog").hidden = true;
+  finishReview("edited", text.slice(0, 500));
+});
+$("edit-dialog-cancel").addEventListener("click", function () { editing = null; });
+
+// ---------- phản hồi cho bác sĩ ----------
+function ack(value, button) {
+  if (!current) return;
+  Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
+  if (button && button.classList) button.classList.add("chosen");
+  send("ack", { message: current.seq, value: value });
+}
+$("ack-understood").addEventListener("click", function () { ack("understood", this); });
+$("ack-not-understood").addEventListener("click", function () { ack("not_understood", this); });
+$("avatar-replay").addEventListener("click", function () { ack("replay", this); stopAvatar(false); playAvatar(); });
+
+// Chạm khung camera khi avatar đang ký: dừng avatar, ký tiếp.
+var cameraBox = document.querySelector(".camera");
+if (cameraBox) cameraBox.addEventListener("click", function () { if (playing) stopAvatar(true); });
+
+sign.onActivity(function (info) { activity = info; reportStatus(); });
+// Trạng thái gửi bác sĩ: chỉ khi đổi, tối đa một lần mỗi giây.
+function statusNow() {
+  return { activity: playing ? "watching" : activity.signing ? "signing" : "idle",
+           camera: !activity.cameraOk ? "error" : activity.paused ? "paused" : "on" };
+}
+function reportStatus() {
+  if (!inRoom || statusTimer) return;
+  var next = statusNow(), key = next.activity + "/" + next.camera;
+  if (key === sentStatus) return;
+  sentStatus = key;
+  send("status", next);
+  statusTimer = setTimeout(function () { statusTimer = null; reportStatus(); }, 1000);
+}
+
+function send(kind, payload) {
+  return client.send(kind, payload).catch(function () { return null; });
+}
+
+// ---------- vùng ảnh gửi đi ----------
+// iPad ngang: chỉ khung 3:4 dọc ở giữa được gửi đi nhận diện (cùng cách cắt với capture() của app.js); hai bên làm mờ.
+function updateCropGuide() {
+  var video = sign.video, guide = $("crop-guide");
+  var box = video && video.parentNode;
+  if (!video || !box || !video.videoWidth || video.videoWidth <= video.videoHeight * 0.75 + 1) { guide.hidden = true; return; }
+  var bw = box.clientWidth, bh = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+  var scale = Math.min(bw / vw, bh / vh), shownW = vw * scale, shownH = vh * scale;
+  var band = (shownW - vh * 0.75 * scale) / 2, x = (bw - shownW) / 2, y = (bh - shownH) / 2;
+  var left = guide.children[0], right = guide.children[1];
+  [left, right].forEach(function (el) { el.style.width = band + "px"; el.style.top = y + "px"; el.style.bottom = y + "px"; });
+  left.style.left = x + "px";
+  right.style.right = x + "px";
+  guide.hidden = false;
+}
+setInterval(updateCropGuide, 1000);
+
+$("open-symptoms").addEventListener("click", function () {
+  try { sessionStorage.setItem("dcv_role", "patient"); } catch (e) { /* bỏ qua */ }
+  send("status", { activity: "symptoms", camera: "off" }).then(function () { location.href = "/web/symptom.html"; });
+});
+
+$("pair-form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var code = String($("pair-input").value || "").replace(/\D/g, "");
+  if (code.length !== 4) { $("patient-waiting-note").textContent = "Mã gồm 4 chữ số."; return; }
+  $("patient-waiting-note").textContent = "Đang kiểm tra mã…";
+  client.claim(code);
+});
+
+showWaiting("");
+client.claim();
+})();

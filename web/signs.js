@@ -4,7 +4,7 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./gltfloader.js";
 import { VRMLoaderPlugin, VRMUtils } from "./threevrm.js";
 
-const FOV = 28, SPAN = 1.08, HOLD_S = 0.15;   // SPAN: khoảng nhìn thấy (m) quanh ngực, đủ cho hai tay dang
+const FOV = 28, SPAN = 1.08, HOLD_S = 0.15, PITCH_MIN = -0.35, PITCH_MAX = 1;   // SPAN: khoảng nhìn thấy (m) quanh ngực, đủ cho hai tay dang
 
 async function need(url, kind) {
   const response = await fetch(url);
@@ -13,7 +13,8 @@ async function need(url, kind) {
 }
 
 // onSign(i): đang ký ký hiệu thứ i của câu (-1: chưa ký / đã xong). onEnd(): phát hết câu.
-export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () => {} } = {}) {
+// onView(đã xoay?): góc nhìn vừa rời hoặc vừa về mặc định.
+export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () => {}, onView = () => {} } = {}) {
   const [head, buffer] = await Promise.all([need("/web/signs.json", "json"), need("/web/signs.bin", "arrayBuffer")]);
   const data = new Int16Array(buffer);
   const loader = new GLTFLoader();
@@ -114,12 +115,39 @@ export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () =
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    const distance = SPAN * Math.max(1, 1 / camera.aspect) / (2 * Math.tan(FOV * Math.PI / 360));
-    camera.position.set(0, 1.21, distance);
-    camera.lookAt(0, 1.17, 0);
     camera.updateProjectionMatrix();
+    placeCamera();
+  }
+  // ---- góc nhìn: chỉ dời camera quanh ngực, không đụng tới thời gian hay tư thế nên câu đang ký chạy tiếp ----
+  let yaw = 0, pitch = 0, drag = null;
+  function placeCamera() {
+    const distance = SPAN * Math.max(1, 1 / camera.aspect) / (2 * Math.tan(FOV * Math.PI / 360));
+    const up = Math.atan2(0.04, distance) + pitch, radius = Math.hypot(0.04, distance);   // mặc định: cao hơn ngực 4 cm
+    camera.position.set(radius * Math.sin(yaw) * Math.cos(up), 1.17 + radius * Math.sin(up), radius * Math.cos(yaw) * Math.cos(up));
+    camera.lookAt(0, 1.17, 0);
     if (!playing) draw();
   }
+  function turnTo(newYaw, newPitch) {
+    yaw = newYaw; pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, newPitch));
+    placeCamera();
+    onView(yaw !== 0 || pitch !== 0);
+  }
+  canvas.addEventListener("pointerdown", (event) => {
+    if (drag || event.button !== 0) return;   // ngón thứ hai không làm nhảy góc
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const turn = Math.PI / Math.max(280, Math.min(canvas.clientWidth, canvas.clientHeight));   // kéo hết khung: nửa vòng
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    drag.x = event.clientX; drag.y = event.clientY;
+    turnTo(yaw - dx * turn, pitch + dy * turn);
+  });
+  const drop = (event) => { if (drag && event.pointerId === drag.id) drag = null; };
+  canvas.addEventListener("pointerup", drop);
+  canvas.addEventListener("pointercancel", drop);
+  canvas.addEventListener("lostpointercapture", drop);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else window.addEventListener("resize", resize);
   resize();
 
@@ -144,6 +172,7 @@ export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () =
     pause() { playing = false; },
     resume() { if (segs.length && time < duration) run(); },
     setSpeed(value) { speed = value; },
+    resetView() { drag = null; turnTo(0, 0); },
     seek(t) { playing = false; time = Math.min(Math.max(0, t), duration); draw(); },
     // về tư thế nghỉ và dừng vẽ hẳn (rời màn hình, câu không ký được)
     reset() { playing = false; segs = []; duration = 0; time = 0; shown = -2; draw(); },

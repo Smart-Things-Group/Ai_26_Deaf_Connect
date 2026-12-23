@@ -13,6 +13,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from ..consult.room import RoomError
 from ..language import signs
 from ..recognition.hub import SessionBusy, SessionGone
 from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
@@ -27,6 +28,7 @@ MAX_CONNECTIONS = 32
 DISCARD_LIMIT = 65536  # thân request bị từ chối nhỏ hơn mức này thì đọc bỏ trước khi đóng (tránh RST)
 MAX_PREVIEWS = 4  # luồng ảnh xem trước giữ kết nối lâu: giới hạn riêng để không chiếm hết chỗ của camera và API
 MAX_VOICE_BODY = 2500
+MAX_CONSULT_BODY = 32768
 SPEECH_RATES = range(8000, 48001)
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
@@ -51,6 +53,17 @@ def _integer(text, name):
         raise ApiError(400, "invalid_" + name) from None
     if not 0 <= value <= MAX_INTEGER:
         raise ApiError(400, "invalid_" + name)
+    return value
+
+
+def _seconds(text, limit):
+    """Thời gian chờ long-poll (giây, 0..limit)."""
+    try:
+        value = float(text)
+    except (TypeError, ValueError):
+        raise ApiError(400, "invalid_wait") from None
+    if not (math.isfinite(value) and 0 <= value <= limit):
+        raise ApiError(400, "invalid_wait")
     return value
 
 
@@ -104,6 +117,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._recognize_speech()
         if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
+        if parts[0] in ("patient", "doctor") or parts[:2] == ["v1", "consult"]:
+            if not (self.server.extras and self.server.consult is not None):
+                raise ApiError(404, "not_found")
+            return self._consult(parts, url)
         hub = self.server.hub
         if self.command == "POST" and parts == ["v1", "phone-sessions"] and hasattr(hub, "open_phone_session"):
             if not self._same_origin_phone():
@@ -317,6 +334,93 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(503, "offline_voice_failed") from None
         self._send(200, "audio/wav", data, cache=False)
 
+    def _consult(self, parts, url):
+        """Phiên khám bác sĩ <-> bệnh nhân (22-12-2026). Không ghi log nội dung."""
+        if self.command == "GET" and len(parts) == 1:
+            name = {"patient": "index.html", "doctor": "doctor.html"}[parts[0]]
+            path = self.server.web_root / name if self.server.web_root is not None else None
+            if path is None or not path.is_file():
+                raise ApiError(404, "not_found")
+            return self._send(200, WEB_TYPES["html"], path.read_bytes(), cache=False)
+        if len(parts) != 3 or parts[:2] != ["v1", "consult"]:
+            raise ApiError(404, "not_found")
+        if not self._consult_page():
+            raise ApiError(403, "origin_forbidden")
+        rooms, action, query = self.server.consult, (self.command, parts[2]), parse_qs(url.query)
+        given = self.headers.get("Authorization") or ""
+        token = given[7:] if given.startswith("Bearer ") else ""
+        try:
+            if action == ("GET", "phrases"):
+                return self._json(200, {"phrases": [{k: p[k] for k in ("code", "group", "stage", "say")}
+                                                    for p in signs.CLINIC]})
+            if action == ("POST", "open"):
+                body = self._consult_body()
+                return self._json(201, rooms.open(body.get("client_id"), body.get("takeover") is True), cache=False)
+            if action == ("POST", "patient"):
+                wait = _seconds(query.get("wait", ["20"])[0], 20)
+                body = self._consult_body()
+                code = body.get("code")
+                found = rooms.claim_patient(body.get("client_id"), code=code if isinstance(code, str) else None, wait_s=wait)
+                return self._json(200, found or {"room": None}, cache=False)
+            if action == ("POST", "end"):
+                self._consult_body()
+                rooms.end(token)
+                return self._json(200, {"status": "closed"}, cache=False)
+            if action == ("POST", "release-patient"):
+                self._consult_body()
+                rooms.release_patient(token)
+                return self._json(200, {"status": "released"}, cache=False)
+            if action == ("POST", "events"):
+                body = self._consult_body()
+                kind, command_id = body.pop("kind", None), body.pop("command_id", None)
+                return self._json(200, {"seq": rooms.post(token, kind, command_id, body)}, cache=False)
+            if action == ("GET", "events"):
+                after = _integer(query.get("after", ["0"])[0], "after")
+                wait = _seconds(query.get("wait", ["2"])[0], 2)
+                return self._json(200, rooms.events(token, after, wait), cache=False)
+            if action == ("POST", "preview"):
+                body = self._consult_body()
+                if rooms.role(token) != "doctor":
+                    raise ApiError(403, "wrong_role")
+                text = body.get("text")
+                if not isinstance(text, str) or not 0 < len(text.strip()) <= signs.MAX_TEXT:
+                    raise ApiError(400, "invalid_text")
+                return self._json(200, signs.coverage(text), cache=False)
+        except RoomError as exc:
+            raise ApiError(exc.status, exc.code) from None
+        raise ApiError(404, "not_found")
+
+    def _consult_page(self):
+        """Yêu cầu từ trang /doctor/ hoặc /patient/ của chính server.
+
+        Có Origin thì phải cùng nguồn (như camera điện thoại). Trình duyệt không gửi Origin với GET cùng nguồn, nên GET
+        không có Origin được nhận khi có header riêng X-Requested-With (trang khác không gửi được header này nếu không
+        qua preflight, mà server không trả lời preflight) và Sec-Fetch-Site, nếu có, là same-origin.
+        """
+        if self.headers.get("X-Requested-With") != "DeafConnect":
+            return False
+        if self.headers.get("Origin") is not None:
+            return self._same_origin_phone()
+        if self.command != "GET" or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            return False
+        if not _literal_host(self.headers.get("Host", "")):
+            return False
+        try:
+            address = ipaddress.ip_address(self.client_address[0])
+        except ValueError:
+            return False
+        return address.is_loopback or (address.is_private and isinstance(self.connection, ssl.SSLSocket))
+
+    def _consult_body(self):
+        raw = self._read_body(MAX_CONSULT_BODY)
+        try:
+            body = json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeError):
+            raise ApiError(400, "invalid_body") from None
+        if not isinstance(body, dict):
+            raise ApiError(400, "invalid_body")
+        return body
+
     def _web(self, parts):
         """Giao diện web. Token chỉ trao cho trình duyệt chạy trên chính máy này."""
         if parts == [""]:
@@ -503,7 +607,7 @@ def _literal_host(host):
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
                 max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
-                speech_recognizer=None):
+                speech_recognizer=None, consult=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -511,6 +615,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     public_view: ai vào được mạng cũng XEM được (giao diện, /web/state, ảnh xem trước, MP3) không cần token.
         Gửi ảnh camera và mở phiên (/v1/sessions...) vẫn bắt buộc token.
     extras: bật avatar ký hiệu (/v1/signs/gloss) và Mô tả triệu chứng (giọng /v1/voice/offline từ offline_voice).
+    consult: ConsultRooms cho phiên khám bác sĩ/bệnh nhân (/patient/, /doctor/, /v1/consult/*); chỉ dùng khi extras.
     """
     if not token:
         raise ValueError("token is required")
@@ -520,6 +625,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.extras, server.offline_voice, server.speech_recognizer = extras, offline_voice, speech_recognizer
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
+    server.consult = consult
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth
     server.voice_name = voice_name  # "nova" (OpenAI, giọng AI) hoặc "edge" (giọng đọc của server)

@@ -1,12 +1,17 @@
 // Mô tả triệu chứng (bản ghép vào ứng dụng của experiments/symptom_spike). Mở từ Trang chủ, vào thẳng bước chọn vị trí;
-// kết thúc thì về Trang chủ. Nội dung chỉ ở trong bộ nhớ của trang; giọng đọc là giọng trên máy chủ, không qua Internet.
+// kết thúc phiên thì xoá hết và về lại bước chọn vị trí cho người tiếp theo; về Trang chủ bằng logo. Nội dung chỉ ở trong bộ nhớ của trang; giọng đọc là giọng trên máy chủ, không qua Internet.
 import {body,face,belly,mark} from './symptom_body.js';
 import icons from './symptom_icons.js';
-const HOME='/'+location.search+location.hash;
+// Mở từ iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026): về lại /patient/ và gửi được danh sách cho bác sĩ.
+const PATIENT=(()=>{try{return sessionStorage.getItem('dcv_role')==='patient';}catch{return false;}})();
+const HOME=PATIENT?'/patient/':'/'+location.search+location.hash;
+const consult=PATIENT&&window.DcvConsult?window.DcvConsult.createClient({role:'patient',storage:sessionStorage,fetch:(u,o)=>fetch(u,o)}):null;
 const app = document.querySelector('#app');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let catalog, page='home', view='front', draft={}, items=[], editing=-1, audio=null, objectURL=null, request=null, speechEpoch=0, statusTimer;
 let listPage=0, reading=-1, voiceReady=null, returnFromEnd='home', deleted=null;
+// heard: đã đọc trọn danh sách trên màn cho nhân viên xem, kết thúc không cần hỏi lại. leaving: hộp hỏi mở từ logo (về Trang chủ).
+let heard=false, leaving=false;
 // Set while one answer is being changed from the review screen: {page, draft before the change}.
 let change=null;
 // Phóng to trên hình: '' cả người, 'face' khuôn mặt, 'belly' vùng bụng.
@@ -38,14 +43,19 @@ function sentence(item){
 function title(item){return `${place(item)} · ${item.custom?'Mô tả của tôi':item.help?'Nhờ hỗ trợ':symptom(item).label}`;}
 function navigate(next){
   if(next==='home'){stopSpeech();items=[];draft={};location.replace(HOME);return;}
-  stopSpeech();message('');deleted=null;if(next==='review')change=null;
+  stopSpeech();message('');deleted=null;heard=false;if(next==='review')change=null;
   page=next;render();(app.querySelector('textarea')||app).focus();app.scrollTop=0;
   // One extra history entry lets the device Back button go back one step instead of leaving the page.
   if(page!=='home'&&!history.state?.symptom)history.pushState({symptom:true},'');
 }
 function begin(){draft={};editing=-1;change=null;view='front';zoom='';navigate('region');}
-function end(){stopSpeech();items=[];draft={};editing=-1;change=null;listPage=0;view='front';navigate('home');}
-function confirmEnd(){if(page==='end-confirm')return;returnFromEnd=page;navigate('end-confirm');}
+function end(){
+  if(leaving)return navigate('home');
+  items=[];listPage=0;returnFromEnd='home';
+  begin();message('Đã xóa phiên trước. Sẵn sàng cho phiên mới.');
+}
+function confirmEnd(home=false){if(page==='end-confirm')return;leaving=home;returnFromEnd=page;navigate('end-confirm');}
+function finish(){if(page==='present'&&heard){leaving=false;end();}else confirmEnd();}
 function goBack(){
   if(page==='home')return;
   if(page==='end-confirm')return navigate(returnFromEnd);
@@ -116,9 +126,9 @@ const screens={
   present(){
     const start=listPage*pageSize();
     const state=voiceReady===false?'Giọng đọc chưa sẵn sàng. Hãy đưa màn hình cho nhân viên đọc.':reading>=0?`🔊 Máy đang đọc câu ${reading+1} / ${items.length}`:'Đưa màn hình cho nhân viên xem, hoặc bấm đọc thành tiếng.';
-    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock(reading>=0?button('■ Dừng','stop','primary stop','id="speech"'):button('▶ Đọc toàn bộ','speak','primary',`id="speech" ${voiceReady===false?'disabled':''}`))}`;
+    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock((reading>=0?button('■ Dừng','stop','primary stop','id="speech"'):button(heard?'▶ Đọc lại':'▶ Đọc toàn bộ','speak',heard?'':'primary',`id="speech" ${voiceReady===false?'disabled':''}`))+(consult&&consult.hasRoom()?button('➜ Gửi cho bác sĩ','send-doctor','primary'):'')+button('Kết thúc phiên','finish',heard&&reading<0?'primary':''))}`;
   },
-  'end-confirm':()=>`<section class="confirm"><h1>Kết thúc phiên này?</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button('Xóa và kết thúc','end','primary'),false)}`
+  'end-confirm':()=>`<section class="confirm"><h1>${leaving?'Về Trang chủ?':'Kết thúc phiên này?'}</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button(leaving?'Xóa và về Trang chủ':'Xóa và kết thúc','end','primary'),false)}`
 };
 function fit(box,size,min){if(!box)return;do box.style.fontSize=size+'px'; while(box.scrollHeight>box.clientHeight&&(size-=1)>=min);}
 function focusKey(){
@@ -138,6 +148,14 @@ function render(){
 }
 // Máy chủ vừa bật cần vài giây nạp giọng: hỏi lại mỗi khi mở màn cho nhân viên xem.
 function checkVoice(){fetch('/web/features.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{const was=voiceReady;voiceReady=f.offline_voice;if(page==='present'&&was!==voiceReady)render();}).catch(()=>{});}
+// Gửi danh sách cho máy bác sĩ (phiên khám). Mỗi mục: vị trí, loại triệu chứng, câu đầy đủ như màn đọc.
+async function sendDoctor(){
+  if(!consult||!consult.hasRoom())return;
+  message('Đang gửi cho bác sĩ…');
+  const list=items.slice(0,20).map(i=>({place:place(i).slice(0,120),label:(i.custom?'Mô tả của tôi':i.help?'Nhờ hỗ trợ':symptom(i).label).slice(0,120),text:sentence(i).slice(0,800)}));
+  try{await consult.send('symptoms',{items:list});message('Đã gửi cho bác sĩ.');}
+  catch(e){message(e.status===401||e.status===410?'Phiên khám đã kết thúc, chưa gửi được.':'Chưa gửi được cho bác sĩ. Hãy thử lại.');}
+}
 async function speak(){
   stopSpeech();const epoch=speechEpoch;const lines=items.map(sentence);request=new AbortController();const signal=request.signal;
   const show=n=>{reading=n;if(n>=0)listPage=Math.floor(n/pageSize());render();};
@@ -151,7 +169,7 @@ async function speak(){
       await new Promise((resolve,reject)=>{audio.onended=resolve;audio.onerror=()=>reject(Error('Không phát được âm thanh.'));signal.addEventListener('abort',resolve,{once:true});audio.play().catch(()=>reject(Error('Trình duyệt chưa cho phát tiếng. Bấm Đọc toàn bộ để thử lại.')));});
       if(epoch!==speechEpoch)return;URL.revokeObjectURL(objectURL);objectURL=null;audio=null;
     }
-    if(epoch===speechEpoch){show(-1);message('Đã đọc xong. Bạn có thể đọc lại.');}
+    if(epoch===speechEpoch){heard=true;show(-1);message('Đã đọc xong. Bạn có thể đọc lại hoặc kết thúc phiên.');}
   }catch(e){if(epoch===speechEpoch&&e.name!=='AbortError'){stopSpeech();render();message(e.message+' Chữ vẫn hiển thị.');}}
 }
 app.addEventListener('input',e=>{if(e.target.id==='custom'){draft.custom=e.target.value;app.querySelector('[data-action=custom-review]').disabled=!draft.custom.trim();}});
@@ -172,6 +190,7 @@ app.addEventListener('click',e=>{
   case 'back':return goBack();
   case 'begin':return begin();
   case 'end':return end();
+  case 'finish':return finish();
   case 'front':case 'back-view':view=d.action==='front'?'front':'back';return render();
   case 'unzoom':zoom='';return render();
   case 'region':showRegion(draft);return navigate('region');
@@ -184,12 +203,13 @@ app.addEventListener('click',e=>{
   case 'list-next':case 'list-prev':listPage+=d.action==='list-next'?1:-1;return render();
   case 'present':listPage=0;checkVoice();return navigate('present');
   case 'speak':return speak();
+  case 'send-doctor':return sendDoctor();
   case 'stop':stopSpeech(true);return render();
   default:if(screens[d.action])navigate(d.action);
  }
 });
-document.querySelector('#end').onclick=confirmEnd;
-document.querySelector('#brand').onclick=e=>{e.preventDefault();if(page!=='home')confirmEnd();};
+document.querySelector('#end').onclick=finish;
+document.querySelector('#brand').onclick=e=>{e.preventDefault();if(page!=='home')confirmEnd(true);};
 window.addEventListener('popstate',()=>goBack());
 window.addEventListener('resize',()=>{if(['list','present','review'].includes(page))render();});
 window.addEventListener('pagehide',()=>{stopSpeech();items=[];draft={};});

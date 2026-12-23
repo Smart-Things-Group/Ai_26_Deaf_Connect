@@ -12,7 +12,7 @@ CLEAR = {
     "Máu đang chảy, cần đi cấp cứu": "K06 K03", "Thầy thuốc giúp tôi": "K07 K02 K01",
 }
 UNSAFE = ("Bụng tôi không đau", "Bụng bạn đau", "Bụng con tôi đau", "Bụng tôi hết đau", "Bụng tôi đau không", "Bụng tôi đau quá",
-          "Tôi bị nôn ra máu", "Tôi ho ra máu", "Tôi đi ngoài ra máu", "Tôi bị chảy máu cam", "Tôi bị bệnh tim", "Tôi thở bình thường",
+          "Tôi bị nôn ra máu", "Tôi ho ra máu", "Tôi đi ngoài ra máu", "Tôi bị chảy máu cam", "Tôi bị bệnh gan", "Tôi thở bình thường",
           "Tôi buồn nôn", "Tôi đau dạ dày", "Tôi bị đau mắt đỏ", "Phòng cấp cứu", "Tôi đau bụng dưới", "Mắt tôi mờ",
           "Tôi nghẹt mũi", "Tôi không cần hỗ trợ", "Gọi điện thoại chưa", "Tôi hết đau ở bụng", "Tôi đau mắt trái")
 
