@@ -114,6 +114,17 @@ class RoomTest(unittest.TestCase):
         self.err(401, "invalid_token", rooms.post, "bogus", "message", "x9", {"text": "a", "mode": "text"})
         self.assertGreater(rooms.post(pat, "symptoms", "x10", {"items": items[:20]}), 0)
 
+    def test_patient_quick_phrase(self):
+        # 23-12: bệnh nhân chọn câu nhanh -> bác sĩ thấy và nghe; chỉ máy tính bảng gửi được.
+        rooms, _, doc, pat = self.opened()
+        seq = rooms.post(pat, "phrase", "q1", {"text": " Tôi cần đi vệ sinh. ", "extra": 1})
+        event = rooms.events(doc, seq - 1, wait_s=0)["events"][-1]
+        self.assertEqual((event["kind"], event["from"], event["text"]), ("phrase", "patient", "Tôi cần đi vệ sinh."))
+        self.assertNotIn("extra", event)
+        self.err(403, "wrong_role", rooms.post, doc, "phrase", "q2", {"text": "Xin chào"})
+        self.err(400, "invalid_text", rooms.post, pat, "phrase", "q3", {"text": "  "})
+        self.err(400, "invalid_text", rooms.post, pat, "phrase", "q4", {"text": "x" * 501})
+
     def test_status_dedup(self):
         rooms, _, doc, pat = self.opened()
         body = {"activity": "signing", "camera": "on"}

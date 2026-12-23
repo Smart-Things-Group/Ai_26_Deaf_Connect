@@ -336,6 +336,37 @@ async function patientHidesFpsAndShowsOneFootLine() {
   assert.ok(/\.role-patient \.sign-panel \.foot\s*\{[^}]*display:\s*none/.test(css), "ẩn chân trang lỗi trùng ở màn bệnh nhân");
 }
 
+// 23-12 (yêu cầu chủ dự án): bệnh nhân không cần ký vẫn nói được với bác sĩ bằng Câu nhanh; chọn câu là gửi ngay,
+// bảng đóng lại và báo "Đã gửi cho bác sĩ". Máy bác sĩ đọc câu thành tiếng (doctor_page.test.js).
+async function quickPhraseSendsToDoctor() {
+  const app = run({ pathname: "/patient/", patient: true });
+  await wait(150);
+  assert.strictEqual(app.get("quick-sheet").hidden, true);
+  app.get("open-quick").dispatch("click");
+  assert.strictEqual(app.get("quick-sheet").hidden, false, "mở bảng câu nhanh");
+  const buttons = app.get("quick-list").children.filter((c) => c.className === "quick-phrase");
+  assert.ok(buttons.length >= 8, "đủ câu nhanh: " + buttons.length);
+  const pick = buttons.find((b) => b.textContent === "Tôi cần đi vệ sinh.");
+  assert.ok(pick, "có câu Tôi cần đi vệ sinh.");
+  pick.dispatch("click");
+  await wait(80);
+  assert.deepStrictEqual(kinds(app.consult.posts, "phrase").map((p) => p.text), ["Tôi cần đi vệ sinh."]);
+  assert.strictEqual(app.get("quick-sheet").hidden, true, "gửi xong thì đóng bảng");
+  assert.strictEqual(app.get("patient-toast").hidden, false);
+  assert.ok(app.get("patient-toast").textContent.indexOf("Đã gửi cho bác sĩ") >= 0, app.get("patient-toast").textContent);
+  app.get("open-quick").dispatch("click");
+  app.get("quick-close").dispatch("click");
+  assert.strictEqual(app.get("quick-sheet").hidden, true, "nút Đóng");
+  app.window.DeafConnectSign.stop();
+}
+
+// Lỗi phiên camera (401) trên màn bệnh nhân: không nói "mã kết nối" (dễ lẫn với mã ghép đôi).
+async function patientCameraErrorDoesNotMentionCode() {
+  const src = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+  const line = src.split("\n").find((l) => l.indexOf("err.status === 401") >= 0 && l.indexOf("setConn") >= 0) || "";
+  assert.ok(/ROLE === "patient"/.test(line) && line.indexOf("Camera chưa vào được máy nhận diện") >= 0, line);
+}
+
 (async () => {
   await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
   await patientHidesFpsAndShowsOneFootLine();
@@ -349,6 +380,8 @@ async function patientHidesFpsAndShowsOneFootLine() {
   await sentenceForwardedOnceAsSignAndConfirmSendsStatus();
   await roomClosedStopsCameraAndClearsScreen();
   await oldMessageAfterReloadIsNotAutoPlayed();
+  await quickPhraseSendsToDoctor();
+  await patientCameraErrorDoesNotMentionCode();
   console.log("PASS web_patient_role");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

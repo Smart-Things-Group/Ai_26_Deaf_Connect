@@ -363,7 +363,7 @@ async function loop(id) {
       setConn("Đã kết nối", "ok");
     } catch (err) {
       if (id !== loopToken) break;
-      if (err.status === 401) { setConn("Sai mã kết nối", "bad"); showProblem("Chưa kết nối", "Mã kết nối không đúng."); }
+      if (err.status === 401) { setConn("Sai mã kết nối", "bad"); showProblem("Chưa kết nối", ROLE === "patient" ? "Camera chưa vào được máy nhận diện. Đang thử lại…" : "Mã kết nối không đúng."); }
       else if (err.status === 423) {
         setConn("Thiết bị khác đang dùng · thử lại", "bad");
         showProblem("Máy nhận diện đang bận", "Thiết bị khác đang dùng. Đang thử lại…");

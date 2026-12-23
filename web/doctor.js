@@ -1,7 +1,8 @@
 // Trang bác sĩ của phiên khám (/doctor/, 22-12-2026).
 // Bác sĩ gõ chữ hoặc dùng Mic -> Gửi (chữ lớn + avatar ký phần ký được trên máy tính bảng) hoặc Chỉ gửi chữ.
 // Dòng thời gian đọc như biên bản: mỗi mục có giờ, chữ dành cho bác sĩ (23-12).
-// Câu bệnh nhân ký tới ngay (chưa xác nhận) và được đọc ở máy này; triệu chứng bệnh nhân chọn hiện thành danh sách.
+// Mọi thứ bệnh nhân gửi đều có tiếng ở máy này (23-12): câu ký (tới ngay, "chưa xác nhận"), câu nhanh, triệu chứng,
+// phản hồi Đã hiểu / Chưa hiểu / Xin ký lại. Mỗi sự kiện đọc một lần; nút Âm thanh tắt việc tự đọc.
 // Không hiện điểm nhận diện, không nói về AI sửa câu (chỉ đạo 07-12).
 (function () {
 "use strict";
@@ -24,6 +25,8 @@ var MAX_TEXT = 500;
 var messages = {}, signs = {}, spokenSeqs = new Set(), joined = false, peers = {}, status = null;
 var phrases = [], previewTimer = null, previewTurn = 0, mic = null, recognition = null, features = {};
 var speechQueue = Promise.resolve();
+var soundOn = true;
+try { soundOn = sessionStorage.getItem("dcv_doctor_sound") !== "off"; } catch (e) { /* bỏ qua */ }
 
 var client = C.createClient({
   role: "doctor", storage: sessionStorage,
@@ -37,6 +40,7 @@ function showStart(note) {
   $("room-screen").hidden = true;
   $("end-room").hidden = true;
   $("release-patient").hidden = true;
+  $("sound-toggle").hidden = true;
   $("pair-code").hidden = true;
   $("room-started").textContent = "";
   $("start-note").textContent = note || "";
@@ -50,11 +54,13 @@ function showRoom() {
   $("room-screen").hidden = false;
   $("end-room").hidden = false;
   $("release-patient").hidden = false;
+  $("sound-toggle").hidden = false;
   if (!phrases.length) loadPhrases();
   renderStatus();
 }
 function clearTimeline() {
   $("timeline").innerHTML = "";
+  $("timeline-empty").hidden = false;
   $("room-started").textContent = "";
   messages = {}; signs = {}; joined = false; status = null;
 }
@@ -124,6 +130,7 @@ function handleEvents(events, info) {
 }
 function add(item, event) {
   item.insertBefore(el("time", "time", clock(event && event.age_ms)), item.children[0] || null);
+  $("timeline-empty").hidden = true;
   $("timeline").appendChild(item);
   if (item.scrollIntoView) item.scrollIntoView({ block: "end" });
   return item;
@@ -146,11 +153,24 @@ function apply(event, fresh) {
     case "status": status = event; break;
     case "message": addMessage(event); break;
     case "avatar": updateAvatar(event); break;
-    case "ack": updateAck(event); break;
+    case "ack": updateAck(event, fresh); break;
     case "sign": addSign(event, fresh); break;
     case "sign_status": updateSign(event, fresh); break;
-    case "symptoms": addSymptoms(event); break;
+    case "symptoms": addSymptoms(event, fresh); break;
+    case "phrase": addPhrase(event, fresh); break;
   }
+}
+// Tự đọc một sự kiện mới đúng một lần (tải lại trang hay đọc lại nhật ký không đọc lại).
+function autoSpeak(seq, text, fresh) {
+  if (!fresh || spokenSeqs.has(seq)) return;
+  spokenSeqs.add(seq);
+  if (soundOn) speak(text);
+}
+function speakButton(label, text) {
+  var button = el("button", "speak", label);
+  button.type = "button";
+  button.addEventListener("click", function () { speak(typeof text === "function" ? text() : text); });
+  return button;
 }
 function addMessage(event) {
   var view = C.messageView(event);
@@ -174,22 +194,29 @@ function updateAvatar(event) {
     : event.state === "done" ? "Đã ký xong trên máy tính bảng" : "Máy tính bảng không ký được · bệnh nhân đọc chữ";
 }
 var ACK = { understood: "Bệnh nhân: Đã hiểu", not_understood: "Bệnh nhân: Chưa hiểu", replay: "Bệnh nhân: Xin ký lại" };
-function updateAck(event) {
+var ACK_SAY = { understood: "Bệnh nhân đã hiểu.", not_understood: "Bệnh nhân chưa hiểu.", replay: "Bệnh nhân xin ký lại." };
+function updateAck(event, fresh) {
   var m = messages[event.message];
   if (m) { m.ack.textContent = ACK[event.value] || ""; m.ack.className = "ack " + event.value; }
+  if (ACK_SAY[event.value]) autoSpeak(event.seq, ACK_SAY[event.value], fresh);
 }
 function addSign(event, fresh) {
   var item = el("li", "event patient");
   item.appendChild(el("span", "who", "Bệnh nhân ký"));
   var text = item.appendChild(el("p", "text", event.text));
   var label = item.appendChild(el("small", "label unconfirmed", "chưa xác nhận"));
-  var again = el("button", "speak", "Đọc lại");
-  again.type = "button";
-  again.addEventListener("click", function () { speak(text.textContent); });
-  item.appendChild(again);
+  item.appendChild(speakButton("Đọc lại", function () { return text.textContent; }));
   signs[event.seq] = { item: item, text: text, label: label };
   add(item, event);
-  if (fresh && !spokenSeqs.has(event.seq)) { spokenSeqs.add(event.seq); speak(event.text); }
+  autoSpeak(event.seq, event.text, fresh);
+}
+function addPhrase(event, fresh) {
+  var item = el("li", "event patient phrase");
+  item.appendChild(el("span", "who", "Bệnh nhân chọn câu nhanh"));
+  item.appendChild(el("p", "text", event.text));
+  item.appendChild(speakButton("Đọc lại", event.text));
+  add(item, event);
+  autoSpeak(event.seq, event.text, fresh);
 }
 function updateSign(event, fresh) {
   var s = signs[event.sign];
@@ -197,10 +224,10 @@ function updateSign(event, fresh) {
   if (event.value === "confirmed") { s.label.textContent = "đã xác nhận"; s.label.className = "label confirmed"; }
   else if (event.value === "edited") {
     s.label.textContent = "đã sửa: " + event.text; s.label.className = "label edited";
-    if (fresh && !spokenSeqs.has(event.seq)) { spokenSeqs.add(event.seq); speak(event.text); }
+    autoSpeak(event.seq, event.text, fresh);
   } else { s.label.textContent = "bệnh nhân đã bỏ câu này"; s.label.className = "label discarded"; s.item.classList.add("discarded"); }
 }
-function addSymptoms(event) {
+function addSymptoms(event, fresh) {
   var item = el("li", "event symptoms");
   item.appendChild(el("span", "who", "Triệu chứng bệnh nhân chọn"));
   var list = item.appendChild(el("ul", "symptom-list"));
@@ -209,12 +236,10 @@ function addSymptoms(event) {
     var head = [s.place, s.label].filter(function (x) { return x; }).join(" · ");
     if (head) row.appendChild(el("b", "", head));
     row.appendChild(el("span", "", s.text));
-    var play = el("button", "speak", "Đọc");
-    play.type = "button";
-    play.addEventListener("click", function () { speak(s.text); });
-    row.appendChild(play);
+    row.appendChild(speakButton("Đọc", s.text));
   });
   add(item, event);
+  autoSpeak(event.seq, (event.items || []).map(function (s) { return s.text; }).join(" "), fresh);
 }
 
 // ---------- đọc câu bệnh nhân ----------
@@ -253,7 +278,7 @@ function speak(text) {
       })
       .then(playBlob)
       .catch(function () {
-        if (!browserSpeak(text)) setComposerStatus("Máy này chưa phát được tiếng (chỉ dùng giọng trên máy); hãy đọc câu trên màn hình.");
+        if (!browserSpeak(text)) setComposerStatus("Chưa phát được tiếng trên máy này. Hãy đọc câu trên màn hình.");
       });
   });
 }
@@ -311,6 +336,7 @@ async function send(mode) {
     $("hint").hidden = true;
     $("message-count").textContent = "0 / " + MAX_TEXT;
     setComposerStatus("");
+    $("message-text").focus();
   } catch (e) {
     setComposerStatus("Chưa gửi được (" + (e.code || "mất kết nối") + "). Câu vẫn còn trong ô nhập.");
   } finally {
@@ -381,11 +407,34 @@ function renderPhrases() {
     if (p.stage !== stage) { stage = p.stage; box.appendChild(el("h3", "stage", stage)); }
     var button = el("button", "phrase", p.say);
     button.type = "button";
-    button.addEventListener("click", function () { $("message-text").value = p.say; onText(); $("message-text").focus(); });
+    button.addEventListener("click", function () { choosePhrase(p.say); });
     box.appendChild(button);
   });
 }
+// Câu có chỗ cần điền ([tên], [số]…): chọn sẵn chỗ đó để bác sĩ gõ đè ngay.
+function choosePhrase(say) {
+  var box = $("message-text");
+  box.value = say;
+  onText();
+  box.focus();
+  var start = say.indexOf("["), end = say.indexOf("]", start);
+  if (start >= 0 && end > start && box.setSelectionRange) box.setSelectionRange(start, end + 1);
+}
 $("phrase-filter").addEventListener("input", renderPhrases);
+
+// ---------- âm thanh ----------
+function renderSound() {
+  $("sound-toggle").textContent = "Âm thanh: " + (soundOn ? "Bật" : "Tắt");
+  $("sound-toggle").setAttribute("aria-pressed", soundOn ? "true" : "false");
+  $("sound-toggle").className = "sound" + (soundOn ? "" : " off");
+}
+$("sound-toggle").addEventListener("click", function () {
+  soundOn = !soundOn;
+  try { sessionStorage.setItem("dcv_doctor_sound", soundOn ? "on" : "off"); } catch (e) { /* bỏ qua */ }
+  if (soundOn) unlockSpeech();
+  renderSound();
+});
+renderSound();
 
 fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.json(); })
   .then(function (f) { features = f || {}; }, function () { features = {}; });

@@ -1,6 +1,7 @@
 // Giao diện iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026).
 // Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Xác nhận / Sửa / Bỏ.
 // Câu bác sĩ hiện chữ lớn; avatar ký phần ký được (câu phủ định, số, mức độ chỉ hiện chữ). Avatar ký thì camera tạm dừng.
+// Câu nhanh (23-12): bệnh nhân không cần ký vẫn nói được với bác sĩ; máy bác sĩ đọc câu thành tiếng.
 (function () {
 "use strict";
 if (!document.body || !document.body.classList.contains("role-patient")) return;
@@ -56,6 +57,8 @@ function leaveRoom() {
   $("ack-row").hidden = true;
   $("doctor-offline").hidden = true;
   $("edit-dialog").hidden = true;
+  $("quick-sheet").hidden = true;
+  $("patient-toast").hidden = true;
   renderReview();
   showWaiting("");
 }
@@ -256,6 +259,50 @@ function updateCropGuide() {
 }
 setInterval(updateCropGuide, 1000);
 
+// ---------- câu nhanh ----------
+// Câu mẫu giao tiếp chung, chưa được chuyên gia y tế / người Điếc duyệt (ghi trong README).
+var QUICK = [
+  ["Trả lời", ["Có.", "Không.", "Tôi không chắc."]],
+  ["Giao tiếp", ["Tôi chưa hiểu, vui lòng viết lại.", "Vui lòng nói chậm hơn.", "Vui lòng chờ tôi một chút.",
+                 "Tôi cần phiên dịch viên ngôn ngữ ký hiệu."]],
+  ["Nhu cầu", ["Tôi đang bị đau.", "Tôi cần đi vệ sinh.", "Tôi muốn uống nước.", "Tôi muốn người nhà vào cùng.",
+               "Tôi bị dị ứng thuốc."]],
+  ["Kết thúc", ["Tôi đã hiểu, cảm ơn bác sĩ."]]
+];
+var toastTimer = null;
+function toast(text) {
+  $("patient-toast").textContent = text;
+  $("patient-toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { $("patient-toast").hidden = true; }, 5500);
+}
+function renderQuick() {
+  var list = $("quick-list");
+  list.innerHTML = "";
+  QUICK.forEach(function (group) {
+    var head = document.createElement("h3");
+    head.className = "quick-group";
+    head.textContent = group[0];
+    list.appendChild(head);
+    group[1].forEach(function (text) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "quick-phrase";
+      button.textContent = text;
+      button.addEventListener("click", function () { sendQuick(text); });
+      list.appendChild(button);
+    });
+  });
+}
+function sendQuick(text) {
+  $("quick-sheet").hidden = true;
+  send("phrase", { text: text }).then(function (seq) {
+    toast(typeof seq === "number" ? "Đã gửi cho bác sĩ: " + text : "Chưa gửi được. Kiểm tra kết nối rồi chọn lại.");
+  });
+}
+$("open-quick").addEventListener("click", function () { renderQuick(); $("quick-sheet").hidden = false; });
+$("quick-close").addEventListener("click", function () { $("quick-sheet").hidden = true; });
+
 $("open-symptoms").addEventListener("click", function () {
   try { sessionStorage.setItem("dcv_role", "patient"); } catch (e) { /* bỏ qua */ }
   send("status", { activity: "symptoms", camera: "off" }).then(function () { location.href = "/web/symptom.html"; });
@@ -269,6 +316,8 @@ $("pair-form").addEventListener("submit", function (event) {
   client.claim(code);
 });
 
+$("quick-sheet").hidden = true;
+$("patient-toast").hidden = true;
 showWaiting("");
 client.claim();
 })();

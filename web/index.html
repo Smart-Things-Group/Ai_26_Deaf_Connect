@@ -216,7 +216,11 @@ window.addEventListener("unhandledrejection", function (e) {
           <button id="sign-discard" type="button">✗ Bỏ</button>
         </div>
       </div>
-      <button id="open-symptoms" class="android-button" type="button">Chọn triệu chứng</button>
+      <div class="patient-actions">
+        <button id="open-quick" class="android-button quiet-action" type="button">Câu nhanh</button>
+        <button id="open-symptoms" class="android-button" type="button">Chọn triệu chứng</button>
+      </div>
+      <p id="patient-toast" class="patient-toast" role="status" hidden></p>
     </section>
   </div>
 </div>
@@ -236,6 +240,17 @@ window.addEventListener("unhandledrejection", function (e) {
     <p id="patient-waiting-note" class="patient-waiting-note" role="status"></p>
   </div>
 </main>
+
+<!-- Câu nhanh của bệnh nhân (23-12): chọn câu là gửi ngay cho bác sĩ, máy bác sĩ đọc thành tiếng. -->
+<div id="quick-sheet" class="dialog-backdrop" hidden>
+  <div class="dialog quick-dialog" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+    <div class="quick-head">
+      <h2 id="quick-title">Câu nhanh · chạm để gửi bác sĩ</h2>
+      <button id="quick-close" class="quick-close" type="button">Đóng</button>
+    </div>
+    <div id="quick-list" class="quick-list"></div>
+  </div>
+</div>
 
 <!-- Sửa câu ký hiệu: hộp thoại như AlertDialog của app Android; chỉ Lưu mới đổi câu đang chờ. -->
 <div id="edit-dialog" class="dialog-backdrop" hidden>

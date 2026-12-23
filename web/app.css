@@ -423,7 +423,8 @@ button:active { transform: translateY(1px); }
 .role-patient .doctor-card { grid-area: doctor; }
 .role-patient .sign-panel { grid-area: sign; gap: 4px; min-width: 0; max-width: none; }
 .role-patient .patient-review { grid-area: review; }
-.role-patient #open-symptoms { grid-area: symptoms; margin: 0; }
+.role-patient .patient-actions { grid-area: symptoms; display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.role-patient .patient-actions .android-button { margin: 0; }
 .role-patient .sign-panel .status { font-size: 15px; margin: 0; }
 .role-patient .sign-panel .sentence { font-size: 24px; min-height: 0; margin: 0; }
 .role-patient .sign-panel .translate { margin: 0; padding: 8px 12px; }
@@ -452,7 +453,19 @@ button:active { transform: translateY(1px); }
 .ack-row button { flex: 1; min-height: 56px; border: 1px solid #c5dcd5; border-radius: 12px; background: white; color: var(--accent); font-size: 18px; font-weight: 700; }
 .ack-row button.chosen { background: var(--accent); color: white; }
 .patient-review-text { font-size: 24px; font-weight: 700; }
-.role-patient #open-symptoms { min-height: 58px; font-size: 19px; }
+.role-patient .patient-actions .android-button { min-height: 58px; font-size: 19px; }
+.role-patient .quiet-action { background: white; color: var(--accent); border: 2px solid var(--accent); }
+/* Báo đã gửi (câu nhanh): nổi phía trên hai nút cuối, tự ẩn. */
+.patient-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 9; max-width: min(92vw, 640px); margin: 0;
+  background: #19363b; color: white; border-radius: 14px; padding: 12px 18px; font-size: 17px; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
+.quick-dialog { width: min(680px, 100%); max-height: 86vh; overflow: auto; display: grid; gap: 10px; }
+.quick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick-head h2 { margin: 0; font-size: 20px; }
+.quick-close { min-height: 48px; padding: 0 18px; border: 1px solid #c5dcd5; border-radius: 12px; background: white; color: var(--accent); font: inherit; font-weight: 700; }
+.quick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.quick-group { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.quick-phrase { min-height: 60px; padding: 10px 14px; text-align: left; font: inherit; font-size: 19px; font-weight: 650; color: var(--ink); background: #eef7f4; border: 1px solid #d5e6e0; border-radius: 12px; }
+.quick-phrase:active { background: var(--accent); color: white; }
 .patient-waiting { display: grid; place-items: center; text-align: center; }
 .patient-waiting-box { max-width: 560px; padding: 24px; display: grid; gap: 14px; }
 .patient-waiting h1 { font-size: 34px; }
@@ -478,7 +491,8 @@ button:active { transform: translateY(1px); }
   .role-patient .doctor-text.empty { font-size: 17px; }
   .role-patient .ack-row { gap: 6px; }
   .role-patient .ack-row button { min-height: 48px; font-size: 15px; padding: 0 4px; }
-  .role-patient #open-symptoms { min-height: 50px; font-size: 17px; }
+  .role-patient .patient-actions .android-button { min-height: 50px; font-size: 16px; }
+  .quick-phrase { font-size: 17px; min-height: 52px; }
   .role-patient .sign-panel .sentence { font-size: 20px; }
   .role-patient .patient-review-text { font-size: 20px; }
   .role-patient .avatar-note { font-size: 13px; }

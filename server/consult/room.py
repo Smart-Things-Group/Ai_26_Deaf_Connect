@@ -30,7 +30,7 @@ MAX_WRONG = 5
 LOCK_S = 30.0
 ROLE_KINDS = {
     "doctor": {"message"},
-    "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status"},
+    "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status", "phrase"},   # phrase: Câu nhanh (23-12)
 }
 
 
@@ -100,6 +100,8 @@ def _payload(kind, body):
                                "text": _text(i.get("text"), "items", MAX_ITEM_TEXT)} for i in items]}
         except RoomError:
             raise _bad("items")
+    if kind == "phrase":
+        return {"text": _text(body.get("text"))}
     if kind == "status":
         return {"activity": _choice(body.get("activity"), "activity", ("idle", "signing", "watching", "symptoms")),
                 "camera": _choice(body.get("camera"), "camera", ("on", "off", "paused", "error"))}

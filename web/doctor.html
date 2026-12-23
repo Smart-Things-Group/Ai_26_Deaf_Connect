@@ -17,16 +17,24 @@
   </div>
   <p id="pair-code" class="pair-code" hidden>Mã ghép đôi <b id="pair-code-value"></b></p>
   <div class="top-actions">
+    <button id="sound-toggle" class="sound" type="button" aria-pressed="true" hidden>Âm thanh: Bật</button>
     <button id="release-patient" class="quiet" type="button" hidden>Đổi máy tính bảng</button>
     <button id="end-room" class="danger" type="button" hidden>Kết thúc phiên</button>
   </div>
 </header>
 
 <main id="start-screen" class="start">
-  <h1>Phiên khám với người bệnh Điếc</h1>
-  <p>Bấm Mở phiên khám, rồi trên máy tính bảng của bệnh nhân mở địa chỉ <b>/patient/</b> của máy này và nhập mã 4 số hiện ở đầu trang này.</p>
-  <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
-  <p id="start-note" class="note" role="status"></p>
+  <div class="start-card">
+    <h1>Phiên khám với người bệnh Điếc</h1>
+    <ol class="steps">
+      <li><b>Mở phiên khám</b> trên máy này.</li>
+      <li>Trên máy tính bảng của bệnh nhân, mở <b>/patient/</b> của Jetson.</li>
+      <li>Bệnh nhân nhập <b>mã 4 số</b> hiện ở đầu trang này.</li>
+    </ol>
+    <p class="start-how">Bạn nói bằng Mic hoặc gõ chữ; bệnh nhân đọc chữ và xem avatar ký. Bệnh nhân ký hiệu, chọn câu nhanh hoặc triệu chứng; máy này hiện chữ và đọc thành tiếng.</p>
+    <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
+    <p id="start-note" class="note" role="status"></p>
+  </div>
 </main>
 
 <div id="takeover-dialog" class="dialog-backdrop" hidden>
@@ -43,6 +51,7 @@
 <main id="room-screen" class="room" hidden>
   <section class="col timeline-col" aria-label="Diễn biến phiên khám">
     <h2>Diễn biến</h2>
+    <p id="timeline-empty" class="timeline-empty">Chưa có nội dung. Câu bạn gửi, câu bệnh nhân ký, câu nhanh và triệu chứng bệnh nhân chọn sẽ hiện ở đây theo thứ tự thời gian.</p>
     <ol id="timeline" class="timeline" aria-live="polite"></ol>
   </section>
 
@@ -50,7 +59,7 @@
   <section class="col composer-col" aria-label="Nói với bệnh nhân">
     <h2>Nói với bệnh nhân</h2>
     <textarea id="message-text" maxlength="500" placeholder="Nhập câu, chọn câu khám nhanh, hoặc bấm Mic…"></textarea>
-    <p id="message-count" class="count">0 / 500</p>
+    <p class="count"><span class="shortcut">Ctrl + Enter: Gửi</span><span id="message-count">0 / 500</span></p>
     <div id="preview" class="preview"></div>
     <p id="hint" class="hint" hidden></p>
     <div class="actions">
