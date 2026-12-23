@@ -39,7 +39,7 @@ function makeElement(id) {
 }
 
 function run(opts) {
-  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [] };
+  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [] };
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const storage = Object.assign({}, opts.saved || {});
@@ -63,7 +63,7 @@ function run(opts) {
     return { ok: true, status: 200, json: async () => s };
   };
   const ctx = {
-    Audio: function () { this.play = () => Promise.resolve(); }, HTMLVideoElement,
+    Audio: function () { this.play = () => { setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
     URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
     location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1" },
@@ -76,6 +76,7 @@ function run(opts) {
     fetch: async (url, o) => {
       const method = (o && o.method) || "GET";
       calls.push(method + " " + String(url).split("?")[0]);
+      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
       if (String(url) === "/v1/phone-sessions") return { ok: true, status: 201, json: async () => ({ session_id: "p1", session_token: "tk" }) };
       if (String(url).indexOf("/v1/sessions/p1/") === 0) return reply();
       if (String(url).indexOf("/v1/consult/") === 0) {
@@ -367,6 +368,25 @@ async function patientCameraErrorDoesNotMentionCode() {
   assert.ok(/ROLE === "patient"/.test(line) && line.indexOf("Camera chưa vào được máy nhận diện") >= 0, line);
 }
 
+// 23-12 (chủ dự án): máy tính bảng phát tiếng những gì bệnh nhân gửi bác sĩ (giọng trên máy, /v1/voice/offline):
+// câu ký, câu nhanh, phản hồi. Mỗi thứ một lần.
+async function tabletSpeaksWhatPatientSends() {
+  const app = run({ pathname: "/patient/", patient: true });
+  const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Đau bụng"], age_ms: 5 };
+  app.push(state([sentence]));
+  app.push(state([sentence]));
+  app.consult.views.push({ room: "r1", seq: 5, reset: false, open: true, peers: { doctor: true, patient: true },
+    events: [{ seq: 5, kind: "message", from: "doctor", age_ms: 10, text: "Bạn đau ở đâu?", mode: "text" }] });
+  await wait(500);
+  app.get("open-quick").dispatch("click");
+  app.get("quick-list").children.find((b) => b.textContent === "Tôi muốn uống nước.").dispatch("click");
+  await wait(80);
+  app.get("ack-not-understood").dispatch("click");
+  await wait(200);
+  assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng.", "Tôi muốn uống nước.", "Bệnh nhân chưa hiểu."]);
+  app.window.DeafConnectSign.stop();
+}
+
 (async () => {
   await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
   await patientHidesFpsAndShowsOneFootLine();
@@ -382,6 +402,7 @@ async function patientCameraErrorDoesNotMentionCode() {
   await oldMessageAfterReloadIsNotAutoPlayed();
   await quickPhraseSendsToDoctor();
   await patientCameraErrorDoesNotMentionCode();
+  await tabletSpeaksWhatPatientSends();
   console.log("PASS web_patient_role");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

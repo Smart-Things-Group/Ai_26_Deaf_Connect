@@ -1,7 +1,9 @@
 // Giao diện iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026).
 // Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Xác nhận / Sửa / Bỏ.
 // Câu bác sĩ hiện chữ lớn; avatar ký phần ký được (câu phủ định, số, mức độ chỉ hiện chữ). Avatar ký thì camera tạm dừng.
-// Câu nhanh (23-12): bệnh nhân không cần ký vẫn nói được với bác sĩ; máy bác sĩ đọc câu thành tiếng.
+// Câu nhanh (23-12): bệnh nhân không cần ký vẫn nói được với bác sĩ.
+// Tiếng (23-12, chủ dự án): máy tính bảng đọc to những gì bệnh nhân gửi bác sĩ (câu ký, câu sửa, câu nhanh, phản hồi)
+// bằng giọng trên Jetson (/v1/voice/offline); lỗi thì giọng trình duyệt chạy trên máy; không gửi nội dung ra Internet.
 (function () {
 "use strict";
 if (!document.body || !document.body.classList.contains("role-patient")) return;
@@ -166,6 +168,39 @@ function stopAvatar(report) {
   reportStatus();
 }
 
+// ---------- phát tiếng trên máy tính bảng ----------
+var speechQueue = Promise.resolve();
+var ACK_SAY = { understood: "Bệnh nhân đã hiểu.", not_understood: "Bệnh nhân chưa hiểu.", replay: "Bệnh nhân xin ký lại." };
+function localVoice(text) {
+  var synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return;
+  var voice = synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang) && v.localService === true; })[0];
+  if (!voice) return;
+  var u = new window.SpeechSynthesisUtterance(text);
+  u.lang = "vi-VN";
+  u.voice = voice;
+  synth.speak(u);
+}
+function playBlob(blob) {
+  return new Promise(function (resolve) {
+    var url = URL.createObjectURL(blob), audio = new Audio(url), done = false;
+    function finish() { if (done) return; done = true; URL.revokeObjectURL(url); resolve(); }
+    audio.onended = finish; audio.onerror = finish;
+    setTimeout(finish, 30000);
+    Promise.resolve(audio.play()).catch(finish);
+  });
+}
+function speak(text) {
+  if (!text) return;
+  speechQueue = speechQueue.then(function () {
+    return fetch("/v1/voice/offline", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+                                        body: JSON.stringify({ text: String(text).slice(0, 800) }) })
+      .then(function (res) { if (!res.ok) throw new Error("voice_" + res.status); return res.blob(); })
+      .then(playBlob)
+      .catch(function () { localVoice(text); });
+  });
+}
+
 // ---------- câu bệnh nhân ký ----------
 sign.onSentence(function (said) {
   if (!inRoom) return;
@@ -173,6 +208,7 @@ sign.onSentence(function (said) {
   if (!text) return;
   var words = (said.words || []).slice(0, 16).map(function (w) { return String(w).slice(0, 40); })
     .filter(function (w) { return w; });
+  speak(text);
   send("sign", { ref: String(said.id).slice(0, 64), text: text, words: words }).then(function (seq) {
     if (typeof seq === "number") { review = { seq: seq, text: text }; renderReview(); }
   });
@@ -186,6 +222,7 @@ function finishReview(value, text) {
   var body = { sign: review.seq, value: value };
   if (text) body.text = text;
   review = null; renderReview();
+  if (value === "edited") speak(text);
   send("sign_status", body);
 }
 $("sign-confirm").addEventListener("click", function () { finishReview("confirmed"); });
@@ -213,6 +250,7 @@ function ack(value, button) {
   if (!current) return;
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
   if (button && button.classList) button.classList.add("chosen");
+  speak(ACK_SAY[value]);
   send("ack", { message: current.seq, value: value });
 }
 $("ack-understood").addEventListener("click", function () { ack("understood", this); });
@@ -296,6 +334,7 @@ function renderQuick() {
 }
 function sendQuick(text) {
   $("quick-sheet").hidden = true;
+  speak(text);
   send("phrase", { text: text }).then(function (seq) {
     toast(typeof seq === "number" ? "Đã gửi cho bác sĩ: " + text : "Chưa gửi được. Kiểm tra kết nối rồi chọn lại.");
   });

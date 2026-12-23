@@ -1,8 +1,8 @@
 // Trang bác sĩ của phiên khám (/doctor/, 22-12-2026).
 // Bác sĩ gõ chữ hoặc dùng Mic -> Gửi (chữ lớn + avatar ký phần ký được trên máy tính bảng) hoặc Chỉ gửi chữ.
 // Dòng thời gian đọc như biên bản: mỗi mục có giờ, chữ dành cho bác sĩ (23-12).
-// Mọi thứ bệnh nhân gửi đều có tiếng ở máy này (23-12): câu ký (tới ngay, "chưa xác nhận"), câu nhanh, triệu chứng,
-// phản hồi Đã hiểu / Chưa hiểu / Xin ký lại. Mỗi sự kiện đọc một lần; nút Âm thanh tắt việc tự đọc.
+// Câu ký (tới ngay, "chưa xác nhận"), câu nhanh, triệu chứng, phản hồi của bệnh nhân hiện ở đây. Tiếng phát ở máy tính
+// bảng; máy này chỉ tự đọc khi bác sĩ bật Âm thanh (mặc định tắt, 23-12). Mỗi sự kiện đọc một lần; Đọc lại luôn dùng được.
 // Không hiện điểm nhận diện, không nói về AI sửa câu (chỉ đạo 07-12).
 (function () {
 "use strict";
@@ -25,8 +25,9 @@ var MAX_TEXT = 500;
 var messages = {}, signs = {}, spokenSeqs = new Set(), joined = false, peers = {}, status = null;
 var phrases = [], previewTimer = null, previewTurn = 0, mic = null, recognition = null, features = {};
 var speechQueue = Promise.resolve();
-var soundOn = true;
-try { soundOn = sessionStorage.getItem("dcv_doctor_sound") !== "off"; } catch (e) { /* bỏ qua */ }
+// 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần (giữ trong tab).
+var soundOn = false;
+try { soundOn = sessionStorage.getItem("dcv_doctor_sound") === "on"; } catch (e) { /* bỏ qua */ }
 
 var client = C.createClient({
   role: "doctor", storage: sessionStorage,

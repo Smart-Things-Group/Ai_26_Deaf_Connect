@@ -18,7 +18,7 @@ async function open(session, search) {
   const app = { innerHTML: "", dataset: {}, scrollTop: 0, focus() {}, contains: () => false, querySelector: () => null,
     addEventListener(type, fn) { if (type === "click") app.click = fn; } };
   const end = { hidden: true }, brand = {}, status = { textContent: "" };
-  const posts = [], replaced = [];
+  const posts = [], replaced = [], voice = [];
   Object.assign(globalThis, {
     document: { querySelector: (q) => ({ "#app": app, "#end": end, "#brand": brand, "#status": status })[q], activeElement: null },
     location: { search: search || "", hash: "", replace: (u) => replaced.push(u) },
@@ -31,12 +31,13 @@ async function open(session, search) {
       if (url === "/web/symptom_catalog.json") return ok(CATALOG);
       if (url === "/web/features.json") return ok({ offline_voice: true });
       if (url === "/v1/consult/events") { posts.push({ body: JSON.parse(o.body), headers: o.headers }); return ok({ seq: 9 }); }
+      if (url === "/v1/voice/offline") { voice.push(JSON.parse(o.body).text); return { ok: false, status: 503, json: async () => ({}) }; }
       return { ok: false, status: 404, json: async () => ({}) };
     },
   });
   await import(pathToFileURL(path.join(WEB, "symptom.js")).href + "?load=" + (++loads));
   const click = (dataset) => app.click({ target: { closest: () => ({ dataset }) } });
-  return { app, status, posts, replaced, brand, click };
+  return { app, status, posts, replaced, brand, click, voice };
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Thêm một triệu chứng: Ngực · đau, rồi mở màn cho nhân viên xem.
@@ -75,7 +76,9 @@ const ROOM = { dcv_role: "patient", dcv_consult_patient: JSON.stringify({ room: 
   const region = CATALOG.regions.find((r) => r.id === "chest"), pain = region.symptoms.find((s) => s.id === "pain");
   assert.deepStrictEqual(sent.body.items.map((i) => [i.place, i.label]), [[region.label, pain.label]]);
   assert.ok(sent.body.items[0].text.length > 5, "kèm câu mô tả đầy đủ");
-  assert.strictEqual(page.status.textContent, "Đã gửi cho bác sĩ.");
+  assert.ok(page.status.textContent.indexOf("Đã gửi cho bác sĩ.") === 0, page.status.textContent);
+  // 23-12: máy tính bảng đọc to triệu chứng vừa gửi (bác sĩ nghe từ máy tính bảng).
+  assert.deepStrictEqual(page.voice, [sent.body.items[0].text], "đọc to câu vừa gửi");
 
   // Về: trang bệnh nhân quay lại /patient/ (vẫn trong phiên); trang thường giữ địa chỉ cũ.
   page.brand.onclick({ preventDefault() {} });

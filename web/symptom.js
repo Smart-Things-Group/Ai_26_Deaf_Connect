@@ -153,13 +153,14 @@ async function sendDoctor(){
   if(!consult||!consult.hasRoom())return;
   message('Đang gửi cho bác sĩ…');
   const list=items.slice(0,20).map(i=>({place:place(i).slice(0,120),label:(i.custom?'Mô tả của tôi':i.help?'Nhờ hỗ trợ':symptom(i).label).slice(0,120),text:sentence(i).slice(0,800)}));
-  try{await consult.send('symptoms',{items:list});message('Đã gửi cho bác sĩ.');}
+  // 23-12 (chủ dự án): máy tính bảng đọc to triệu chứng vừa gửi để bác sĩ nghe.
+  try{await consult.send('symptoms',{items:list});message('Đã gửi cho bác sĩ.');speak('Đã gửi cho bác sĩ.');}
   catch(e){message(e.status===401||e.status===410?'Phiên khám đã kết thúc, chưa gửi được.':'Chưa gửi được cho bác sĩ. Hãy thử lại.');}
 }
-async function speak(){
+async function speak(note=''){
   stopSpeech();const epoch=speechEpoch;const lines=items.map(sentence);request=new AbortController();const signal=request.signal;
   const show=n=>{reading=n;if(n>=0)listPage=Math.floor(n/pageSize());render();};
-  message('');show(0);
+  message(note);show(0);
   try{
     for(let n=0;n<lines.length;n++){
       const response=await fetch('/v1/voice/offline',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'DeafConnect'},body:JSON.stringify({text:lines[n]}),signal});
@@ -169,8 +170,8 @@ async function speak(){
       await new Promise((resolve,reject)=>{audio.onended=resolve;audio.onerror=()=>reject(Error('Không phát được âm thanh.'));signal.addEventListener('abort',resolve,{once:true});audio.play().catch(()=>reject(Error('Trình duyệt chưa cho phát tiếng. Bấm Đọc toàn bộ để thử lại.')));});
       if(epoch!==speechEpoch)return;URL.revokeObjectURL(objectURL);objectURL=null;audio=null;
     }
-    if(epoch===speechEpoch){heard=true;show(-1);message('Đã đọc xong. Bạn có thể đọc lại hoặc kết thúc phiên.');}
-  }catch(e){if(epoch===speechEpoch&&e.name!=='AbortError'){stopSpeech();render();message(e.message+' Chữ vẫn hiển thị.');}}
+    if(epoch===speechEpoch){heard=true;show(-1);message(note?note+' Đã đọc to.':'Đã đọc xong. Bạn có thể đọc lại hoặc kết thúc phiên.');}
+  }catch(e){if(epoch===speechEpoch&&e.name!=='AbortError'){stopSpeech();render();message((note?note+' ':'')+e.message+' Chữ vẫn hiển thị.');}}
 }
 app.addEventListener('input',e=>{if(e.target.id==='custom'){draft.custom=e.target.value;app.querySelector('[data-action=custom-review]').disabled=!draft.custom.trim();}});
 app.addEventListener('keydown',e=>{if(e.target.hasAttribute('data-region')&&e.target.tagName.toLowerCase()!=='button'&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});

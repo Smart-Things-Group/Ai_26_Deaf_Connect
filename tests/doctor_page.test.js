@@ -161,7 +161,7 @@ async function hintShownWhenPreviewCoversLessThanHalf() {
 
 async function newSignSpokenOnceAndFallsBackOn429() {
   let busy = false;
-  const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) },
+  const app = run({ session: { dcv_doctor_sound: "on", dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) },
     server: { voice: () => ({ status: busy ? 429 : 200 }) } });
   const sign = { seq: 4, kind: "sign", from: "patient", age_ms: 10, ref: "e1", text: "Tôi đau bụng.", words: ["Đau bụng"], status: "unconfirmed" };
   app.server.views.push(view(4, [sign]));
@@ -253,7 +253,7 @@ async function timelineReadsLikeAClinicRecord() {
 // lỗi thì chỉ dùng giọng trình duyệt chạy trên máy (localService), không có thì không đọc (rà soát bảo mật 23-12).
 async function patientSpeechNeverLeavesTheNetwork() {
   const sign = { seq: 4, kind: "sign", from: "patient", age_ms: 10, ref: "e1", text: "Tôi đau bụng.", words: [], status: "unconfirmed" };
-  const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) },
+  const app = run({ session: { dcv_doctor_sound: "on", dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) },
     server: { voice: () => ({ status: 503 }) }, voices: [{ lang: "vi-VN", name: "Google tiếng Việt", localService: false }] });
   app.server.views.push(view(4, [sign]));
   await wait(400);
@@ -266,7 +266,7 @@ async function patientSpeechNeverLeavesTheNetwork() {
 // 23-12 (yêu cầu chủ dự án): mọi thứ bệnh nhân gửi đều có tiếng ở máy bác sĩ: câu ký, câu nhanh, triệu chứng,
 // phản hồi Đã hiểu / Chưa hiểu / Xin ký lại. Mỗi sự kiện đọc một lần; tải lại trang không đọc lại.
 async function everythingFromPatientIsSpokenOnce() {
-  const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) } });
+  const app = run({ session: { dcv_doctor_sound: "on", dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) } });
   const events = [
     { seq: 1, kind: "message", from: "doctor", age_ms: 10, text: "Bạn đau ở đâu?", mode: "text" },
     { seq: 2, kind: "phrase", from: "patient", age_ms: 10, text: "Tôi cần đi vệ sinh." },
@@ -285,9 +285,8 @@ async function everythingFromPatientIsSpokenOnce() {
 async function soundToggleStopsAutoSpeechOnly() {
   const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) } });
   await wait(40);
-  assert.strictEqual(app.get("sound-toggle").textContent, "Âm thanh: Bật");
-  app.get("sound-toggle").dispatch("click");
-  assert.strictEqual(app.get("sound-toggle").textContent, "Âm thanh: Tắt");
+  // 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần.
+  assert.strictEqual(app.get("sound-toggle").textContent, "Âm thanh: Tắt", "mặc định tắt");
   app.server.views.push(view(2, [{ seq: 2, kind: "phrase", from: "patient", age_ms: 10, text: "Cảm ơn bác sĩ." }]));
   await wait(300);
   assert.deepStrictEqual(app.spoken, [], "tắt âm thanh: không tự đọc");
@@ -295,6 +294,11 @@ async function soundToggleStopsAutoSpeechOnly() {
   item.children.find((c) => c.className === "speak").dispatch("click");
   await wait(60);
   assert.deepStrictEqual(app.spoken, ["Cảm ơn bác sĩ."], "Đọc lại vẫn đọc");
+  app.get("sound-toggle").dispatch("click");
+  assert.strictEqual(app.get("sound-toggle").textContent, "Âm thanh: Bật");
+  app.server.views.push(view(3, [{ seq: 3, kind: "phrase", from: "patient", age_ms: 10, text: "Tôi muốn uống nước." }]));
+  await wait(300);
+  assert.deepStrictEqual(app.spoken, ["Cảm ơn bác sĩ.", "Tôi muốn uống nước."], "bật: tự đọc câu mới");
 }
 
 // Trang trống: dòng hướng dẫn thay cho cột trắng; câu khám nhanh có [..] thì chọn sẵn phần cần điền.
