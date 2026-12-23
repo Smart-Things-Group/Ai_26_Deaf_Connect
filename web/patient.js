@@ -49,6 +49,7 @@ function enterRoom() {
 }
 function leaveRoom() {
   inRoom = false;
+  stopSpeech();
   stopAvatar(false);
   sign.stop();
   current = null; review = null; editing = null;
@@ -169,7 +170,9 @@ function stopAvatar(report) {
 }
 
 // ---------- phát tiếng trên máy tính bảng ----------
-var speechQueue = Promise.resolve();
+// Phiên kết thúc / rời trang: stopSpeech() tăng speechEpoch, hủy tải giọng, dừng tiếng đang phát và bỏ hàng chờ, để câu
+// của bệnh nhân này không phát cho người dùng máy tiếp theo (rà soát bảo mật 23-12).
+var speechQueue = Promise.resolve(), speechEpoch = 0, speechAudio = null, speechAbort = null;
 var ACK_SAY = { understood: "Bệnh nhân đã hiểu.", not_understood: "Bệnh nhân chưa hiểu.", replay: "Bệnh nhân xin ký lại." };
 function localVoice(text) {
   var synth = window.speechSynthesis;
@@ -184,22 +187,46 @@ function localVoice(text) {
 function playBlob(blob) {
   return new Promise(function (resolve) {
     var url = URL.createObjectURL(blob), audio = new Audio(url), done = false;
-    function finish() { if (done) return; done = true; URL.revokeObjectURL(url); resolve(); }
+    function finish() {
+      if (done) return;
+      done = true;
+      URL.revokeObjectURL(url);
+      if (speechAudio && speechAudio.audio === audio) speechAudio = null;
+      resolve();
+    }
+    speechAudio = { audio: audio, finish: finish };
     audio.onended = finish; audio.onerror = finish;
     setTimeout(finish, 30000);
     Promise.resolve(audio.play()).catch(finish);
   });
 }
 function speak(text) {
-  if (!text) return;
+  if (!text || !inRoom) return;
+  var epoch = speechEpoch;
   speechQueue = speechQueue.then(function () {
+    if (epoch !== speechEpoch) return null;
+    speechAbort = typeof AbortController === "function" ? new AbortController() : null;
     return fetch("/v1/voice/offline", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
-                                        body: JSON.stringify({ text: String(text).slice(0, 800) }) })
+                                        body: JSON.stringify({ text: String(text).slice(0, 800) }),
+                                        signal: speechAbort ? speechAbort.signal : undefined })
       .then(function (res) { if (!res.ok) throw new Error("voice_" + res.status); return res.blob(); })
-      .then(playBlob)
-      .catch(function () { localVoice(text); });
+      .then(function (blob) { return epoch === speechEpoch ? playBlob(blob) : null; })
+      .catch(function () { if (epoch === speechEpoch) localVoice(text); });
   });
 }
+function stopSpeech() {
+  speechEpoch++;
+  if (speechAbort) { try { speechAbort.abort(); } catch (e) { /* bỏ qua */ } speechAbort = null; }
+  if (speechAudio) {
+    var current = speechAudio;
+    speechAudio = null;
+    try { current.audio.pause(); } catch (e) { /* bỏ qua */ }
+    current.finish();
+  }
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* bỏ qua */ }
+  speechQueue = Promise.resolve();
+}
+window.addEventListener("pagehide", stopSpeech);
 
 // ---------- câu bệnh nhân ký ----------
 sign.onSentence(function (said) {

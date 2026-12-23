@@ -17,6 +17,8 @@ Kế hoạch: [doctor-patient-split-plan.md](../../../../docs/project/design/doc
 
 Rà soát bảo mật tự động 23-12: `client_id` của máy tính bảng (chìa khóa vào lại phiên không cần mã ghép đôi) trước tạo bằng `Math.random` + giờ, đoán được. Nay là 128 bit từ `crypto.getRandomValues`; test `clientIdUsesSecureRandom` hỏng trước khi sửa, đạt sau khi sửa.
 
+Rà soát bảo mật tự động 23-12 (lần 3): máy tính bảng còn câu chờ đọc khi phiên kết thúc thì vẫn phát cho người dùng sau. Nay `stopSpeech()` hủy tải giọng, dừng tiếng đang phát và bỏ hàng chờ khi rời phiên hoặc rời trang; test `speechQueueClearedWhenRoomCloses` hỏng trước khi sửa, đạt sau khi sửa.
+
 Lỗi tìm được nhờ chạy trong trình duyệt và đã sửa: trình duyệt không gửi `Origin` với GET cùng nguồn, nên `GET /v1/consult/events` và `/phrases` bị 403. Đã sửa bằng `_consult_page()`; test `test_browser_get_without_origin_header` hỏng trước khi sửa và đạt sau khi sửa.
 
 ## Thiết bị thật: NOT_RUN (chủ dự án chạy, ghi PASS/FAIL vào bảng)

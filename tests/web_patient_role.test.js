@@ -39,7 +39,7 @@ function makeElement(id) {
 }
 
 function run(opts) {
-  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [] };
+  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], audioPlayed: 0 };
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const storage = Object.assign({}, opts.saved || {});
@@ -63,7 +63,7 @@ function run(opts) {
     return { ok: true, status: 200, json: async () => s };
   };
   const ctx = {
-    Audio: function () { this.play = () => { setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
+    Audio: function () { this.pause = () => {}; this.play = () => { consult.audioPlayed++; setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
     URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
     location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1" },
@@ -76,7 +76,7 @@ function run(opts) {
     fetch: async (url, o) => {
       const method = (o && o.method) || "GET";
       calls.push(method + " " + String(url).split("?")[0]);
-      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
+      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); if (opts.voiceDelay) await new Promise((r) => setTimeout(r, opts.voiceDelay)); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
       if (String(url) === "/v1/phone-sessions") return { ok: true, status: 201, json: async () => ({ session_id: "p1", session_token: "tk" }) };
       if (String(url).indexOf("/v1/sessions/p1/") === 0) return reply();
       if (String(url).indexOf("/v1/consult/") === 0) {
@@ -387,6 +387,23 @@ async function tabletSpeaksWhatPatientSends() {
   app.window.DeafConnectSign.stop();
 }
 
+// Rà soát bảo mật 23-12: phiên kết thúc thì câu đang chờ đọc bị hủy, không phát cho người dùng máy tiếp theo.
+async function speechQueueClearedWhenRoomCloses() {
+  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
+  const app = run({ pathname: "/patient/", patient: true, claims, voiceDelay: 150 });
+  await wait(120);
+  ["Có.", "Không.", "Tôi muốn uống nước."].forEach((text) => {
+    app.get("open-quick").dispatch("click");
+    app.get("quick-list").children.find((b) => b.textContent === text).dispatch("click");
+  });
+  app.consult.views.push(roomView(3, [{ seq: 3, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
+  await wait(600);
+  assert.strictEqual(app.get("patient-waiting").hidden, false, "đã về màn chờ");
+  assert.deepStrictEqual(app.consult.voice, ["Có."], "câu sau không còn được gửi đi đọc");
+  assert.strictEqual(app.consult.audioPlayed, 0, "câu đang tải giọng cũng không phát sau khi phiên kết thúc");
+  app.window.DeafConnectSign.stop();
+}
+
 (async () => {
   await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
   await patientHidesFpsAndShowsOneFootLine();
@@ -403,6 +420,7 @@ async function tabletSpeaksWhatPatientSends() {
   await quickPhraseSendsToDoctor();
   await patientCameraErrorDoesNotMentionCode();
   await tabletSpeaksWhatPatientSends();
+  await speechQueueClearedWhenRoomCloses();
   console.log("PASS web_patient_role");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });
