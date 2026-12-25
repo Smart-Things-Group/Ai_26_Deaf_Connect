@@ -1,0 +1,15 @@
+{
+  "status": "VALIDATED_EXECUTION_OPTIMIZATION",
+  "protocol_sha256": "0da9d4869ae1c2d72d486cfebc0ff6745e22686d4c5e861859012c7ad2fe76d7",
+  "sources": {
+    "cached_record.py": "a01b206eb45afb2be293f94de00891cd0edd7dfc93c65204eb1344416cb424bc",
+    "continue_cached.py": "1204064efce106be4b69e6ee1abcac5c427d182b40f172b716639e357e92edf4",
+    "supervise.py": "c1d10f1062d636840d95fe6294cd1892752812fb58cb541b42289477abdeaaf3",
+    "cache_validation.json": "242dae60e4cefb112b9f3750f9d4efd258c5c5e106e51f57245cff3e39ba48ec"
+  },
+  "validation_checkpoints": {
+    "A5__41__S01_S02.pt": "1b347eae09564d5da4eff63b74a8a59902dc3946d29ac5fee8fda844effd7cea",
+    "A6__41__S01_S02.pt": "edca6e27ba8008a0a9043d04cad7b19822db156a6170f4c5826f9b5d62afa1ea"
+  },
+  "policy": "Original training, windows, pose sampling, models and decoder unchanged. Exact feature results cached by complete argument content. Validation limited to 2 clips, 2 views, 2 rates, 2 models; no quality claim."
+}

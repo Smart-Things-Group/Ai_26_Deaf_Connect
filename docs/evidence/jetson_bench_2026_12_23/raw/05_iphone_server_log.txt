@@ -1,0 +1,337 @@
+-- Logs begin at Wed 2026-12-23 12:29:47 +07, end at Wed 2026-12-23 16:35:46 +07. --
+Dec 23 15:18:26 ailab python[3625369]: 2026-12-23 15:18:26,136 INFO session_opened id=5988c213d8b94255a8995aaf2a4e8352
+Dec 23 15:18:28 ailab python[3625369]: 2026-12-23 15:18:28,014 INFO phase waiting_motion
+Dec 23 15:18:34 ailab python[3625369]: 2026-12-23 15:18:34,210 INFO session_opened id=51358d83ca344964b6fde0878f26b43c
+Dec 23 15:18:35 ailab python[3625369]: 2026-12-23 15:18:35,626 INFO session_opened id=566d25c075bb488bb6f037ff5829b2bb
+Dec 23 15:18:36 ailab python[3625369]: 2026-12-23 15:18:36,329 INFO phase waiting_motion
+Dec 23 15:19:14 ailab python[3625369]: 2026-12-23 15:19:14,243 INFO session_opened id=1dbb12a016064513b8a9aa37c39c57db
+Dec 23 15:19:15 ailab python[3625369]: 2026-12-23 15:19:15,118 INFO phase waiting_motion
+Dec 23 15:19:17 ailab python[3625369]: 2026-12-23 15:19:17,056 INFO LOẠI Ốm đau 0.33 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.01; Ho 0.00
+Dec 23 15:19:19 ailab python[3625369]: 2026-12-23 15:19:19,941 INFO tracking frames=42 hands=66% left=59% right=11% both=4% gap_ms=124 motion_median=0.0043 motion_max=0.1301 moving=6 quiet=13
+Dec 23 15:19:20 ailab python[3625369]: 2026-12-23 15:19:20,367 INFO phase in_motion
+Dec 23 15:19:21 ailab python[3625369]: 2026-12-23 15:19:21,186 INFO region result=accepted label=K01 start_ms=353119 boundary_ms=354146 ready_ms=354219 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:19:21 ailab python[3625369]: 2026-12-23 15:19:21,186 INFO phase accepted
+Dec 23 15:19:21 ailab python[3625369]: 2026-12-23 15:19:21,187 INFO NHẬN Tôi 0.83 (ngưỡng 0.70) | Tôi 0.83; Gọi điện 0.00; Tiêu chảy 0.00
+Dec 23 15:19:22 ailab python[3625369]: 2026-12-23 15:19:22,175 INFO LOẠI Tôi 0.33 < ngưỡng 0.70 trong 0.1 s (1 bước) | Sổ mũi 0.00; Đau mắt 0.00
+Dec 23 15:19:23 ailab python[3625369]: 2026-12-23 15:19:23,476 INFO phase in_motion
+Dec 23 15:19:23 ailab python[3625369]: 2026-12-23 15:19:23,909 INFO phase waiting_motion
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,195 INFO phase in_motion
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,489 INFO gemini_ok words=1 ms=1291
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,620 INFO sentence phrase=1 source=ai labels=K01
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,874 INFO region result=accepted label=K01 start_ms=356789 boundary_ms=357746 ready_ms=357926 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,874 INFO phase accepted
+Dec 23 15:19:24 ailab python[3625369]: 2026-12-23 15:19:24,874 INFO NHẬN Tôi 0.84 (ngưỡng 0.70) | Tôi 0.84; Đau mắt 0.00; Sổ mũi 0.00
+Dec 23 15:19:25 ailab python[3625369]: 2026-12-23 15:19:25,032 INFO tracking frames=52 hands=40% left=0% right=40% both=0% gap_ms=98 motion_median=0.0021 motion_max=0.0701 moving=3 quiet=17
+Dec 23 15:19:28 ailab python[3625369]: 2026-12-23 15:19:28,172 INFO gemini_ok words=1 ms=1233
+Dec 23 15:19:28 ailab python[3625369]: 2026-12-23 15:19:28,190 INFO sentence phrase=2 source=ai labels=K01
+Dec 23 15:19:31 ailab python[3625369]: 2026-12-23 15:19:31,891 INFO phase in_motion
+Dec 23 15:19:32 ailab python[3625369]: 2026-12-23 15:19:32,628 INFO phase waiting_motion
+Dec 23 15:19:32 ailab python[3625369]: 2026-12-23 15:19:32,929 INFO phase in_motion
+Dec 23 15:19:33 ailab python[3625369]: 2026-12-23 15:19:33,545 INFO region result=accepted label=K04 start_ms=365522 boundary_ms=365846 ready_ms=366622 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:19:33 ailab python[3625369]: 2026-12-23 15:19:33,545 INFO phase accepted
+Dec 23 15:19:33 ailab python[3625369]: 2026-12-23 15:19:33,545 INFO NHẬN Nguy hiểm 0.83 (ngưỡng 0.80) | Nguy hiểm 0.83; Khó thở 0.00; Mệt mỏi 0.00
+Dec 23 15:19:35 ailab python[3625369]: 2026-12-23 15:19:35,202 INFO tracking frames=68 hands=13% left=13% right=11% both=11% gap_ms=74 motion_median=0.0164 motion_max=0.0692 moving=4 quiet=2
+Dec 23 15:19:37 ailab python[3625369]: 2026-12-23 15:19:37,596 INFO gemini_ok words=1 ms=1993
+Dec 23 15:19:37 ailab python[3625369]: 2026-12-23 15:19:37,601 INFO sentence phrase=3 source=ai labels=K04
+Dec 23 15:19:40 ailab python[3625369]: 2026-12-23 15:19:40,287 INFO tracking frames=81 hands=2% left=0% right=2% both=0% gap_ms=62 motion_median=0.1430 motion_max=0.1430 moving=1 quiet=0
+Dec 23 15:19:42 ailab python[3625369]: 2026-12-23 15:19:42,522 INFO phase in_motion
+Dec 23 15:19:43 ailab python[3625369]: 2026-12-23 15:19:43,375 INFO phase waiting_motion
+Dec 23 15:19:45 ailab python[3625369]: 2026-12-23 15:19:45,036 INFO phase in_motion
+Dec 23 15:19:45 ailab python[3625369]: 2026-12-23 15:19:45,448 INFO tracking frames=64 hands=21% left=17% right=20% both=15% gap_ms=80 motion_median=0.0121 motion_max=0.0887 moving=5 quiet=2
+Dec 23 15:19:45 ailab python[3625369]: 2026-12-23 15:19:45,709 INFO region result=accepted label=K04 start_ms=377625 boundary_ms=378296 ready_ms=378792 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:19:45 ailab python[3625369]: 2026-12-23 15:19:45,709 INFO phase accepted
+Dec 23 15:19:45 ailab python[3625369]: 2026-12-23 15:19:45,709 INFO NHẬN Nguy hiểm 0.84 (ngưỡng 0.80) | Nguy hiểm 0.84; Khó thở 0.00; Mệt mỏi 0.00
+Dec 23 15:19:48 ailab python[3625369]: 2026-12-23 15:19:48,675 WARNING gemini_rejected reason=http_503 ms=917
+Dec 23 15:19:48 ailab python[3625369]: 2026-12-23 15:19:48,705 INFO sentence phrase=4 source=word labels=K04
+Dec 23 15:19:53 ailab python[3625369]: 2026-12-23 15:19:53,346 INFO phase in_motion
+Dec 23 15:19:54 ailab python[3625369]: 2026-12-23 15:19:54,104 INFO region result=accepted label=K03 start_ms=385893 boundary_ms=386996 ready_ms=387127 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:19:54 ailab python[3625369]: 2026-12-23 15:19:54,104 INFO phase accepted
+Dec 23 15:19:54 ailab python[3625369]: 2026-12-23 15:19:54,105 INFO NHẬN Cấp cứu 0.94 (ngưỡng 0.70) | Cấp cứu 0.94; Mệt mỏi 0.00; Nôn ói 0.00
+Dec 23 15:19:55 ailab python[3625369]: 2026-12-23 15:19:55,408 INFO LOẠI Cấp cứu 0.50 < ngưỡng 0.70 trong 0.3 s (2 bước) | Nôn ói 0.00; Nguy hiểm 0.00
+Dec 23 15:19:55 ailab python[3625369]: 2026-12-23 15:19:55,559 INFO tracking frames=64 hands=17% left=15% right=12% both=10% gap_ms=79 motion_median=0.0319 motion_max=0.3204 moving=9 quiet=0
+Dec 23 15:19:57 ailab python[3625369]: 2026-12-23 15:19:57,448 INFO gemini_ok words=1 ms=1286
+Dec 23 15:19:57 ailab python[3625369]: 2026-12-23 15:19:57,479 INFO sentence phrase=5 source=ai labels=K03
+Dec 23 15:20:00 ailab python[3625369]: 2026-12-23 15:20:00,635 INFO tracking frames=82 hands=2% left=0% right=2% both=0% gap_ms=62 motion_median=0.1011 motion_max=0.1011 moving=1 quiet=0
+Dec 23 15:20:03 ailab python[3625369]: 2026-12-23 15:20:03,881 INFO phase in_motion
+Dec 23 15:20:04 ailab python[3625369]: 2026-12-23 15:20:04,639 INFO region result=accepted label=K03 start_ms=396628 boundary_ms=397646 ready_ms=397728 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:04 ailab python[3625369]: 2026-12-23 15:20:04,639 INFO phase accepted
+Dec 23 15:20:04 ailab python[3625369]: 2026-12-23 15:20:04,639 INFO NHẬN Cấp cứu 0.97 (ngưỡng 0.70) | Cấp cứu 0.97; Nguy hiểm 0.00; Nôn ói 0.00
+Dec 23 15:20:05 ailab python[3625369]: 2026-12-23 15:20:05,721 INFO tracking frames=65 hands=15% left=12% right=13% both=10% gap_ms=78 motion_median=0.0232 motion_max=0.0307 moving=7 quiet=0
+Dec 23 15:20:05 ailab python[3625369]: 2026-12-23 15:20:05,785 INFO LOẠI Cấp cứu 0.50 < ngưỡng 0.70 trong 0.3 s (2 bước) | Nôn ói 0.00; Mệt mỏi 0.00
+Dec 23 15:20:09 ailab python[3625369]: 2026-12-23 15:20:09,485 INFO gemini_ok words=1 ms=2809
+Dec 23 15:20:09 ailab python[3625369]: 2026-12-23 15:20:09,498 INFO sentence phrase=6 source=ai labels=K03
+Dec 23 15:20:12 ailab python[3625369]: 2026-12-23 15:20:12,505 INFO LOẠI Nguy hiểm 0.42 < ngưỡng 0.80 trong 0.3 s (2 bước) | Ốm đau 0.05; Khó thở 0.00
+Dec 23 15:20:12 ailab python[3625369]: 2026-12-23 15:20:12,651 INFO LOẠI Ốm đau 0.34 < ngưỡng 0.70 trong 0.1 s (1 bước) | Nguy hiểm 0.29; Chảy máu 0.00
+Dec 23 15:20:12 ailab python[3625369]: 2026-12-23 15:20:12,797 INFO LOẠI Nguy hiểm 0.32 < ngưỡng 0.80 trong 0.1 s (1 bước) | Chảy máu 0.17; Ốm đau 0.17
+Dec 23 15:20:12 ailab python[3625369]: 2026-12-23 15:20:12,941 INFO phase in_motion
+Dec 23 15:20:13 ailab python[3625369]: 2026-12-23 15:20:13,642 INFO region result=accepted label=K11 start_ms=405497 boundary_ms=405896 ready_ms=406730 samples=12 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:13 ailab python[3625369]: 2026-12-23 15:20:13,642 INFO phase accepted
+Dec 23 15:20:13 ailab python[3625369]: 2026-12-23 15:20:13,642 INFO NHẬN Ốm đau 0.73 (ngưỡng 0.70) | Ốm đau 0.73; Nguy hiểm 0.07; Chảy máu 0.00
+Dec 23 15:20:15 ailab python[3625369]: 2026-12-23 15:20:15,822 INFO tracking frames=62 hands=19% left=17% right=16% both=14% gap_ms=81 motion_median=0.0167 motion_max=0.0224 moving=7 quiet=0
+Dec 23 15:20:16 ailab python[3625369]: 2026-12-23 15:20:16,621 INFO gemini_ok words=1 ms=956
+Dec 23 15:20:16 ailab python[3625369]: 2026-12-23 15:20:16,639 INFO sentence phrase=7 source=ai labels=K11
+Dec 23 15:20:18 ailab python[3625369]: 2026-12-23 15:20:18,796 INFO phase in_motion
+Dec 23 15:20:20 ailab python[3625369]: 2026-12-23 15:20:20,643 INFO phase waiting_motion
+Dec 23 15:20:20 ailab python[3625369]: 2026-12-23 15:20:20,884 INFO tracking frames=64 hands=20% left=15% right=18% both=14% gap_ms=79 motion_median=0.0195 motion_max=0.0838 moving=7 quiet=0
+Dec 23 15:20:26 ailab python[3625369]: 2026-12-23 15:20:26,150 INFO tracking frames=59 hands=22% left=18% right=15% both=11% gap_ms=87 motion_median=0.0184 motion_max=0.0978 moving=6 quiet=0
+Dec 23 15:20:26 ailab python[3625369]: 2026-12-23 15:20:26,452 INFO phase in_motion
+Dec 23 15:20:27 ailab python[3625369]: 2026-12-23 15:20:27,520 INFO phase waiting_motion
+Dec 23 15:20:30 ailab python[3625369]: 2026-12-23 15:20:30,350 INFO phase in_motion
+Dec 23 15:20:31 ailab python[3625369]: 2026-12-23 15:20:31,325 INFO tracking frames=35 hands=97% left=91% right=11% both=5% gap_ms=148 motion_median=0.0015 motion_max=0.2798 moving=12 quiet=20
+Dec 23 15:20:32 ailab python[3625369]: 2026-12-23 15:20:32,331 INFO phase waiting_motion
+Dec 23 15:20:33 ailab python[3625369]: 2026-12-23 15:20:33,243 INFO phase in_motion
+Dec 23 15:20:34 ailab python[3625369]: 2026-12-23 15:20:34,015 INFO region result=accepted label=K11 start_ms=425817 boundary_ms=426296 ready_ms=427034 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:34 ailab python[3625369]: 2026-12-23 15:20:34,015 INFO phase accepted
+Dec 23 15:20:34 ailab python[3625369]: 2026-12-23 15:20:34,016 INFO NHẬN Ốm đau 0.80 (ngưỡng 0.70) | Ốm đau 0.80; Đau bụng 0.00; Chảy máu 0.00
+Dec 23 15:20:36 ailab python[3625369]: 2026-12-23 15:20:36,017 INFO sentence phrase=8 source=word labels=K11
+Dec 23 15:20:36 ailab python[3625369]: 2026-12-23 15:20:36,412 INFO tracking frames=56 hands=28% left=28% right=21% both=21% gap_ms=91 motion_median=0.0058 motion_max=0.2099 moving=4 quiet=9
+Dec 23 15:20:38 ailab python[3625369]: 2026-12-23 15:20:38,746 INFO phase in_motion
+Dec 23 15:20:39 ailab python[3625369]: 2026-12-23 15:20:39,452 INFO region result=accepted label=K05 start_ms=431419 boundary_ms=432296 ready_ms=432519 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:39 ailab python[3625369]: 2026-12-23 15:20:39,452 INFO phase accepted
+Dec 23 15:20:39 ailab python[3625369]: 2026-12-23 15:20:39,453 INFO NHẬN Gọi điện 0.96 (ngưỡng 0.70) | Gọi điện 0.96; Khó thở 0.00; Nguy hiểm 0.00
+Dec 23 15:20:40 ailab python[3625369]: 2026-12-23 15:20:40,260 INFO LOẠI Gọi điện 0.56 < ngưỡng 0.70 trong 0.3 s (2 bước) | Khó thở 0.00; Nôn ói 0.00
+Dec 23 15:20:41 ailab python[3625369]: 2026-12-23 15:20:41,454 INFO tracking frames=63 hands=20% left=0% right=20% both=0% gap_ms=80 motion_median=0.0013 motion_max=0.0436 moving=2 quiet=8
+Dec 23 15:20:43 ailab python[3625369]: 2026-12-23 15:20:43,323 INFO gemini_ok words=1 ms=1867
+Dec 23 15:20:43 ailab python[3625369]: 2026-12-23 15:20:43,379 INFO sentence phrase=9 source=ai labels=K05
+Dec 23 15:20:43 ailab python[3625369]: 2026-12-23 15:20:43,840 INFO phase in_motion
+Dec 23 15:20:44 ailab python[3625369]: 2026-12-23 15:20:44,425 INFO phase waiting_motion
+Dec 23 15:20:44 ailab python[3625369]: 2026-12-23 15:20:44,581 INFO phase in_motion
+Dec 23 15:20:45 ailab python[3625369]: 2026-12-23 15:20:45,297 INFO region result=accepted label=K05 start_ms=437187 boundary_ms=438296 ready_ms=438320 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:45 ailab python[3625369]: 2026-12-23 15:20:45,297 INFO phase accepted
+Dec 23 15:20:45 ailab python[3625369]: 2026-12-23 15:20:45,297 INFO NHẬN Gọi điện 0.92 (ngưỡng 0.70) | Gọi điện 0.92; Khó thở 0.00; Nguy hiểm 0.00
+Dec 23 15:20:46 ailab python[3625369]: 2026-12-23 15:20:46,533 INFO tracking frames=60 hands=26% left=0% right=26% both=0% gap_ms=84 motion_median=0.0011 motion_max=0.1325 moving=4 quiet=11
+Dec 23 15:20:48 ailab python[3625369]: 2026-12-23 15:20:48,330 INFO gemini_ok words=1 ms=999
+Dec 23 15:20:48 ailab python[3625369]: 2026-12-23 15:20:48,356 INFO sentence phrase=10 source=ai labels=K05
+Dec 23 15:20:50 ailab python[3625369]: 2026-12-23 15:20:50,375 INFO phase in_motion
+Dec 23 15:20:51 ailab python[3625369]: 2026-12-23 15:20:51,565 INFO region result=accepted label=K06 start_ms=443388 boundary_ms=444446 ready_ms=444555 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:51 ailab python[3625369]: 2026-12-23 15:20:51,565 INFO phase accepted
+Dec 23 15:20:51 ailab python[3625369]: 2026-12-23 15:20:51,565 INFO NHẬN Chảy máu 0.95 (ngưỡng 0.70) | Chảy máu 0.95; Ốm đau 0.00; Giúp đỡ 0.00
+Dec 23 15:20:51 ailab python[3625369]: 2026-12-23 15:20:51,780 INFO tracking frames=68 hands=19% left=16% right=14% both=11% gap_ms=75 motion_median=0.0242 motion_max=0.1566 moving=9 quiet=0
+Dec 23 15:20:52 ailab python[3625369]: 2026-12-23 15:20:52,589 INFO LOẠI Chảy máu 0.36 < ngưỡng 0.70 trong 0.1 s (1 bước) | Ốm đau 0.00; Nguy hiểm 0.00
+Dec 23 15:20:54 ailab python[3625369]: 2026-12-23 15:20:54,541 INFO gemini_ok words=1 ms=922
+Dec 23 15:20:54 ailab python[3625369]: 2026-12-23 15:20:54,543 INFO sentence phrase=11 source=ai labels=K06
+Dec 23 15:20:56 ailab python[3625369]: 2026-12-23 15:20:56,903 INFO tracking frames=75 hands=8% left=8% right=4% both=4% gap_ms=67 motion_median=0.0150 motion_max=0.1079 moving=3 quiet=0
+Dec 23 15:20:56 ailab python[3625369]: 2026-12-23 15:20:56,903 INFO phase in_motion
+Dec 23 15:20:57 ailab python[3625369]: 2026-12-23 15:20:57,633 INFO region result=accepted label=K06 start_ms=449590 boundary_ms=450596 ready_ms=450657 samples=8 evidence=v11_rolling_windows p=[]
+Dec 23 15:20:57 ailab python[3625369]: 2026-12-23 15:20:57,634 INFO phase accepted
+Dec 23 15:20:57 ailab python[3625369]: 2026-12-23 15:20:57,634 INFO NHẬN Chảy máu 0.98 (ngưỡng 0.70) | Chảy máu 0.98; Ốm đau 0.00; Đau mắt 0.00
+Dec 23 15:20:59 ailab python[3625369]: 2026-12-23 15:20:59,067 INFO LOẠI Chảy máu 0.33 < ngưỡng 0.70 trong 0.1 s (1 bước) | Ốm đau 0.00; Nguy hiểm 0.00
+Dec 23 15:21:00 ailab python[3625369]: 2026-12-23 15:21:00,900 INFO gemini_ok words=1 ms=1158
+Dec 23 15:21:00 ailab python[3625369]: 2026-12-23 15:21:00,909 INFO sentence phrase=12 source=ai labels=K06
+Dec 23 15:21:01 ailab python[3625369]: 2026-12-23 15:21:01,953 INFO tracking frames=54 hands=29% left=29% right=9% both=9% gap_ms=94 motion_median=0.0131 motion_max=0.0699 moving=7 quiet=6
+Dec 23 15:21:02 ailab python[3625369]: 2026-12-23 15:21:02,770 INFO phase in_motion
+Dec 23 15:21:03 ailab python[3625369]: 2026-12-23 15:21:03,591 INFO phase waiting_motion
+Dec 23 15:21:03 ailab python[3625369]: 2026-12-23 15:21:03,726 INFO phase in_motion
+Dec 23 15:21:04 ailab python[3625369]: 2026-12-23 15:21:04,683 INFO region result=accepted label=K07 start_ms=456625 boundary_ms=457496 ready_ms=457725 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:21:04 ailab python[3625369]: 2026-12-23 15:21:04,683 INFO phase accepted
+Dec 23 15:21:04 ailab python[3625369]: 2026-12-23 15:21:04,683 INFO NHẬN Bác sĩ 0.98 (ngưỡng 0.70) | Bác sĩ 0.98; Ốm đau 0.00; Đau mắt 0.00
+Dec 23 15:21:05 ailab python[3625369]: 2026-12-23 15:21:05,459 INFO LOẠI Bác sĩ 0.31 < ngưỡng 0.70 trong 0.1 s (1 bước) | Mệt mỏi 0.00; Đau mắt 0.00
+Dec 23 15:21:07 ailab python[3625369]: 2026-12-23 15:21:07,006 INFO tracking frames=63 hands=20% left=14% right=20% both=14% gap_ms=80 motion_median=0.0032 motion_max=0.1721 moving=3 quiet=8
+Dec 23 15:21:07 ailab python[3625369]: 2026-12-23 15:21:07,985 INFO gemini_ok words=1 ms=1296
+Dec 23 15:21:08 ailab python[3625369]: 2026-12-23 15:21:08,023 INFO sentence phrase=13 source=ai labels=K07
+Dec 23 15:21:12 ailab python[3625369]: 2026-12-23 15:21:12,271 INFO tracking frames=42 hands=69% left=69% right=30% both=30% gap_ms=124 motion_median=0.0011 motion_max=0.0207 moving=1 quiet=24
+Dec 23 15:21:16 ailab python[3625369]: 2026-12-23 15:21:16,282 INFO LOẠI Tiêu chảy 0.34 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.00; Bác sĩ 0.00
+Dec 23 15:21:16 ailab python[3625369]: 2026-12-23 15:21:16,726 INFO LOẠI Tiêu chảy 0.39 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.00; Ho 0.00
+Dec 23 15:21:17 ailab python[3625369]: 2026-12-23 15:21:17,021 INFO LOẠI Tiêu chảy 0.50 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.01; Bác sĩ 0.00
+Dec 23 15:21:17 ailab python[3625369]: 2026-12-23 15:21:17,610 INFO tracking frames=34 hands=100% left=100% right=35% both=35% gap_ms=155 motion_median=0.0010 motion_max=0.0083 moving=0 quiet=33
+Dec 23 15:21:22 ailab python[3625369]: 2026-12-23 15:21:22,693 INFO tracking frames=36 hands=100% left=100% right=36% both=36% gap_ms=142 motion_median=0.0010 motion_max=0.0047 moving=0 quiet=36
+Dec 23 15:21:23 ailab python[3625369]: 2026-12-23 15:21:23,428 INFO LOẠI Tiêu chảy 0.34 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.01; Bác sĩ 0.00
+Dec 23 15:21:25 ailab python[3625369]: 2026-12-23 15:21:25,107 INFO LOẠI Tiêu chảy 0.64 < ngưỡng 0.70 trong 1.5 s (10 bước) | Đau mắt 0.02; Bác sĩ 0.00
+Dec 23 15:21:25 ailab python[3625369]: 2026-12-23 15:21:25,756 INFO LOẠI Tiêu chảy 0.43 < ngưỡng 0.70 trong 0.3 s (2 bước) | Đau mắt 0.01; Bác sĩ 0.00
+Dec 23 15:21:27 ailab python[3625369]: 2026-12-23 15:21:27,114 INFO LOẠI Tiêu chảy 0.32 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.01; Bác sĩ 0.00
+Dec 23 15:21:27 ailab python[3625369]: 2026-12-23 15:21:27,410 INFO LOẠI Tiêu chảy 0.30 < ngưỡng 0.70 trong 0.1 s (1 bước) | Đau mắt 0.00; Bác sĩ 0.00
+Dec 23 15:21:27 ailab python[3625369]: 2026-12-23 15:21:27,795 INFO tracking frames=35 hands=91% left=91% right=85% both=85% gap_ms=147 motion_median=0.0017 motion_max=0.0205 moving=2 quiet=28
+Dec 23 15:21:33 ailab python[3625369]: 2026-12-23 15:21:33,067 INFO tracking frames=43 hands=62% left=62% right=34% both=34% gap_ms=122 motion_median=0.0019 motion_max=0.0261 moving=3 quiet=21
+Dec 23 15:21:38 ailab python[3625369]: 2026-12-23 15:21:38,255 INFO tracking frames=34 hands=100% left=100% right=38% both=38% gap_ms=153 motion_median=0.0017 motion_max=0.0081 moving=0 quiet=32
+Dec 23 15:21:42 ailab python[3625369]: 2026-12-23 15:21:42,298 INFO phase in_motion
+Dec 23 15:21:42 ailab python[3625369]: 2026-12-23 15:21:42,829 INFO phase waiting_motion
+Dec 23 15:21:43 ailab python[3625369]: 2026-12-23 15:21:43,430 INFO tracking frames=35 hands=100% left=91% right=91% both=82% gap_ms=148 motion_median=0.0029 motion_max=0.0389 moving=6 quiet=25
+Dec 23 15:21:43 ailab python[3625369]: 2026-12-23 15:21:43,430 INFO phase in_motion
+Dec 23 15:21:43 ailab python[3625369]: 2026-12-23 15:21:43,897 INFO phase waiting_motion
+Dec 23 15:21:44 ailab python[3625369]: 2026-12-23 15:21:44,496 INFO phase in_motion
+Dec 23 15:21:45 ailab python[3625369]: 2026-12-23 15:21:45,303 INFO region result=accepted label=K09 start_ms=497065 boundary_ms=497696 ready_ms=498299 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:21:45 ailab python[3625369]: 2026-12-23 15:21:45,303 INFO phase accepted
+Dec 23 15:21:45 ailab python[3625369]: 2026-12-23 15:21:45,304 INFO NHẬN Đau mắt 0.74 (ngưỡng 0.70) | Đau mắt 0.74; Ốm đau 0.07; Nguy hiểm 0.00
+Dec 23 15:21:48 ailab python[3625369]: 2026-12-23 15:21:48,721 INFO tracking frames=34 hands=97% left=64% right=35% both=2% gap_ms=154 motion_median=0.0023 motion_max=0.0237 moving=1 quiet=28
+Dec 23 15:21:50 ailab python[3625369]: 2026-12-23 15:21:50,018 INFO gemini_ok words=1 ms=2590
+Dec 23 15:21:50 ailab python[3625369]: 2026-12-23 15:21:50,152 INFO sentence phrase=14 source=ai labels=K09
+Dec 23 15:21:54 ailab python[3625369]: 2026-12-23 15:21:54,006 INFO tracking frames=31 hands=100% left=100% right=35% both=35% gap_ms=168 motion_median=0.0020 motion_max=0.0140 moving=0 quiet=28
+Dec 23 15:21:59 ailab python[3625369]: 2026-12-23 15:21:59,141 INFO tracking frames=35 hands=100% left=100% right=34% both=34% gap_ms=148 motion_median=0.0013 motion_max=0.0144 moving=1 quiet=33
+Dec 23 15:22:03 ailab python[3625369]: 2026-12-23 15:22:03,973 INFO phase in_motion
+Dec 23 15:22:04 ailab python[3625369]: 2026-12-23 15:22:04,421 INFO LOẠI Cấp cứu 0.33 < ngưỡng 0.70 trong 0.1 s (1 bước) | Gọi điện 0.00; Nôn ói 0.00
+Dec 23 15:22:04 ailab python[3625369]: 2026-12-23 15:22:04,422 INFO tracking frames=35 hands=100% left=97% right=94% both=91% gap_ms=151 motion_median=0.0043 motion_max=0.0371 moving=5 quiet=24
+Dec 23 15:22:05 ailab python[3625369]: 2026-12-23 15:22:05,498 INFO phase waiting_motion
+Dec 23 15:22:05 ailab python[3625369]: 2026-12-23 15:22:05,858 INFO LOẠI Đau mắt 0.55 < ngưỡng 0.70 trong 0.3 s (2 bước) | Ốm đau 0.00; Nguy hiểm 0.00
+Dec 23 15:22:06 ailab python[3625369]: 2026-12-23 15:22:06,046 INFO phase in_motion
+Dec 23 15:22:06 ailab python[3625369]: 2026-12-23 15:22:06,887 INFO phase waiting_motion
+Dec 23 15:22:09 ailab python[3625369]: 2026-12-23 15:22:09,487 INFO tracking frames=67 hands=14% left=2% right=14% both=2% gap_ms=76 motion_median=0.0099 motion_max=0.0691 moving=5 quiet=5
+Dec 23 15:22:11 ailab python[3625369]: 2026-12-23 15:22:11,455 INFO phase in_motion
+Dec 23 15:22:12 ailab python[3625369]: 2026-12-23 15:22:12,168 INFO region result=accepted label=K10 start_ms=524121 boundary_ms=525146 ready_ms=525188 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:12 ailab python[3625369]: 2026-12-23 15:22:12,169 INFO phase accepted
+Dec 23 15:22:12 ailab python[3625369]: 2026-12-23 15:22:12,169 INFO NHẬN Đau bụng 0.91 (ngưỡng 0.70) | Đau bụng 0.91; Tôi 0.00; Khó thở 0.00
+Dec 23 15:22:14 ailab python[3625369]: 2026-12-23 15:22:14,523 INFO tracking frames=64 hands=25% left=0% right=25% both=0% gap_ms=79 motion_median=0.0061 motion_max=0.0250 moving=4 quiet=8
+Dec 23 15:22:16 ailab python[3625369]: 2026-12-23 15:22:16,155 INFO gemini_ok words=1 ms=1946
+Dec 23 15:22:16 ailab python[3625369]: 2026-12-23 15:22:16,213 INFO sentence phrase=15 source=ai labels=K10
+Dec 23 15:22:18 ailab python[3625369]: 2026-12-23 15:22:18,647 INFO phase in_motion
+Dec 23 15:22:19 ailab python[3625369]: 2026-12-23 15:22:19,257 INFO region result=accepted label=K10 start_ms=531289 boundary_ms=531596 ready_ms=532356 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:19 ailab python[3625369]: 2026-12-23 15:22:19,257 INFO phase accepted
+Dec 23 15:22:19 ailab python[3625369]: 2026-12-23 15:22:19,258 INFO NHẬN Đau bụng 0.77 (ngưỡng 0.70) | Đau bụng 0.77; Tôi 0.00; Khó thở 0.00
+Dec 23 15:22:19 ailab python[3625369]: 2026-12-23 15:22:19,577 INFO tracking frames=71 hands=12% left=0% right=12% both=0% gap_ms=71 motion_median=0.0063 motion_max=0.0249 moving=2 quiet=5
+Dec 23 15:22:22 ailab python[3625369]: 2026-12-23 15:22:22,446 INFO gemini_ok words=1 ms=1173
+Dec 23 15:22:22 ailab python[3625369]: 2026-12-23 15:22:22,514 INFO sentence phrase=16 source=ai labels=K10
+Dec 23 15:22:25 ailab python[3625369]: 2026-12-23 15:22:25,946 INFO phase in_motion
+Dec 23 15:22:26 ailab python[3625369]: 2026-12-23 15:22:26,741 INFO region result=accepted label=K11 start_ms=538656 boundary_ms=539696 ready_ms=539757 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:26 ailab python[3625369]: 2026-12-23 15:22:26,741 INFO phase accepted
+Dec 23 15:22:26 ailab python[3625369]: 2026-12-23 15:22:26,741 INFO NHẬN Ốm đau 0.97 (ngưỡng 0.70) | Ốm đau 0.97; Đau mắt 0.00; Nguy hiểm 0.00
+Dec 23 15:22:27 ailab python[3625369]: 2026-12-23 15:22:27,065 INFO phase in_motion
+Dec 23 15:22:28 ailab python[3625369]: 2026-12-23 15:22:28,103 INFO phase waiting_motion
+Dec 23 15:22:28 ailab python[3625369]: 2026-12-23 15:22:28,513 INFO LOẠI Ốm đau 0.33 < ngưỡng 0.70 trong 0.3 s (2 bước) | Đau mắt 0.00; Nguy hiểm 0.00
+Dec 23 15:22:29 ailab python[3625369]: 2026-12-23 15:22:29,672 INFO gemini_ok words=1 ms=908
+Dec 23 15:22:29 ailab python[3625369]: 2026-12-23 15:22:29,707 INFO tracking frames=58 hands=25% left=24% right=20% both=18% gap_ms=87 motion_median=0.0137 motion_max=0.0835 moving=7 quiet=1
+Dec 23 15:22:29 ailab python[3625369]: 2026-12-23 15:22:29,707 INFO sentence phrase=17 source=ai labels=K11
+Dec 23 15:22:31 ailab python[3625369]: 2026-12-23 15:22:31,799 INFO phase in_motion
+Dec 23 15:22:32 ailab python[3625369]: 2026-12-23 15:22:32,588 INFO region result=accepted label=K11 start_ms=544558 boundary_ms=545546 ready_ms=545625 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:32 ailab python[3625369]: 2026-12-23 15:22:32,589 INFO phase accepted
+Dec 23 15:22:32 ailab python[3625369]: 2026-12-23 15:22:32,589 INFO NHẬN Ốm đau 0.96 (ngưỡng 0.70) | Ốm đau 0.96; Đau mắt 0.00; Nguy hiểm 0.00
+Dec 23 15:22:32 ailab python[3625369]: 2026-12-23 15:22:32,887 INFO phase in_motion
+Dec 23 15:22:33 ailab python[3625369]: 2026-12-23 15:22:33,733 INFO phase waiting_motion
+Dec 23 15:22:34 ailab python[3625369]: 2026-12-23 15:22:34,334 INFO LOẠI Ốm đau 0.66 < ngưỡng 0.70 trong 0.6 s (4 bước) | Đau mắt 0.00; Nguy hiểm 0.00
+Dec 23 15:22:34 ailab python[3625369]: 2026-12-23 15:22:34,786 INFO tracking frames=66 hands=18% left=18% right=16% both=16% gap_ms=76 motion_median=0.0141 motion_max=0.0587 moving=6 quiet=0
+Dec 23 15:22:35 ailab python[3625369]: 2026-12-23 15:22:35,568 INFO gemini_ok words=1 ms=954
+Dec 23 15:22:35 ailab python[3625369]: 2026-12-23 15:22:35,571 INFO sentence phrase=18 source=ai labels=K11
+Dec 23 15:22:37 ailab python[3625369]: 2026-12-23 15:22:37,927 INFO phase in_motion
+Dec 23 15:22:38 ailab python[3625369]: 2026-12-23 15:22:38,735 INFO region result=accepted label=K12 start_ms=550692 boundary_ms=551696 ready_ms=551759 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:38 ailab python[3625369]: 2026-12-23 15:22:38,735 INFO phase accepted
+Dec 23 15:22:38 ailab python[3625369]: 2026-12-23 15:22:38,735 INFO NHẬN Khó thở 0.95 (ngưỡng 0.70) | Khó thở 0.95; Sổ mũi 0.01; Mệt mỏi 0.00
+Dec 23 15:22:38 ailab python[3625369]: 2026-12-23 15:22:38,926 INFO phase in_motion
+Dec 23 15:22:39 ailab python[3625369]: 2026-12-23 15:22:39,908 INFO tracking frames=57 hands=35% left=0% right=35% both=0% gap_ms=89 motion_median=0.0168 motion_max=0.0709 moving=10 quiet=8
+Dec 23 15:22:41 ailab python[3625369]: 2026-12-23 15:22:41,107 INFO phase waiting_motion
+Dec 23 15:22:43 ailab python[3625369]: 2026-12-23 15:22:43,262 INFO gemini_ok words=1 ms=1810
+Dec 23 15:22:43 ailab python[3625369]: 2026-12-23 15:22:43,301 INFO sentence phrase=19 source=ai labels=K12
+Dec 23 15:22:45 ailab python[3625369]: 2026-12-23 15:22:45,143 INFO tracking frames=81 hands=7% left=2% right=4% both=0% gap_ms=63 motion_median=0.0675 motion_max=0.0724 moving=3 quiet=0
+Dec 23 15:22:45 ailab python[3625369]: 2026-12-23 15:22:45,293 INFO phase in_motion
+Dec 23 15:22:46 ailab python[3625369]: 2026-12-23 15:22:46,089 INFO region result=accepted label=K12 start_ms=557927 boundary_ms=559046 ready_ms=559127 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:46 ailab python[3625369]: 2026-12-23 15:22:46,089 INFO phase accepted
+Dec 23 15:22:46 ailab python[3625369]: 2026-12-23 15:22:46,089 INFO NHẬN Khó thở 0.90 (ngưỡng 0.70) | Khó thở 0.90; Sổ mũi 0.02; Mệt mỏi 0.01
+Dec 23 15:22:46 ailab python[3625369]: 2026-12-23 15:22:46,470 INFO phase in_motion
+Dec 23 15:22:48 ailab python[3625369]: 2026-12-23 15:22:48,136 INFO phase waiting_motion
+Dec 23 15:22:50 ailab python[3625369]: 2026-12-23 15:22:50,228 INFO tracking frames=61 hands=22% left=0% right=22% both=0% gap_ms=83 motion_median=0.0159 motion_max=0.0725 moving=7 quiet=6
+Dec 23 15:22:50 ailab python[3625369]: 2026-12-23 15:22:50,572 INFO gemini_ok words=1 ms=2017
+Dec 23 15:22:50 ailab python[3625369]: 2026-12-23 15:22:50,602 INFO sentence phrase=20 source=ai labels=K12
+Dec 23 15:22:53 ailab python[3625369]: 2026-12-23 15:22:53,903 INFO LOẠI Khó thở 0.57 < ngưỡng 0.70 trong 0.3 s (2 bước) | Sổ mũi 0.04; Nguy hiểm 0.03
+Dec 23 15:22:54 ailab python[3625369]: 2026-12-23 15:22:54,083 INFO phase in_motion
+Dec 23 15:22:54 ailab python[3625369]: 2026-12-23 15:22:54,778 INFO region result=accepted label=K13 start_ms=566628 boundary_ms=567746 ready_ms=567829 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:22:54 ailab python[3625369]: 2026-12-23 15:22:54,778 INFO phase accepted
+Dec 23 15:22:54 ailab python[3625369]: 2026-12-23 15:22:54,778 INFO NHẬN Nôn ói 0.86 (ngưỡng 0.70) | Nôn ói 0.86; Khó thở 0.00; Cấp cứu 0.00
+Dec 23 15:22:54 ailab python[3625369]: 2026-12-23 15:22:54,955 INFO phase in_motion
+Dec 23 15:22:55 ailab python[3625369]: 2026-12-23 15:22:55,344 INFO tracking frames=66 hands=19% left=0% right=19% both=0% gap_ms=77 motion_median=0.0272 motion_max=0.0735 moving=8 quiet=3
+Dec 23 15:22:55 ailab python[3625369]: 2026-12-23 15:22:55,796 INFO LOẠI Nôn ói 0.34 < ngưỡng 0.70 trong 0.1 s (1 bước) | Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:22:55 ailab python[3625369]: 2026-12-23 15:22:55,797 INFO phase waiting_motion
+Dec 23 15:22:58 ailab python[3625369]: 2026-12-23 15:22:58,588 INFO gemini_ok words=1 ms=1788
+Dec 23 15:22:58 ailab python[3625369]: 2026-12-23 15:22:58,603 INFO sentence phrase=21 source=ai labels=K13
+Dec 23 15:23:00 ailab python[3625369]: 2026-12-23 15:23:00,504 INFO tracking frames=83 hands=6% left=1% right=4% both=0% gap_ms=60 motion_median=0.0366 motion_max=0.0638 moving=3 quiet=0
+Dec 23 15:23:00 ailab python[3625369]: 2026-12-23 15:23:00,841 INFO LOẠI Nôn ói 0.32 < ngưỡng 0.70 trong 0.1 s (1 bước) | Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:23:01 ailab python[3625369]: 2026-12-23 15:23:01,590 INFO LOẠI Nôn ói 0.52 < ngưỡng 0.70 trong 0.1 s (1 bước) | Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:23:05 ailab python[3625369]: 2026-12-23 15:23:05,813 INFO tracking frames=70 hands=15% left=1% right=14% both=0% gap_ms=73 motion_median=0.0177 motion_max=0.0727 moving=5 quiet=3
+Dec 23 15:23:06 ailab python[3625369]: 2026-12-23 15:23:06,004 INFO phase in_motion
+Dec 23 15:23:07 ailab python[3625369]: 2026-12-23 15:23:07,101 INFO LOẠI Nôn ói 0.52 < ngưỡng 0.70 trong 0.4 s (3 bước) | Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:23:07 ailab python[3625369]: 2026-12-23 15:23:07,573 INFO LOẠI Nôn ói 0.31 < ngưỡng 0.70 trong 0.1 s (1 bước) | Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:23:08 ailab python[3625369]: 2026-12-23 15:23:08,308 INFO phase waiting_motion
+Dec 23 15:23:11 ailab python[3625369]: 2026-12-23 15:23:11,029 INFO tracking frames=57 hands=28% left=3% right=24% both=0% gap_ms=90 motion_median=0.0374 motion_max=0.0756 moving=12 quiet=0
+Dec 23 15:23:11 ailab python[3625369]: 2026-12-23 15:23:11,030 INFO phase in_motion
+Dec 23 15:23:11 ailab python[3625369]: 2026-12-23 15:23:11,775 INFO region result=accepted label=K13 start_ms=583664 boundary_ms=584696 ready_ms=584798 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:11 ailab python[3625369]: 2026-12-23 15:23:11,775 INFO phase accepted
+Dec 23 15:23:11 ailab python[3625369]: 2026-12-23 15:23:11,776 INFO NHẬN Nôn ói 0.94 (ngưỡng 0.70) | Nôn ói 0.94; Cấp cứu 0.00; Đau mắt 0.00
+Dec 23 15:23:12 ailab python[3625369]: 2026-12-23 15:23:12,532 INFO phase in_motion
+Dec 23 15:23:13 ailab python[3625369]: 2026-12-23 15:23:13,353 INFO phase waiting_motion
+Dec 23 15:23:14 ailab python[3625369]: 2026-12-23 15:23:14,868 WARNING gemini_rejected reason=http_503 ms=1086
+Dec 23 15:23:14 ailab python[3625369]: 2026-12-23 15:23:14,871 INFO sentence phrase=22 source=template labels=K13
+Dec 23 15:23:16 ailab python[3625369]: 2026-12-23 15:23:16,087 INFO tracking frames=68 hands=14% left=0% right=14% both=0% gap_ms=74 motion_median=0.0043 motion_max=0.0755 moving=2 quiet=6
+Dec 23 15:23:17 ailab python[3625369]: 2026-12-23 15:23:17,480 INFO phase in_motion
+Dec 23 15:23:18 ailab python[3625369]: 2026-12-23 15:23:18,239 INFO region result=accepted label=K14 start_ms=590065 boundary_ms=591146 ready_ms=591266 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:18 ailab python[3625369]: 2026-12-23 15:23:18,239 INFO phase accepted
+Dec 23 15:23:18 ailab python[3625369]: 2026-12-23 15:23:18,240 INFO NHẬN Ho 0.93 (ngưỡng 0.70) | Ho 0.93; Đau bụng 0.00; Đau mắt 0.00
+Dec 23 15:23:21 ailab python[3625369]: 2026-12-23 15:23:21,161 INFO tracking frames=65 hands=18% left=0% right=18% both=0% gap_ms=78 motion_median=0.0077 motion_max=0.1050 moving=4 quiet=5
+Dec 23 15:23:28 ailab python[3625369]: 2026-12-23 15:23:28,267 INFO gemini_ok words=1 ms=8011
+Dec 23 15:23:28 ailab python[3625369]: 2026-12-23 15:23:28,272 INFO sentence phrase=23 source=ai labels=K14
+Dec 23 15:23:30 ailab python[3625369]: 2026-12-23 15:23:30,647 INFO phase in_motion
+Dec 23 15:23:31 ailab python[3625369]: 2026-12-23 15:23:31,384 INFO tracking frames=72 hands=15% left=0% right=15% both=0% gap_ms=70 motion_median=0.0050 motion_max=0.0445 moving=2 quiet=7
+Dec 23 15:23:31 ailab python[3625369]: 2026-12-23 15:23:31,384 INFO region result=accepted label=K14 start_ms=603251 boundary_ms=604346 ready_ms=604418 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:31 ailab python[3625369]: 2026-12-23 15:23:31,384 INFO phase accepted
+Dec 23 15:23:31 ailab python[3625369]: 2026-12-23 15:23:31,384 INFO NHẬN Ho 0.83 (ngưỡng 0.70) | Ho 0.83; Đau mắt 0.00; Nguy hiểm 0.00
+Dec 23 15:23:34 ailab python[3625369]: 2026-12-23 15:23:34,454 INFO gemini_ok words=1 ms=1046
+Dec 23 15:23:34 ailab python[3625369]: 2026-12-23 15:23:34,465 INFO sentence phrase=24 source=ai labels=K14
+Dec 23 15:23:38 ailab python[3625369]: 2026-12-23 15:23:38,824 INFO phase in_motion
+Dec 23 15:23:39 ailab python[3625369]: 2026-12-23 15:23:39,775 INFO region result=accepted label=K15 start_ms=611686 boundary_ms=612746 ready_ms=612753 samples=8 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:39 ailab python[3625369]: 2026-12-23 15:23:39,775 INFO phase accepted
+Dec 23 15:23:39 ailab python[3625369]: 2026-12-23 15:23:39,776 INFO NHẬN Tiêu chảy 0.86 (ngưỡng 0.70) | Tiêu chảy 0.86; Giúp đỡ 0.00; Đau mắt 0.00
+Dec 23 15:23:41 ailab python[3625369]: 2026-12-23 15:23:41,506 INFO tracking frames=65 hands=16% left=16% right=12% both=12% gap_ms=78 motion_median=0.0228 motion_max=0.0825 moving=6 quiet=0
+Dec 23 15:23:42 ailab python[3625369]: 2026-12-23 15:23:42,979 INFO gemini_ok words=1 ms=1199
+Dec 23 15:23:43 ailab python[3625369]: 2026-12-23 15:23:43,020 INFO sentence phrase=25 source=ai labels=K15
+Dec 23 15:23:45 ailab python[3625369]: 2026-12-23 15:23:45,435 INFO phase in_motion
+Dec 23 15:23:46 ailab python[3625369]: 2026-12-23 15:23:46,181 INFO region result=accepted label=K15 start_ms=618054 boundary_ms=619046 ready_ms=619254 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:46 ailab python[3625369]: 2026-12-23 15:23:46,181 INFO phase accepted
+Dec 23 15:23:46 ailab python[3625369]: 2026-12-23 15:23:46,181 INFO NHẬN Tiêu chảy 0.94 (ngưỡng 0.70) | Tiêu chảy 0.94; Giúp đỡ 0.00; Đau mắt 0.00
+Dec 23 15:23:46 ailab python[3625369]: 2026-12-23 15:23:46,635 INFO tracking frames=71 hands=14% left=14% right=11% both=11% gap_ms=72 motion_median=0.0170 motion_max=0.0595 moving=5 quiet=0
+Dec 23 15:23:51 ailab python[3625369]: 2026-12-23 15:23:51,501 INFO gemini_ok words=1 ms=3306
+Dec 23 15:23:51 ailab python[3625369]: 2026-12-23 15:23:51,509 INFO sentence phrase=26 source=ai labels=K15
+Dec 23 15:23:54 ailab python[3625369]: 2026-12-23 15:23:54,920 INFO LOẠI Khó thở 0.33 < ngưỡng 0.70 trong 0.1 s (1 bước) | Sổ mũi 0.24; Mệt mỏi 0.00
+Dec 23 15:23:55 ailab python[3625369]: 2026-12-23 15:23:55,250 INFO phase in_motion
+Dec 23 15:23:55 ailab python[3625369]: 2026-12-23 15:23:55,881 INFO region result=accepted label=K16 start_ms=627956 boundary_ms=628346 ready_ms=628956 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:23:55 ailab python[3625369]: 2026-12-23 15:23:55,881 INFO phase accepted
+Dec 23 15:23:55 ailab python[3625369]: 2026-12-23 15:23:55,882 INFO NHẬN Sổ mũi 0.80 (ngưỡng 0.70) | Sổ mũi 0.80; Khó thở 0.10; Mệt mỏi 0.00
+Dec 23 15:23:56 ailab python[3625369]: 2026-12-23 15:23:56,792 INFO tracking frames=73 hands=10% left=1% right=9% both=0% gap_ms=69 motion_median=0.0134 motion_max=0.0204 moving=3 quiet=2
+Dec 23 15:23:58 ailab python[3625369]: 2026-12-23 15:23:58,692 WARNING gemini_rejected reason=http_503 ms=784
+Dec 23 15:23:58 ailab python[3625369]: 2026-12-23 15:23:58,727 INFO sentence phrase=27 source=template labels=K16
+Dec 23 15:24:00 ailab python[3625369]: 2026-12-23 15:24:00,933 INFO LOẠI Khó thở 0.36 < ngưỡng 0.70 trong 0.1 s (1 bước) | Sổ mũi 0.23; Mệt mỏi 0.00
+Dec 23 15:24:01 ailab python[3625369]: 2026-12-23 15:24:01,249 INFO phase in_motion
+Dec 23 15:24:01 ailab python[3625369]: 2026-12-23 15:24:01,866 INFO region result=accepted label=K16 start_ms=633957 boundary_ms=634346 ready_ms=634957 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:01 ailab python[3625369]: 2026-12-23 15:24:01,866 INFO phase accepted
+Dec 23 15:24:01 ailab python[3625369]: 2026-12-23 15:24:01,867 INFO NHẬN Sổ mũi 0.74 (ngưỡng 0.70) | Sổ mũi 0.74; Khó thở 0.13; Mệt mỏi 0.00
+Dec 23 15:24:01 ailab python[3625369]: 2026-12-23 15:24:01,917 INFO tracking frames=72 hands=12% left=1% right=11% both=0% gap_ms=71 motion_median=0.0194 motion_max=0.0510 moving=4 quiet=2
+Dec 23 15:24:04 ailab python[3625369]: 2026-12-23 15:24:04,959 INFO gemini_ok words=1 ms=1077
+Dec 23 15:24:05 ailab python[3625369]: 2026-12-23 15:24:05,003 INFO sentence phrase=28 source=ai labels=K16
+Dec 23 15:24:07 ailab python[3625369]: 2026-12-23 15:24:07,159 INFO tracking frames=84 hands=7% left=5% right=5% both=4% gap_ms=61 motion_median=0.0119 motion_max=0.0549 moving=1 quiet=0
+Dec 23 15:24:07 ailab python[3625369]: 2026-12-23 15:24:07,449 INFO phase in_motion
+Dec 23 15:24:08 ailab python[3625369]: 2026-12-23 15:24:08,314 INFO region result=accepted label=K17 start_ms=640158 boundary_ms=641246 ready_ms=641258 samples=8 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:08 ailab python[3625369]: 2026-12-23 15:24:08,314 INFO phase accepted
+Dec 23 15:24:08 ailab python[3625369]: 2026-12-23 15:24:08,314 INFO NHẬN Mệt mỏi 0.96 (ngưỡng 0.70) | Mệt mỏi 0.96; Ốm đau 0.00; Khó thở 0.00
+Dec 23 15:24:09 ailab python[3625369]: 2026-12-23 15:24:09,822 INFO LOẠI Mệt mỏi 0.32 < ngưỡng 0.70 trong 0.3 s (2 bước) | Khó thở 0.00; Cấp cứu 0.00
+Dec 23 15:24:11 ailab python[3625369]: 2026-12-23 15:24:11,585 INFO gemini_ok words=1 ms=1246
+Dec 23 15:24:11 ailab python[3625369]: 2026-12-23 15:24:11,607 INFO sentence phrase=29 source=ai labels=K17
+Dec 23 15:24:12 ailab python[3625369]: 2026-12-23 15:24:12,200 INFO tracking frames=66 hands=13% left=13% right=13% both=13% gap_ms=76 motion_median=0.0152 motion_max=0.0367 moving=5 quiet=2
+Dec 23 15:24:14 ailab python[3625369]: 2026-12-23 15:24:14,532 INFO phase in_motion
+Dec 23 15:24:15 ailab python[3625369]: 2026-12-23 15:24:15,537 INFO region result=accepted label=K17 start_ms=647427 boundary_ms=648446 ready_ms=648560 samples=9 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:15 ailab python[3625369]: 2026-12-23 15:24:15,537 INFO phase accepted
+Dec 23 15:24:15 ailab python[3625369]: 2026-12-23 15:24:15,537 INFO NHẬN Mệt mỏi 1.00 (ngưỡng 0.70) | Mệt mỏi 1.00; Khó thở 0.00; Ốm đau 0.00
+Dec 23 15:24:17 ailab python[3625369]: 2026-12-23 15:24:17,305 INFO tracking frames=52 hands=36% left=34% right=34% both=32% gap_ms=99 motion_median=0.0098 motion_max=0.0294 moving=7 quiet=6
+Dec 23 15:24:22 ailab python[3625369]: 2026-12-23 15:24:22,377 INFO gemini_ok words=1 ms=4806
+Dec 23 15:24:22 ailab python[3625369]: 2026-12-23 15:24:22,401 INFO sentence phrase=30 source=ai labels=K17
+Dec 23 15:24:40 ailab python[3625369]: 2026-12-23 15:24:40,837 INFO session_opened id=6694990a11ae4d16a569daf658be523f
+Dec 23 15:24:41 ailab python[3625369]: 2026-12-23 15:24:41,665 INFO phase waiting_motion
+Dec 23 15:24:43 ailab python[3625369]: 2026-12-23 15:24:43,950 INFO phase in_motion
+Dec 23 15:24:45 ailab python[3625369]: 2026-12-23 15:24:45,470 INFO LOẠI Nguy hiểm 0.80 < ngưỡng 0.80 trong 0.6 s (4 bước) | Tiêu chảy 0.04; Giúp đỡ 0.02
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,028 INFO phase waiting_motion
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,204 INFO phase in_motion
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,696 INFO tracking frames=43 hands=44% left=18% right=39% both=13% gap_ms=123 motion_median=0.0112 motion_max=0.0888 moving=4 quiet=3
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,875 INFO region result=accepted label=K11 start_ms=678799 boundary_ms=679849 ready_ms=679882 samples=7 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,876 INFO phase accepted
+Dec 23 15:24:46 ailab python[3625369]: 2026-12-23 15:24:46,876 INFO NHẬN Ốm đau 0.93 (ngưỡng 0.70) | Ốm đau 0.93; Giúp đỡ 0.04; Nguy hiểm 0.01
+Dec 23 15:24:48 ailab python[3625369]: 2026-12-23 15:24:48,892 INFO sentence phrase=1 source=word labels=K11
+Dec 23 15:24:49 ailab python[3625369]: 2026-12-23 15:24:49,041 INFO phase in_motion
+Dec 23 15:24:49 ailab python[3625369]: 2026-12-23 15:24:49,788 INFO region result=accepted label=K14 start_ms=681549 boundary_ms=682399 ready_ms=682816 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:49 ailab python[3625369]: 2026-12-23 15:24:49,788 INFO phase accepted
+Dec 23 15:24:49 ailab python[3625369]: 2026-12-23 15:24:49,789 INFO NHẬN Ho 0.79 (ngưỡng 0.70) | Ho 0.79; Ốm đau 0.06; Đau mắt 0.04
+Dec 23 15:24:51 ailab python[3625369]: 2026-12-23 15:24:51,953 INFO tracking frames=36 hands=100% left=86% right=52% both=38% gap_ms=145 motion_median=0.0031 motion_max=0.0100 moving=0 quiet=33
+Dec 23 15:24:52 ailab python[3625369]: 2026-12-23 15:24:52,854 INFO gemini_ok words=1 ms=1052
+Dec 23 15:24:52 ailab python[3625369]: 2026-12-23 15:24:52,950 INFO LOẠI Tiêu chảy 0.52 < ngưỡng 0.70 trong 0.4 s (3 bước) | Đau mắt 0.00; Chảy máu 0.00
+Dec 23 15:24:52 ailab python[3625369]: 2026-12-23 15:24:52,951 INFO sentence phrase=2 source=ai labels=K14
+Dec 23 15:24:54 ailab python[3625369]: 2026-12-23 15:24:54,854 INFO LOẠI Tiêu chảy 0.31 < ngưỡng 0.70 trong 0.1 s (1 bước) | Chảy máu 0.03; Bác sĩ 0.01
+Dec 23 15:24:55 ailab python[3625369]: 2026-12-23 15:24:55,832 INFO LOẠI Chảy máu 0.55 < ngưỡng 0.70 trong 0.7 s (5 bước) | Tiêu chảy 0.26; Ốm đau 0.04
+Dec 23 15:24:56 ailab python[3625369]: 2026-12-23 15:24:56,184 INFO LOẠI Tiêu chảy 0.45 < ngưỡng 0.70 trong 0.3 s (2 bước) | Chảy máu 0.39; Ốm đau 0.04
+Dec 23 15:24:56 ailab python[3625369]: 2026-12-23 15:24:56,453 INFO LOẠI Chảy máu 0.65 < ngưỡng 0.70 trong 0.3 s (2 bước) | Tiêu chảy 0.26; Ốm đau 0.07
+Dec 23 15:24:56 ailab python[3625369]: 2026-12-23 15:24:56,587 INFO phase in_motion
+Dec 23 15:24:57 ailab python[3625369]: 2026-12-23 15:24:57,086 INFO tracking frames=39 hands=100% left=100% right=0% both=0% gap_ms=131 motion_median=0.0024 motion_max=0.2142 moving=5 quiet=29
+Dec 23 15:24:57 ailab python[3625369]: 2026-12-23 15:24:57,353 INFO region result=accepted label=K15 start_ms=689218 boundary_ms=690349 ready_ms=690385 samples=10 evidence=v11_rolling_windows p=[]
+Dec 23 15:24:57 ailab python[3625369]: 2026-12-23 15:24:57,353 INFO phase accepted
+Dec 23 15:24:57 ailab python[3625369]: 2026-12-23 15:24:57,354 INFO NHẬN Tiêu chảy 0.90 (ngưỡng 0.70) | Tiêu chảy 0.90; Chảy máu 0.06; Ốm đau 0.01

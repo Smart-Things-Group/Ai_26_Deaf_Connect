@@ -1,0 +1,10 @@
+{
+  "arm": "A5",
+  "pair": "S01_S11",
+  "samples": 9241,
+  "accuracy": 1.0,
+  "guard_passed": true,
+  "elapsed_s": 1440.928302100001,
+  "tensor_sha256": "6e060a63e4960af05cf52d1e781ca3c36e3c9c99af66461ef3c68d0708facd9e",
+  "checkpoint_sha256": "7b2e3de10ca4721eeb4fbaf80cc987a7337c789e1d4a88ed9eadcc79cd889ba6"
+}

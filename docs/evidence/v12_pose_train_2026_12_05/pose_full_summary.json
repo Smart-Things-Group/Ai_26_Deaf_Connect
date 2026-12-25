@@ -1,0 +1,35 @@
+{
+  "timing": {
+    "lite": {
+      "n": 120,
+      "p50_ms": 12.712100004137028,
+      "p95_ms": 14.86795000382699
+    },
+    "full": {
+      "n": 120,
+      "p50_ms": 17.1577500004787,
+      "p95_ms": 22.767045005093678
+    }
+  },
+  "sha256": {
+    "pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    "pose_landmarker_full.task": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
+  },
+  "lite_cached_max_error": 0.0,
+  "visual_review": {
+    "reviewer": "AI",
+    "lite_bad_source_frames": 2,
+    "full_bad_source_frames": 2,
+    "source_frames": 60,
+    "bad_images_per_model": 4,
+    "images_per_model": 120,
+    "ids": [
+      "A_UNKNOWN_IMG_7578",
+      "A_UNKNOWN_IMG_7592"
+    ]
+  },
+  "criteria_sha256": {
+    "criteria.md": "ad07b6bb2151074bfe7c090b9f390d33d36c77a9a42ac7b7c43a0ce9948e864a",
+    "criteria_addendum_2026_12_05.md": "2fd0abae8bc6770a07f834caf3d85f0dfcfc2dcd1c05d567f3c0f0747b430864"
+  }
+}

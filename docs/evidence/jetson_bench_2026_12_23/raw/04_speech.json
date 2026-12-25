@@ -1,0 +1,42 @@
+{
+ "machine": "ailab",
+ "platform": "Linux-5.10.192-tegra-aarch64-with-glibc2.31",
+ "free_mb_before": 6106,
+ "rss_mb_before": 41,
+ "rss_mb_voice": 253,
+ "rss_mb_voice_stt": 283,
+ "turns": [
+  {
+   "audio_s": 3.1,
+   "speak_s": 0.59,
+   "recognize_s": 0.2,
+   "heard": "Tôi bị đau bụng từ hôm qua bây giờ vẫn còn đau và buồn nôn"
+  },
+  {
+   "audio_s": 3.2,
+   "speak_s": 0.6,
+   "recognize_s": 0.2,
+   "heard": "Tôi bị đau bụng từ hôm qua bây giờ vẫn còn đau và buồn nôn"
+  },
+  {
+   "audio_s": 3.1,
+   "speak_s": 0.57,
+   "recognize_s": 0.18,
+   "heard": "Tôi bị đau bụng từ hôm qua bây giờ vẫn còn đau và buồn nôn"
+  },
+  {
+   "audio_s": 3.3,
+   "speak_s": 0.6,
+   "recognize_s": 0.2,
+   "heard": "Tôi bị đau bụng từ hôm qua bây giờ vẫn còn đau và buồn nôn"
+  },
+  {
+   "audio_s": 3.1,
+   "speak_s": 0.58,
+   "recognize_s": 0.19,
+   "heard": "Tôi bị đau bụng từ hôm qua bây giờ vẫn còn đau và buồn nôn"
+  }
+ ],
+ "rss_mb_after": 390,
+ "free_mb_after": 5796
+}

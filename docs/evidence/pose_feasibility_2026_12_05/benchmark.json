@@ -1,0 +1,25 @@
+{
+  "n": 300,
+  "warmup": 30,
+  "scope": "laptop serial CPU repeated real video frames, excludes camera/network; not Jetson",
+  "mediapipe": "0.10.31",
+  "source": "S01_K01_T01",
+  "metrics": {
+    "hands": {
+      "p50_ms": 17.037150002579438,
+      "p95_ms": 21.40978500028723,
+      "mean_ms": 17.743614667027334
+    },
+    "pose": {
+      "p50_ms": 10.873099996388191,
+      "p95_ms": 13.035025001954642,
+      "mean_ms": 11.242541333364594
+    },
+    "combined": {
+      "p50_ms": 29.86715000224649,
+      "p95_ms": 36.956505000125624,
+      "mean_ms": 30.929389667120024
+    }
+  },
+  "combined_fps": 32.3317081508099
+}

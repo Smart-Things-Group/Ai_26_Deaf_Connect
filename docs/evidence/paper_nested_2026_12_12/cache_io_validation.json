@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "Real Windows open-reader replacement denial; prior complete cache preserved, computed in-memory values preserved, write succeeds after reader closes.",
+  "sources": {
+    "cache_io_fix.py": "69afb59e2f84103d321efd80e3166e53025101c965b166dce683abbd11cc40bf",
+    "continue_cached_safe.py": "42f2a996855aa7cb31b865c1b25ecc9c63397ac7ad98c0d0f97dab1663790167"
+  },
+  "original_cache_addendum_sha256": "1a0228535e663bc7506251e9eeb49cb7056286941f59d2ef0e9741b630f01481"
+}

@@ -1,0 +1,26 @@
+{
+ "machine": "ailab",
+ "platform": "Linux-5.10.192-tegra-aarch64-with-glibc2.31",
+ "source": "webcam 0",
+ "results": [
+  {
+   "model": "k16_a6",
+   "frames": 1170,
+   "ms_p50": 53.0,
+   "ms_p95": 72.5,
+   "ms_max": 78.6,
+   "frames_per_s": 18.0,
+   "words": [],
+   "parts": {
+    "track": {
+     "calls": 1200,
+     "ms_mean": 52.0
+    },
+    "pose": {
+     "calls": 400,
+     "ms_mean": 9.9
+    }
+   }
+  }
+ ]
+}

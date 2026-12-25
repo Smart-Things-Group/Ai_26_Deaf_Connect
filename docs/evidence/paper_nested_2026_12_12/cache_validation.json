@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "cases": [
+    {
+      "id": "S02_K02_T01",
+      "label": "K02",
+      "view": 0,
+      "hz": [
+        15,
+        30
+      ],
+      "windows": 271,
+      "all_fields_bitwise_equal": true,
+      "original_seconds": 32.06276130001061,
+      "warm_seconds": 10.016907700017327
+    },
+    {
+      "id": "B_UNKNOWN_IMG_7597",
+      "label": "UNKNOWN",
+      "view": 0,
+      "hz": [
+        15,
+        30
+      ],
+      "windows": 276,
+      "all_fields_bitwise_equal": true,
+      "original_seconds": 24.310547200002475,
+      "warm_seconds": 10.409114799986128
+    },
+    {
+      "id": "S02_K02_T01",
+      "label": "K02",
+      "view": 1,
+      "hz": [
+        15,
+        30
+      ],
+      "windows": 271,
+      "all_fields_bitwise_equal": true,
+      "original_seconds": 32.28344869997818,
+      "warm_seconds": 9.973224999994272
+    },
+    {
+      "id": "B_UNKNOWN_IMG_7597",
+      "label": "UNKNOWN",
+      "view": 1,
+      "hz": [
+        15,
+        30
+      ],
+      "windows": 276,
+      "all_fields_bitwise_equal": true,
+      "original_seconds": 25.011908399988897,
+      "warm_seconds": 9.854330500005744
+    }
+  ],
+  "protocol_sha256": "0da9d4869ae1c2d72d486cfebc0ff6745e22686d4c5e861859012c7ad2fe76d7",
+  "implementation_sha256": "a01b206eb45afb2be293f94de00891cd0edd7dfc93c65204eb1344416cb424bc",
+  "scope": "Two source clips, two views, two rates, two trained models; all record fields exact. Not all-data validation."
+}

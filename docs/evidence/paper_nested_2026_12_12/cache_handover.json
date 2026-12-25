@@ -1,0 +1,13 @@
+{
+  "stopped_dispatcher_pids": [
+    32648,
+    14948
+  ],
+  "preserved_worker_pids": [
+    19100,
+    25672
+  ],
+  "new_supervisor_pid": 26252,
+  "unix_seconds": 1797068667.4034412,
+  "cache_addendum_sha256": "1a0228535e663bc7506251e9eeb49cb7056286941f59d2ef0e9741b630f01481"
+}

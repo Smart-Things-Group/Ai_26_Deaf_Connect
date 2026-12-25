@@ -1,0 +1,51 @@
+{
+  "summary": {
+    "A0|zoom_080|portrait_crop|15": {
+      "sign_n": 1,
+      "correct": 0,
+      "missed": 1,
+      "cross_sign": 0,
+      "duplicate": 0,
+      "correct_K01": 0,
+      "skipped_no_shoulders_windows": 0
+    },
+    "A0|zoom_080|portrait_crop|30": {
+      "sign_n": 1,
+      "correct": 0,
+      "missed": 1,
+      "cross_sign": 0,
+      "duplicate": 0,
+      "correct_K01": 0,
+      "skipped_no_shoulders_windows": 0
+    }
+  },
+  "per_video": [
+    {
+      "arm": "A0",
+      "fold": "S01",
+      "variant": "zoom_080",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S01_K01_T01",
+      "group": "S01",
+      "expected": "K01",
+      "shown": [],
+      "flagged": false,
+      "skipped_no_shoulders": 0
+    },
+    {
+      "arm": "A0",
+      "fold": "S01",
+      "variant": "zoom_080",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S01_K01_T01",
+      "group": "S01",
+      "expected": "K01",
+      "shown": [],
+      "flagged": true,
+      "skipped_no_shoulders": 0
+    }
+  ],
+  "mediapipe": "0.10.31"
+}

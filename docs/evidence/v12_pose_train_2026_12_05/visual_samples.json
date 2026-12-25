@@ -1,0 +1,786 @@
+{
+  "criteria_sha256": "ad07b6bb2151074bfe7c090b9f390d33d36c77a9a42ac7b7c43a0ce9948e864a",
+  "selection": "first sorted clips per required label; phase fractions .2/.5/.8; UNKNOWN evenly spaced source IDs at midpoint",
+  "samples": [
+    {
+      "group": "S01",
+      "id": "S01_K01_T01",
+      "label": "K01",
+      "timestamp_s": 0.834,
+      "source_frame": 25,
+      "pose_index": 25,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7718.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K01_T02",
+      "label": "K01",
+      "timestamp_s": 0.701,
+      "source_frame": 21,
+      "pose_index": 21,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7719.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K01_T03",
+      "label": "K01",
+      "timestamp_s": 0.567,
+      "source_frame": 17,
+      "pose_index": 17,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7720.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K07_T01",
+      "label": "K05",
+      "timestamp_s": 1.001,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7753.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K07_T02",
+      "label": "K05",
+      "timestamp_s": 0.934,
+      "source_frame": 28,
+      "pose_index": 28,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7754.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K07_T03",
+      "label": "K05",
+      "timestamp_s": 1.168,
+      "source_frame": 35,
+      "pose_index": 35,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7755.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K09_T01",
+      "label": "K09",
+      "timestamp_s": 1.201,
+      "source_frame": 36,
+      "pose_index": 36,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7767.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K09_T02",
+      "label": "K09",
+      "timestamp_s": 1.401,
+      "source_frame": 42,
+      "pose_index": 42,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7768.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K10_T01",
+      "label": "K10",
+      "timestamp_s": 0.934,
+      "source_frame": 28,
+      "pose_index": 28,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7773.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S01",
+      "id": "S01_K10_T02",
+      "label": "K10",
+      "timestamp_s": 0.834,
+      "source_frame": 25,
+      "pose_index": 25,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7774.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K01_T01",
+      "label": "K01",
+      "timestamp_s": 0.767,
+      "source_frame": 23,
+      "pose_index": 23,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7798.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K01_T02",
+      "label": "K01",
+      "timestamp_s": 1.935,
+      "source_frame": 58,
+      "pose_index": 58,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7799.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K01_T03",
+      "label": "K01",
+      "timestamp_s": 1.834,
+      "source_frame": 55,
+      "pose_index": 55,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7800.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K05_T01",
+      "label": "K05",
+      "timestamp_s": 0.634,
+      "source_frame": 19,
+      "pose_index": 19,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7828.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K05_T02",
+      "label": "K05",
+      "timestamp_s": 1.0,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7829.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K05_T03",
+      "label": "K05",
+      "timestamp_s": 1.167,
+      "source_frame": 35,
+      "pose_index": 35,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7831.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K09_T01",
+      "label": "K09",
+      "timestamp_s": 0.834,
+      "source_frame": 25,
+      "pose_index": 25,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7866.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K09_T02",
+      "label": "K09",
+      "timestamp_s": 1.001,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7867.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K10_T01",
+      "label": "K10",
+      "timestamp_s": 0.567,
+      "source_frame": 17,
+      "pose_index": 17,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7877.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S02",
+      "id": "S02_K10_T02",
+      "label": "K10",
+      "timestamp_s": 0.6,
+      "source_frame": 18,
+      "pose_index": 18,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7878.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K01_T01",
+      "label": "K01",
+      "timestamp_s": 0.667,
+      "source_frame": 20,
+      "pose_index": 20,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7897.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K01_T02",
+      "label": "K01",
+      "timestamp_s": 0.967,
+      "source_frame": 29,
+      "pose_index": 29,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7898.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K01_T03",
+      "label": "K01",
+      "timestamp_s": 1.134,
+      "source_frame": 34,
+      "pose_index": 34,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7899.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K05_T01",
+      "label": "K05",
+      "timestamp_s": 0.634,
+      "source_frame": 19,
+      "pose_index": 19,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7921.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K05_T02",
+      "label": "K05",
+      "timestamp_s": 1.001,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7922.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K05_T03",
+      "label": "K05",
+      "timestamp_s": 1.268,
+      "source_frame": 38,
+      "pose_index": 38,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7923.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K09_T01",
+      "label": "K09",
+      "timestamp_s": 0.767,
+      "source_frame": 23,
+      "pose_index": 23,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7950.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K09_T02",
+      "label": "K09",
+      "timestamp_s": 1.067,
+      "source_frame": 32,
+      "pose_index": 32,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7951.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K10_T01",
+      "label": "K10",
+      "timestamp_s": 0.7,
+      "source_frame": 21,
+      "pose_index": 21,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7955.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S03",
+      "id": "S03_K10_T02",
+      "label": "K10",
+      "timestamp_s": 1.067,
+      "source_frame": 32,
+      "pose_index": 32,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7956.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K01_T01",
+      "label": "K01",
+      "timestamp_s": 0.701,
+      "source_frame": 21,
+      "pose_index": 21,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7970.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K01_T02",
+      "label": "K01",
+      "timestamp_s": 0.734,
+      "source_frame": 22,
+      "pose_index": 22,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7972.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K01_T03",
+      "label": "K01",
+      "timestamp_s": 1.0,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7973.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K05_T01",
+      "label": "K05",
+      "timestamp_s": 0.534,
+      "source_frame": 16,
+      "pose_index": 16,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7995.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K05_T02",
+      "label": "K05",
+      "timestamp_s": 0.501,
+      "source_frame": 15,
+      "pose_index": 15,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7996.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K05_T03",
+      "label": "K05",
+      "timestamp_s": 0.934,
+      "source_frame": 28,
+      "pose_index": 28,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_7997.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K09_T01",
+      "label": "K09",
+      "timestamp_s": 0.634,
+      "source_frame": 19,
+      "pose_index": 19,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8017.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K09_T02",
+      "label": "K09",
+      "timestamp_s": 0.834,
+      "source_frame": 25,
+      "pose_index": 25,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8018.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K10_T01",
+      "label": "K10",
+      "timestamp_s": 0.467,
+      "source_frame": 14,
+      "pose_index": 14,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8023.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S04",
+      "id": "S04_K10_T02",
+      "label": "K10",
+      "timestamp_s": 0.734,
+      "source_frame": 22,
+      "pose_index": 22,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8024.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K01_T01",
+      "label": "K01",
+      "timestamp_s": 0.667,
+      "source_frame": 20,
+      "pose_index": 20,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8039.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K01_T02",
+      "label": "K01",
+      "timestamp_s": 0.667,
+      "source_frame": 20,
+      "pose_index": 20,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8040.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K01_T03",
+      "label": "K01",
+      "timestamp_s": 0.801,
+      "source_frame": 24,
+      "pose_index": 24,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8041.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K05_T01",
+      "label": "K05",
+      "timestamp_s": 0.467,
+      "source_frame": 14,
+      "pose_index": 14,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8062.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K05_T02",
+      "label": "K05",
+      "timestamp_s": 1.001,
+      "source_frame": 30,
+      "pose_index": 30,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8063.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K05_T03",
+      "label": "K05",
+      "timestamp_s": 1.134,
+      "source_frame": 34,
+      "pose_index": 34,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8064.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K09_T01",
+      "label": "K09",
+      "timestamp_s": 0.6,
+      "source_frame": 18,
+      "pose_index": 18,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8084.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K09_T02",
+      "label": "K09",
+      "timestamp_s": 0.8,
+      "source_frame": 24,
+      "pose_index": 24,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8085.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K10_T01",
+      "label": "K10",
+      "timestamp_s": 0.634,
+      "source_frame": 19,
+      "pose_index": 19,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8089.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "S05",
+      "id": "S05_K10_T02",
+      "label": "K10",
+      "timestamp_s": 0.701,
+      "source_frame": 21,
+      "pose_index": 21,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\VSL_2011_12g_5p\\raw\\IMG_8090.MOV",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "A_UNKNOWN_IMG_7550",
+      "label": "UNKNOWN",
+      "timestamp_s": 1.902,
+      "source_frame": 57,
+      "pose_index": 57,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\A_UNKNOWN_IMG_7550.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "A_UNKNOWN_IMG_7564",
+      "label": "UNKNOWN",
+      "timestamp_s": 2.236,
+      "source_frame": 67,
+      "pose_index": 67,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\A_UNKNOWN_IMG_7564.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "A_UNKNOWN_IMG_7578",
+      "label": "UNKNOWN",
+      "timestamp_s": 1.768,
+      "source_frame": 53,
+      "pose_index": 53,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\A_UNKNOWN_IMG_7578.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "A_UNKNOWN_IMG_7592",
+      "label": "UNKNOWN",
+      "timestamp_s": 1.702,
+      "source_frame": 51,
+      "pose_index": 51,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\A_UNKNOWN_IMG_7592.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "B_UNKNOWN_IMG_7606",
+      "label": "UNKNOWN",
+      "timestamp_s": 1.635,
+      "source_frame": 49,
+      "pose_index": 49,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\B_UNKNOWN_IMG_7606.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "B_UNKNOWN_IMG_7621",
+      "label": "UNKNOWN",
+      "timestamp_s": 2.336,
+      "source_frame": 70,
+      "pose_index": 70,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\B_UNKNOWN_IMG_7621.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "C_UNKNOWN_IMG_7635",
+      "label": "UNKNOWN",
+      "timestamp_s": 2.135,
+      "source_frame": 64,
+      "pose_index": 64,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\C_UNKNOWN_IMG_7635.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "C_UNKNOWN_IMG_7649",
+      "label": "UNKNOWN",
+      "timestamp_s": 2.336,
+      "source_frame": 70,
+      "pose_index": 70,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\C_UNKNOWN_IMG_7649.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "C_UNKNOWN_IMG_7663",
+      "label": "UNKNOWN",
+      "timestamp_s": 2.569,
+      "source_frame": 77,
+      "pose_index": 77,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\C_UNKNOWN_IMG_7663.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    },
+    {
+      "group": "UNKNOWN",
+      "id": "C_UNKNOWN_IMG_7677",
+      "label": "UNKNOWN",
+      "timestamp_s": 1.935,
+      "source_frame": 58,
+      "pose_index": 58,
+      "path": "D:\\Projects\\deaf_connnect_viet_nam\\main\\DeafConnect\\AI_edge\\dataset\\DeafContact_UNKNOWN_dataset\\clips\\UNKNOWN\\C_UNKNOWN_IMG_7677.mp4",
+      "views": [
+        "portrait_crop",
+        "rotated"
+      ]
+    }
+  ]
+}

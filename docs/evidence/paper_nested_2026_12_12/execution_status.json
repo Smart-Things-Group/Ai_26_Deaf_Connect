@@ -1,0 +1,10 @@
+{
+  "state": "COMPUTE_FINISHED_REVIEW_REQUIRED",
+  "trained_models": 110,
+  "total_models": 110,
+  "completed_pairs": 55,
+  "total_pairs": 55,
+  "failed_models": [],
+  "updated_unix_seconds": 1797214845.2060683,
+  "document_refresh_exit": 0
+}

@@ -1,0 +1,58 @@
+{
+ "machine": "ailab",
+ "platform": "Linux-5.10.192-tegra-aarch64-with-glibc2.31",
+ "source": "webcam 0",
+ "results": [
+  {
+   "model": "k16_a6",
+   "frames": 570,
+   "ms_p50": 87.3,
+   "ms_p95": 144.1,
+   "ms_max": 197.3,
+   "frames_per_s": 11.6,
+   "words": [
+    "K15",
+    "K12"
+   ],
+   "parts": {
+    "track": {
+     "calls": 600,
+     "ms_mean": 76.9
+    },
+    "pose": {
+     "calls": 200,
+     "ms_mean": 1.8
+    },
+    "probabilities": {
+     "calls": 529,
+     "ms_mean": 7.9
+    }
+   }
+  },
+  {
+   "model": "k12_a5",
+   "frames": 570,
+   "ms_p50": 88.1,
+   "ms_p95": 140.4,
+   "ms_max": 185.6,
+   "frames_per_s": 11.6,
+   "words": [
+    "K02"
+   ],
+   "parts": {
+    "track": {
+     "calls": 600,
+     "ms_mean": 78.4
+    },
+    "pose": {
+     "calls": 200,
+     "ms_mean": 1.5
+    },
+    "probabilities": {
+     "calls": 529,
+     "ms_mean": 6.9
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,123 @@
+{
+  "job": [
+    "A2",
+    41,
+    "S04"
+  ],
+  "seed": 41,
+  "train_samples": 4539,
+  "raw_train_accuracy": 1.0,
+  "calibrated_train_accuracy": 1.0,
+  "guard_threshold": 0.97,
+  "guard_passed": true,
+  "per_class_before": {
+    "K01": {
+      "n": 220,
+      "correct": 220
+    },
+    "K02": {
+      "n": 220,
+      "correct": 220
+    },
+    "K03": {
+      "n": 220,
+      "correct": 220
+    },
+    "K04": {
+      "n": 231,
+      "correct": 231
+    },
+    "K05": {
+      "n": 220,
+      "correct": 220
+    },
+    "K06": {
+      "n": 220,
+      "correct": 220
+    },
+    "K07": {
+      "n": 220,
+      "correct": 220
+    },
+    "K08": {
+      "n": 220,
+      "correct": 220
+    },
+    "K09": {
+      "n": 220,
+      "correct": 220
+    },
+    "K10": {
+      "n": 220,
+      "correct": 220
+    },
+    "K11": {
+      "n": 209,
+      "correct": 209
+    },
+    "K12": {
+      "n": 220,
+      "correct": 220
+    },
+    "UNKNOWN": {
+      "n": 1899,
+      "correct": 1899
+    }
+  },
+  "per_class_after": {
+    "K01": {
+      "n": 220,
+      "correct": 220
+    },
+    "K02": {
+      "n": 220,
+      "correct": 220
+    },
+    "K03": {
+      "n": 220,
+      "correct": 220
+    },
+    "K04": {
+      "n": 231,
+      "correct": 231
+    },
+    "K05": {
+      "n": 220,
+      "correct": 220
+    },
+    "K06": {
+      "n": 220,
+      "correct": 220
+    },
+    "K07": {
+      "n": 220,
+      "correct": 220
+    },
+    "K08": {
+      "n": 220,
+      "correct": 220
+    },
+    "K09": {
+      "n": 220,
+      "correct": 220
+    },
+    "K10": {
+      "n": 220,
+      "correct": 220
+    },
+    "K11": {
+      "n": 209,
+      "correct": 209
+    },
+    "K12": {
+      "n": 220,
+      "correct": 220
+    },
+    "UNKNOWN": {
+      "n": 1899,
+      "correct": 1899
+    }
+  },
+  "validation_used": false,
+  "weights_unchanged": true
+}

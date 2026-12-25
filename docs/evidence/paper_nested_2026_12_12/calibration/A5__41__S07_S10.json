@@ -1,0 +1,155 @@
+{
+  "job": [
+    "A5",
+    41,
+    "S07_S10"
+  ],
+  "seed": 41,
+  "train_samples": 9528,
+  "raw_train_accuracy": 1.0,
+  "calibrated_train_accuracy": 1.0,
+  "guard_threshold": 0.97,
+  "guard_passed": true,
+  "per_class_before": {
+    "K01": {
+      "n": 440,
+      "correct": 440
+    },
+    "K02": {
+      "n": 594,
+      "correct": 594
+    },
+    "K03": {
+      "n": 275,
+      "correct": 275
+    },
+    "K04": {
+      "n": 286,
+      "correct": 286
+    },
+    "K05": {
+      "n": 605,
+      "correct": 605
+    },
+    "K06": {
+      "n": 275,
+      "correct": 275
+    },
+    "K07": {
+      "n": 275,
+      "correct": 275
+    },
+    "K09": {
+      "n": 605,
+      "correct": 605
+    },
+    "K10": {
+      "n": 275,
+      "correct": 275
+    },
+    "K11": {
+      "n": 264,
+      "correct": 264
+    },
+    "K12": {
+      "n": 616,
+      "correct": 616
+    },
+    "K13": {
+      "n": 440,
+      "correct": 440
+    },
+    "K14": {
+      "n": 440,
+      "correct": 440
+    },
+    "K15": {
+      "n": 440,
+      "correct": 440
+    },
+    "K16": {
+      "n": 418,
+      "correct": 418
+    },
+    "K17": {
+      "n": 440,
+      "correct": 440
+    },
+    "UNKNOWN": {
+      "n": 2840,
+      "correct": 2840
+    }
+  },
+  "per_class_after": {
+    "K01": {
+      "n": 440,
+      "correct": 440
+    },
+    "K02": {
+      "n": 594,
+      "correct": 594
+    },
+    "K03": {
+      "n": 275,
+      "correct": 275
+    },
+    "K04": {
+      "n": 286,
+      "correct": 286
+    },
+    "K05": {
+      "n": 605,
+      "correct": 605
+    },
+    "K06": {
+      "n": 275,
+      "correct": 275
+    },
+    "K07": {
+      "n": 275,
+      "correct": 275
+    },
+    "K09": {
+      "n": 605,
+      "correct": 605
+    },
+    "K10": {
+      "n": 275,
+      "correct": 275
+    },
+    "K11": {
+      "n": 264,
+      "correct": 264
+    },
+    "K12": {
+      "n": 616,
+      "correct": 616
+    },
+    "K13": {
+      "n": 440,
+      "correct": 440
+    },
+    "K14": {
+      "n": 440,
+      "correct": 440
+    },
+    "K15": {
+      "n": 440,
+      "correct": 440
+    },
+    "K16": {
+      "n": 418,
+      "correct": 418
+    },
+    "K17": {
+      "n": 440,
+      "correct": 440
+    },
+    "UNKNOWN": {
+      "n": 2840,
+      "correct": 2840
+    }
+  },
+  "validation_used": false,
+  "weights_unchanged": true
+}

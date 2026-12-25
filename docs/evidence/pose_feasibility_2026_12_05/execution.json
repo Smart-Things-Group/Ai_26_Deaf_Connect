@@ -1,0 +1,13 @@
+{
+  "command": [
+    "C:\\Users\\CainG\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "jetson\\docs\\evidence\\pose_feasibility_2026_12_05\\extract_pose.py"
+  ],
+  "resume_returncode": 0,
+  "initial_shell_returncode": 1,
+  "initial_shell_note": "PowerShell redirected native stderr; all outputs present; cached resume records Python exit code separately",
+  "jetson_probes": {
+    "192.168.55.1:22": "TimeoutError",
+    "192.168.50.1:22": "TimeoutError"
+  }
+}

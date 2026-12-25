@@ -1,0 +1,1509 @@
+{
+  "sign_clips": 299,
+  "under_30": 198,
+  "min_frames": 5,
+  "per_person": {
+    "S01": 33,
+    "S02": 35,
+    "S03": 34,
+    "S04": 53,
+    "S05": 43
+  },
+  "rows": [
+    {
+      "id": "S01_K01_T01",
+      "group": "S01",
+      "frames": 27
+    },
+    {
+      "id": "S01_K01_T02",
+      "group": "S01",
+      "frames": 21
+    },
+    {
+      "id": "S01_K01_T03",
+      "group": "S01",
+      "frames": 12
+    },
+    {
+      "id": "S01_K01_T04",
+      "group": "S01",
+      "frames": 15
+    },
+    {
+      "id": "S01_K01_T05",
+      "group": "S01",
+      "frames": 15
+    },
+    {
+      "id": "S01_K02_T01",
+      "group": "S01",
+      "frames": 38
+    },
+    {
+      "id": "S01_K02_T02",
+      "group": "S01",
+      "frames": 28
+    },
+    {
+      "id": "S01_K02_T03",
+      "group": "S01",
+      "frames": 24
+    },
+    {
+      "id": "S01_K02_T04",
+      "group": "S01",
+      "frames": 27
+    },
+    {
+      "id": "S01_K02_T05",
+      "group": "S01",
+      "frames": 26
+    },
+    {
+      "id": "S01_K03_T01",
+      "group": "S01",
+      "frames": 46
+    },
+    {
+      "id": "S01_K03_T02",
+      "group": "S01",
+      "frames": 42
+    },
+    {
+      "id": "S01_K03_T03",
+      "group": "S01",
+      "frames": 51
+    },
+    {
+      "id": "S01_K03_T04",
+      "group": "S01",
+      "frames": 49
+    },
+    {
+      "id": "S01_K03_T05",
+      "group": "S01",
+      "frames": 43
+    },
+    {
+      "id": "S01_K04_T01",
+      "group": "S01",
+      "frames": 42
+    },
+    {
+      "id": "S01_K04_T02",
+      "group": "S01",
+      "frames": 34
+    },
+    {
+      "id": "S01_K04_T03",
+      "group": "S01",
+      "frames": 29
+    },
+    {
+      "id": "S01_K04_T04",
+      "group": "S01",
+      "frames": 30
+    },
+    {
+      "id": "S01_K04_T05",
+      "group": "S01",
+      "frames": 32
+    },
+    {
+      "id": "S01_K05_T01",
+      "group": "S01",
+      "frames": 42
+    },
+    {
+      "id": "S01_K05_T02",
+      "group": "S01",
+      "frames": 14
+    },
+    {
+      "id": "S01_K05_T03",
+      "group": "S01",
+      "frames": 15
+    },
+    {
+      "id": "S01_K05_T04",
+      "group": "S01",
+      "frames": 16
+    },
+    {
+      "id": "S01_K05_T05",
+      "group": "S01",
+      "frames": 14
+    },
+    {
+      "id": "S01_K06_T01",
+      "group": "S01",
+      "frames": 27
+    },
+    {
+      "id": "S01_K06_T02",
+      "group": "S01",
+      "frames": 42
+    },
+    {
+      "id": "S01_K06_T03",
+      "group": "S01",
+      "frames": 37
+    },
+    {
+      "id": "S01_K06_T04",
+      "group": "S01",
+      "frames": 36
+    },
+    {
+      "id": "S01_K06_T05",
+      "group": "S01",
+      "frames": 38
+    },
+    {
+      "id": "S01_K07_T01",
+      "group": "S01",
+      "frames": 31
+    },
+    {
+      "id": "S01_K07_T02",
+      "group": "S01",
+      "frames": 23
+    },
+    {
+      "id": "S01_K07_T03",
+      "group": "S01",
+      "frames": 22
+    },
+    {
+      "id": "S01_K07_T04",
+      "group": "S01",
+      "frames": 17
+    },
+    {
+      "id": "S01_K07_T05",
+      "group": "S01",
+      "frames": 18
+    },
+    {
+      "id": "S01_K08_T01",
+      "group": "S01",
+      "frames": 34
+    },
+    {
+      "id": "S01_K08_T02",
+      "group": "S01",
+      "frames": 35
+    },
+    {
+      "id": "S01_K08_T03",
+      "group": "S01",
+      "frames": 34
+    },
+    {
+      "id": "S01_K08_T04",
+      "group": "S01",
+      "frames": 31
+    },
+    {
+      "id": "S01_K08_T05",
+      "group": "S01",
+      "frames": 26
+    },
+    {
+      "id": "S01_K09_T01",
+      "group": "S01",
+      "frames": 31
+    },
+    {
+      "id": "S01_K09_T02",
+      "group": "S01",
+      "frames": 27
+    },
+    {
+      "id": "S01_K09_T03",
+      "group": "S01",
+      "frames": 32
+    },
+    {
+      "id": "S01_K09_T04",
+      "group": "S01",
+      "frames": 27
+    },
+    {
+      "id": "S01_K09_T05",
+      "group": "S01",
+      "frames": 22
+    },
+    {
+      "id": "S01_K10_T01",
+      "group": "S01",
+      "frames": 19
+    },
+    {
+      "id": "S01_K10_T02",
+      "group": "S01",
+      "frames": 15
+    },
+    {
+      "id": "S01_K10_T03",
+      "group": "S01",
+      "frames": 14
+    },
+    {
+      "id": "S01_K10_T04",
+      "group": "S01",
+      "frames": 14
+    },
+    {
+      "id": "S01_K10_T05",
+      "group": "S01",
+      "frames": 14
+    },
+    {
+      "id": "S01_K11_T01",
+      "group": "S01",
+      "frames": 15
+    },
+    {
+      "id": "S01_K11_T02",
+      "group": "S01",
+      "frames": 18
+    },
+    {
+      "id": "S01_K11_T03",
+      "group": "S01",
+      "frames": 17
+    },
+    {
+      "id": "S01_K11_T04",
+      "group": "S01",
+      "frames": 21
+    },
+    {
+      "id": "S01_K11_T05",
+      "group": "S01",
+      "frames": 19
+    },
+    {
+      "id": "S01_K12_T01",
+      "group": "S01",
+      "frames": 72
+    },
+    {
+      "id": "S01_K12_T02",
+      "group": "S01",
+      "frames": 86
+    },
+    {
+      "id": "S01_K12_T03",
+      "group": "S01",
+      "frames": 74
+    },
+    {
+      "id": "S01_K12_T04",
+      "group": "S01",
+      "frames": 69
+    },
+    {
+      "id": "S01_K12_T05",
+      "group": "S01",
+      "frames": 70
+    },
+    {
+      "id": "S02_K01_T01",
+      "group": "S02",
+      "frames": 39
+    },
+    {
+      "id": "S02_K01_T02",
+      "group": "S02",
+      "frames": 40
+    },
+    {
+      "id": "S02_K01_T03",
+      "group": "S02",
+      "frames": 31
+    },
+    {
+      "id": "S02_K01_T04",
+      "group": "S02",
+      "frames": 35
+    },
+    {
+      "id": "S02_K01_T05",
+      "group": "S02",
+      "frames": 24
+    },
+    {
+      "id": "S02_K02_T01",
+      "group": "S02",
+      "frames": 32
+    },
+    {
+      "id": "S02_K02_T02",
+      "group": "S02",
+      "frames": 45
+    },
+    {
+      "id": "S02_K02_T03",
+      "group": "S02",
+      "frames": 42
+    },
+    {
+      "id": "S02_K02_T04",
+      "group": "S02",
+      "frames": 24
+    },
+    {
+      "id": "S02_K02_T05",
+      "group": "S02",
+      "frames": 28
+    },
+    {
+      "id": "S02_K03_T01",
+      "group": "S02",
+      "frames": 57
+    },
+    {
+      "id": "S02_K03_T02",
+      "group": "S02",
+      "frames": 49
+    },
+    {
+      "id": "S02_K03_T03",
+      "group": "S02",
+      "frames": 57
+    },
+    {
+      "id": "S02_K03_T04",
+      "group": "S02",
+      "frames": 48
+    },
+    {
+      "id": "S02_K03_T05",
+      "group": "S02",
+      "frames": 64
+    },
+    {
+      "id": "S02_K04_T01",
+      "group": "S02",
+      "frames": 30
+    },
+    {
+      "id": "S02_K04_T02",
+      "group": "S02",
+      "frames": 24
+    },
+    {
+      "id": "S02_K04_T03",
+      "group": "S02",
+      "frames": 25
+    },
+    {
+      "id": "S02_K04_T04",
+      "group": "S02",
+      "frames": 20
+    },
+    {
+      "id": "S02_K04_T05",
+      "group": "S02",
+      "frames": 20
+    },
+    {
+      "id": "S02_K05_T01",
+      "group": "S02",
+      "frames": 31
+    },
+    {
+      "id": "S02_K05_T02",
+      "group": "S02",
+      "frames": 30
+    },
+    {
+      "id": "S02_K05_T03",
+      "group": "S02",
+      "frames": 28
+    },
+    {
+      "id": "S02_K05_T04",
+      "group": "S02",
+      "frames": 30
+    },
+    {
+      "id": "S02_K05_T05",
+      "group": "S02",
+      "frames": 37
+    },
+    {
+      "id": "S02_K06_T01",
+      "group": "S02",
+      "frames": 36
+    },
+    {
+      "id": "S02_K06_T02",
+      "group": "S02",
+      "frames": 33
+    },
+    {
+      "id": "S02_K06_T03",
+      "group": "S02",
+      "frames": 39
+    },
+    {
+      "id": "S02_K06_T04",
+      "group": "S02",
+      "frames": 22
+    },
+    {
+      "id": "S02_K06_T05",
+      "group": "S02",
+      "frames": 16
+    },
+    {
+      "id": "S02_K07_T01",
+      "group": "S02",
+      "frames": 13
+    },
+    {
+      "id": "S02_K07_T02",
+      "group": "S02",
+      "frames": 25
+    },
+    {
+      "id": "S02_K07_T03",
+      "group": "S02",
+      "frames": 13
+    },
+    {
+      "id": "S02_K07_T04",
+      "group": "S02",
+      "frames": 24
+    },
+    {
+      "id": "S02_K07_T05",
+      "group": "S02",
+      "frames": 14
+    },
+    {
+      "id": "S02_K08_T01",
+      "group": "S02",
+      "frames": 26
+    },
+    {
+      "id": "S02_K08_T02",
+      "group": "S02",
+      "frames": 18
+    },
+    {
+      "id": "S02_K08_T03",
+      "group": "S02",
+      "frames": 18
+    },
+    {
+      "id": "S02_K08_T04",
+      "group": "S02",
+      "frames": 29
+    },
+    {
+      "id": "S02_K08_T05",
+      "group": "S02",
+      "frames": 22
+    },
+    {
+      "id": "S02_K09_T01",
+      "group": "S02",
+      "frames": 13
+    },
+    {
+      "id": "S02_K09_T02",
+      "group": "S02",
+      "frames": 16
+    },
+    {
+      "id": "S02_K09_T03",
+      "group": "S02",
+      "frames": 14
+    },
+    {
+      "id": "S02_K09_T04",
+      "group": "S02",
+      "frames": 18
+    },
+    {
+      "id": "S02_K09_T05",
+      "group": "S02",
+      "frames": 19
+    },
+    {
+      "id": "S02_K10_T01",
+      "group": "S02",
+      "frames": 20
+    },
+    {
+      "id": "S02_K10_T02",
+      "group": "S02",
+      "frames": 13
+    },
+    {
+      "id": "S02_K10_T03",
+      "group": "S02",
+      "frames": 13
+    },
+    {
+      "id": "S02_K10_T04",
+      "group": "S02",
+      "frames": 14
+    },
+    {
+      "id": "S02_K10_T05",
+      "group": "S02",
+      "frames": 20
+    },
+    {
+      "id": "S02_K11_T01",
+      "group": "S02",
+      "frames": 6
+    },
+    {
+      "id": "S02_K11_T02",
+      "group": "S02",
+      "frames": 11
+    },
+    {
+      "id": "S02_K11_T03",
+      "group": "S02",
+      "frames": 14
+    },
+    {
+      "id": "S02_K11_T04",
+      "group": "S02",
+      "frames": 11
+    },
+    {
+      "id": "S02_K11_T05",
+      "group": "S02",
+      "frames": 11
+    },
+    {
+      "id": "S02_K12_T01",
+      "group": "S02",
+      "frames": 41
+    },
+    {
+      "id": "S02_K12_T02",
+      "group": "S02",
+      "frames": 41
+    },
+    {
+      "id": "S02_K12_T03",
+      "group": "S02",
+      "frames": 53
+    },
+    {
+      "id": "S02_K12_T04",
+      "group": "S02",
+      "frames": 50
+    },
+    {
+      "id": "S02_K12_T05",
+      "group": "S02",
+      "frames": 54
+    },
+    {
+      "id": "S03_K01_T01",
+      "group": "S03",
+      "frames": 17
+    },
+    {
+      "id": "S03_K01_T02",
+      "group": "S03",
+      "frames": 20
+    },
+    {
+      "id": "S03_K01_T03",
+      "group": "S03",
+      "frames": 20
+    },
+    {
+      "id": "S03_K01_T04",
+      "group": "S03",
+      "frames": 13
+    },
+    {
+      "id": "S03_K01_T05",
+      "group": "S03",
+      "frames": 17
+    },
+    {
+      "id": "S03_K02_T01",
+      "group": "S03",
+      "frames": 15
+    },
+    {
+      "id": "S03_K02_T02",
+      "group": "S03",
+      "frames": 21
+    },
+    {
+      "id": "S03_K02_T03",
+      "group": "S03",
+      "frames": 13
+    },
+    {
+      "id": "S03_K02_T04",
+      "group": "S03",
+      "frames": 24
+    },
+    {
+      "id": "S03_K02_T05",
+      "group": "S03",
+      "frames": 20
+    },
+    {
+      "id": "S03_K03_T01",
+      "group": "S03",
+      "frames": 41
+    },
+    {
+      "id": "S03_K03_T02",
+      "group": "S03",
+      "frames": 43
+    },
+    {
+      "id": "S03_K03_T03",
+      "group": "S03",
+      "frames": 43
+    },
+    {
+      "id": "S03_K03_T04",
+      "group": "S03",
+      "frames": 35
+    },
+    {
+      "id": "S03_K03_T05",
+      "group": "S03",
+      "frames": 32
+    },
+    {
+      "id": "S03_K04_T01",
+      "group": "S03",
+      "frames": 21
+    },
+    {
+      "id": "S03_K04_T02",
+      "group": "S03",
+      "frames": 24
+    },
+    {
+      "id": "S03_K04_T03",
+      "group": "S03",
+      "frames": 8
+    },
+    {
+      "id": "S03_K04_T04",
+      "group": "S03",
+      "frames": 23
+    },
+    {
+      "id": "S03_K04_T05",
+      "group": "S03",
+      "frames": 21
+    },
+    {
+      "id": "S03_K05_T01",
+      "group": "S03",
+      "frames": 18
+    },
+    {
+      "id": "S03_K05_T02",
+      "group": "S03",
+      "frames": 25
+    },
+    {
+      "id": "S03_K05_T03",
+      "group": "S03",
+      "frames": 25
+    },
+    {
+      "id": "S03_K05_T04",
+      "group": "S03",
+      "frames": 21
+    },
+    {
+      "id": "S03_K05_T05",
+      "group": "S03",
+      "frames": 26
+    },
+    {
+      "id": "S03_K06_T01",
+      "group": "S03",
+      "frames": 33
+    },
+    {
+      "id": "S03_K06_T02",
+      "group": "S03",
+      "frames": 32
+    },
+    {
+      "id": "S03_K06_T03",
+      "group": "S03",
+      "frames": 31
+    },
+    {
+      "id": "S03_K06_T04",
+      "group": "S03",
+      "frames": 21
+    },
+    {
+      "id": "S03_K06_T05",
+      "group": "S03",
+      "frames": 27
+    },
+    {
+      "id": "S03_K07_T01",
+      "group": "S03",
+      "frames": 18
+    },
+    {
+      "id": "S03_K07_T02",
+      "group": "S03",
+      "frames": 20
+    },
+    {
+      "id": "S03_K07_T03",
+      "group": "S03",
+      "frames": 18
+    },
+    {
+      "id": "S03_K07_T04",
+      "group": "S03",
+      "frames": 20
+    },
+    {
+      "id": "S03_K07_T05",
+      "group": "S03",
+      "frames": 16
+    },
+    {
+      "id": "S03_K08_T01",
+      "group": "S03",
+      "frames": 23
+    },
+    {
+      "id": "S03_K08_T02",
+      "group": "S03",
+      "frames": 36
+    },
+    {
+      "id": "S03_K08_T03",
+      "group": "S03",
+      "frames": 32
+    },
+    {
+      "id": "S03_K08_T04",
+      "group": "S03",
+      "frames": 30
+    },
+    {
+      "id": "S03_K08_T05",
+      "group": "S03",
+      "frames": 30
+    },
+    {
+      "id": "S03_K09_T01",
+      "group": "S03",
+      "frames": 39
+    },
+    {
+      "id": "S03_K09_T02",
+      "group": "S03",
+      "frames": 32
+    },
+    {
+      "id": "S03_K09_T03",
+      "group": "S03",
+      "frames": 37
+    },
+    {
+      "id": "S03_K09_T04",
+      "group": "S03",
+      "frames": 28
+    },
+    {
+      "id": "S03_K09_T05",
+      "group": "S03",
+      "frames": 28
+    },
+    {
+      "id": "S03_K10_T01",
+      "group": "S03",
+      "frames": 36
+    },
+    {
+      "id": "S03_K10_T02",
+      "group": "S03",
+      "frames": 36
+    },
+    {
+      "id": "S03_K10_T03",
+      "group": "S03",
+      "frames": 37
+    },
+    {
+      "id": "S03_K10_T04",
+      "group": "S03",
+      "frames": 37
+    },
+    {
+      "id": "S03_K10_T05",
+      "group": "S03",
+      "frames": 37
+    },
+    {
+      "id": "S03_K11_T01",
+      "group": "S03",
+      "frames": 17
+    },
+    {
+      "id": "S03_K11_T02",
+      "group": "S03",
+      "frames": 18
+    },
+    {
+      "id": "S03_K11_T03",
+      "group": "S03",
+      "frames": 17
+    },
+    {
+      "id": "S03_K11_T04",
+      "group": "S03",
+      "frames": 12
+    },
+    {
+      "id": "S03_K12_T01",
+      "group": "S03",
+      "frames": 49
+    },
+    {
+      "id": "S03_K12_T02",
+      "group": "S03",
+      "frames": 58
+    },
+    {
+      "id": "S03_K12_T03",
+      "group": "S03",
+      "frames": 58
+    },
+    {
+      "id": "S03_K12_T04",
+      "group": "S03",
+      "frames": 61
+    },
+    {
+      "id": "S03_K12_T05",
+      "group": "S03",
+      "frames": 56
+    },
+    {
+      "id": "S04_K01_T01",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K01_T02",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K01_T03",
+      "group": "S04",
+      "frames": 12
+    },
+    {
+      "id": "S04_K01_T04",
+      "group": "S04",
+      "frames": 17
+    },
+    {
+      "id": "S04_K01_T05",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K02_T01",
+      "group": "S04",
+      "frames": 17
+    },
+    {
+      "id": "S04_K02_T02",
+      "group": "S04",
+      "frames": 15
+    },
+    {
+      "id": "S04_K02_T03",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K02_T04",
+      "group": "S04",
+      "frames": 13
+    },
+    {
+      "id": "S04_K03_T01",
+      "group": "S04",
+      "frames": 24
+    },
+    {
+      "id": "S04_K03_T02",
+      "group": "S04",
+      "frames": 30
+    },
+    {
+      "id": "S04_K03_T03",
+      "group": "S04",
+      "frames": 28
+    },
+    {
+      "id": "S04_K03_T04",
+      "group": "S04",
+      "frames": 28
+    },
+    {
+      "id": "S04_K03_T05",
+      "group": "S04",
+      "frames": 29
+    },
+    {
+      "id": "S04_K04_T01",
+      "group": "S04",
+      "frames": 15
+    },
+    {
+      "id": "S04_K04_T02",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K04_T03",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K04_T04",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K04_T05",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K05_T01",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K05_T02",
+      "group": "S04",
+      "frames": 13
+    },
+    {
+      "id": "S04_K05_T03",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K05_T04",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K05_T05",
+      "group": "S04",
+      "frames": 15
+    },
+    {
+      "id": "S04_K06_T01",
+      "group": "S04",
+      "frames": 13
+    },
+    {
+      "id": "S04_K06_T02",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K06_T03",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K06_T04",
+      "group": "S04",
+      "frames": 15
+    },
+    {
+      "id": "S04_K06_T05",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K07_T01",
+      "group": "S04",
+      "frames": 9
+    },
+    {
+      "id": "S04_K07_T02",
+      "group": "S04",
+      "frames": 17
+    },
+    {
+      "id": "S04_K07_T03",
+      "group": "S04",
+      "frames": 12
+    },
+    {
+      "id": "S04_K07_T04",
+      "group": "S04",
+      "frames": 12
+    },
+    {
+      "id": "S04_K07_T05",
+      "group": "S04",
+      "frames": 5
+    },
+    {
+      "id": "S04_K08_T01",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K08_T02",
+      "group": "S04",
+      "frames": 18
+    },
+    {
+      "id": "S04_K08_T03",
+      "group": "S04",
+      "frames": 20
+    },
+    {
+      "id": "S04_K08_T04",
+      "group": "S04",
+      "frames": 22
+    },
+    {
+      "id": "S04_K08_T05",
+      "group": "S04",
+      "frames": 22
+    },
+    {
+      "id": "S04_K09_T01",
+      "group": "S04",
+      "frames": 12
+    },
+    {
+      "id": "S04_K09_T02",
+      "group": "S04",
+      "frames": 13
+    },
+    {
+      "id": "S04_K09_T03",
+      "group": "S04",
+      "frames": 19
+    },
+    {
+      "id": "S04_K09_T04",
+      "group": "S04",
+      "frames": 17
+    },
+    {
+      "id": "S04_K09_T05",
+      "group": "S04",
+      "frames": 13
+    },
+    {
+      "id": "S04_K10_T01",
+      "group": "S04",
+      "frames": 20
+    },
+    {
+      "id": "S04_K10_T02",
+      "group": "S04",
+      "frames": 22
+    },
+    {
+      "id": "S04_K10_T03",
+      "group": "S04",
+      "frames": 11
+    },
+    {
+      "id": "S04_K10_T04",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K10_T05",
+      "group": "S04",
+      "frames": 21
+    },
+    {
+      "id": "S04_K11_T01",
+      "group": "S04",
+      "frames": 15
+    },
+    {
+      "id": "S04_K11_T02",
+      "group": "S04",
+      "frames": 16
+    },
+    {
+      "id": "S04_K11_T03",
+      "group": "S04",
+      "frames": 11
+    },
+    {
+      "id": "S04_K11_T04",
+      "group": "S04",
+      "frames": 14
+    },
+    {
+      "id": "S04_K11_T05",
+      "group": "S04",
+      "frames": 12
+    },
+    {
+      "id": "S04_K12_T01",
+      "group": "S04",
+      "frames": 43
+    },
+    {
+      "id": "S04_K12_T02",
+      "group": "S04",
+      "frames": 46
+    },
+    {
+      "id": "S04_K12_T03",
+      "group": "S04",
+      "frames": 46
+    },
+    {
+      "id": "S04_K12_T04",
+      "group": "S04",
+      "frames": 49
+    },
+    {
+      "id": "S04_K12_T05",
+      "group": "S04",
+      "frames": 52
+    },
+    {
+      "id": "S05_K01_T01",
+      "group": "S05",
+      "frames": 18
+    },
+    {
+      "id": "S05_K01_T02",
+      "group": "S05",
+      "frames": 27
+    },
+    {
+      "id": "S05_K01_T03",
+      "group": "S05",
+      "frames": 22
+    },
+    {
+      "id": "S05_K01_T04",
+      "group": "S05",
+      "frames": 24
+    },
+    {
+      "id": "S05_K01_T05",
+      "group": "S05",
+      "frames": 23
+    },
+    {
+      "id": "S05_K02_T01",
+      "group": "S05",
+      "frames": 27
+    },
+    {
+      "id": "S05_K02_T02",
+      "group": "S05",
+      "frames": 22
+    },
+    {
+      "id": "S05_K02_T03",
+      "group": "S05",
+      "frames": 25
+    },
+    {
+      "id": "S05_K02_T04",
+      "group": "S05",
+      "frames": 22
+    },
+    {
+      "id": "S05_K02_T05",
+      "group": "S05",
+      "frames": 21
+    },
+    {
+      "id": "S05_K03_T01",
+      "group": "S05",
+      "frames": 43
+    },
+    {
+      "id": "S05_K03_T02",
+      "group": "S05",
+      "frames": 31
+    },
+    {
+      "id": "S05_K03_T03",
+      "group": "S05",
+      "frames": 32
+    },
+    {
+      "id": "S05_K03_T04",
+      "group": "S05",
+      "frames": 30
+    },
+    {
+      "id": "S05_K03_T05",
+      "group": "S05",
+      "frames": 32
+    },
+    {
+      "id": "S05_K04_T01",
+      "group": "S05",
+      "frames": 29
+    },
+    {
+      "id": "S05_K04_T02",
+      "group": "S05",
+      "frames": 18
+    },
+    {
+      "id": "S05_K04_T03",
+      "group": "S05",
+      "frames": 17
+    },
+    {
+      "id": "S05_K04_T04",
+      "group": "S05",
+      "frames": 13
+    },
+    {
+      "id": "S05_K04_T05",
+      "group": "S05",
+      "frames": 17
+    },
+    {
+      "id": "S05_K04_T06",
+      "group": "S05",
+      "frames": 11
+    },
+    {
+      "id": "S05_K05_T01",
+      "group": "S05",
+      "frames": 20
+    },
+    {
+      "id": "S05_K05_T02",
+      "group": "S05",
+      "frames": 25
+    },
+    {
+      "id": "S05_K05_T03",
+      "group": "S05",
+      "frames": 23
+    },
+    {
+      "id": "S05_K05_T04",
+      "group": "S05",
+      "frames": 29
+    },
+    {
+      "id": "S05_K05_T05",
+      "group": "S05",
+      "frames": 22
+    },
+    {
+      "id": "S05_K06_T01",
+      "group": "S05",
+      "frames": 22
+    },
+    {
+      "id": "S05_K06_T02",
+      "group": "S05",
+      "frames": 28
+    },
+    {
+      "id": "S05_K06_T03",
+      "group": "S05",
+      "frames": 30
+    },
+    {
+      "id": "S05_K06_T04",
+      "group": "S05",
+      "frames": 29
+    },
+    {
+      "id": "S05_K06_T05",
+      "group": "S05",
+      "frames": 24
+    },
+    {
+      "id": "S05_K07_T01",
+      "group": "S05",
+      "frames": 14
+    },
+    {
+      "id": "S05_K07_T02",
+      "group": "S05",
+      "frames": 18
+    },
+    {
+      "id": "S05_K07_T03",
+      "group": "S05",
+      "frames": 18
+    },
+    {
+      "id": "S05_K07_T04",
+      "group": "S05",
+      "frames": 23
+    },
+    {
+      "id": "S05_K07_T05",
+      "group": "S05",
+      "frames": 21
+    },
+    {
+      "id": "S05_K08_T01",
+      "group": "S05",
+      "frames": 31
+    },
+    {
+      "id": "S05_K08_T02",
+      "group": "S05",
+      "frames": 33
+    },
+    {
+      "id": "S05_K08_T03",
+      "group": "S05",
+      "frames": 34
+    },
+    {
+      "id": "S05_K08_T04",
+      "group": "S05",
+      "frames": 37
+    },
+    {
+      "id": "S05_K08_T05",
+      "group": "S05",
+      "frames": 32
+    },
+    {
+      "id": "S05_K09_T01",
+      "group": "S05",
+      "frames": 27
+    },
+    {
+      "id": "S05_K09_T02",
+      "group": "S05",
+      "frames": 24
+    },
+    {
+      "id": "S05_K09_T03",
+      "group": "S05",
+      "frames": 32
+    },
+    {
+      "id": "S05_K09_T04",
+      "group": "S05",
+      "frames": 19
+    },
+    {
+      "id": "S05_K09_T05",
+      "group": "S05",
+      "frames": 34
+    },
+    {
+      "id": "S05_K10_T01",
+      "group": "S05",
+      "frames": 29
+    },
+    {
+      "id": "S05_K10_T02",
+      "group": "S05",
+      "frames": 20
+    },
+    {
+      "id": "S05_K10_T03",
+      "group": "S05",
+      "frames": 29
+    },
+    {
+      "id": "S05_K10_T04",
+      "group": "S05",
+      "frames": 25
+    },
+    {
+      "id": "S05_K10_T05",
+      "group": "S05",
+      "frames": 25
+    },
+    {
+      "id": "S05_K11_T01",
+      "group": "S05",
+      "frames": 19
+    },
+    {
+      "id": "S05_K11_T02",
+      "group": "S05",
+      "frames": 12
+    },
+    {
+      "id": "S05_K11_T03",
+      "group": "S05",
+      "frames": 15
+    },
+    {
+      "id": "S05_K11_T04",
+      "group": "S05",
+      "frames": 17
+    },
+    {
+      "id": "S05_K11_T05",
+      "group": "S05",
+      "frames": 16
+    },
+    {
+      "id": "S05_K12_T01",
+      "group": "S05",
+      "frames": 52
+    },
+    {
+      "id": "S05_K12_T02",
+      "group": "S05",
+      "frames": 39
+    },
+    {
+      "id": "S05_K12_T03",
+      "group": "S05",
+      "frames": 51
+    },
+    {
+      "id": "S05_K12_T04",
+      "group": "S05",
+      "frames": 47
+    },
+    {
+      "id": "S05_K12_T05",
+      "group": "S05",
+      "frames": 58
+    }
+  ]
+}

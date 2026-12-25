@@ -1,0 +1,56 @@
+[
+  {
+    "fold": "S01",
+    "samples": 5348,
+    "A0_exact": true,
+    "skipped_no_shoulders": 12,
+    "skipped_sign": 0,
+    "skipped_unknown": 12,
+    "sha256": "46a2671f5c732691084091e6d592851478c6a8075643cb385bc8e4c627ac2bfa"
+  },
+  {
+    "fold": "S02",
+    "samples": 5143,
+    "A0_exact": true,
+    "skipped_no_shoulders": 11,
+    "skipped_sign": 0,
+    "skipped_unknown": 11,
+    "sha256": "e5ce36f5435efdba929d90c9a810f86e5d9fb971b841cf9ff4e05adb2f0f0b7a"
+  },
+  {
+    "fold": "S03",
+    "samples": 4828,
+    "A0_exact": true,
+    "skipped_no_shoulders": 17,
+    "skipped_sign": 0,
+    "skipped_unknown": 17,
+    "sha256": "2c3e0ba1d8d860258bf3be311424551c7bdb07a02317ab91337f9a4dfa48365f"
+  },
+  {
+    "fold": "S04",
+    "samples": 4545,
+    "A0_exact": true,
+    "skipped_no_shoulders": 6,
+    "skipped_sign": 0,
+    "skipped_unknown": 6,
+    "sha256": "e403558336305747019e607331e42034361f33feb22b1f91edddcedeb155a82f"
+  },
+  {
+    "fold": "S05",
+    "samples": 4728,
+    "A0_exact": true,
+    "skipped_no_shoulders": 14,
+    "skipped_sign": 0,
+    "skipped_unknown": 14,
+    "sha256": "1dcf0bce6dedc6f20d549049bc6c2fb1960fe8eacad4885b200a00a9b9c62b8b"
+  },
+  {
+    "fold": "FINAL",
+    "samples": 6675,
+    "A0_exact": true,
+    "skipped_no_shoulders": 18,
+    "skipped_sign": 0,
+    "skipped_unknown": 18,
+    "sha256": "797d1635372f66b06f40d3ae5a49d166b5da49f854ef5ab64584b3be46b41219"
+  }
+]

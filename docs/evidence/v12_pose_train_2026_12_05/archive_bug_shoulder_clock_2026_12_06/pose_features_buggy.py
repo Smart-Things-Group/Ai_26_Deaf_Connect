@@ -1,0 +1,89 @@
+"""Đặc trưng dùng chung cho train/replay V12; không sửa runtime production."""
+import numpy as np
+IDS=np.array([0,2,5,7,8,11,12,13,14,15,16])
+SWAP=np.array([0,2,1,4,3,6,5,8,7,10,9])
+
+def sample_pose(t,p,target):
+    """Đồng bộ clock của tay; vai là ngoại lệ nội suy đã duyệt."""
+    p=p[:,IDS];xy=np.zeros((len(target),11,2),np.float32);seen=np.zeros((len(target),11),bool)
+    valid=p[:,:,3]>=.5
+    inside=(t>=min(target)-1e-4)&(t<=max(target)+1e-4)
+    for point in range(11):
+        indices=np.flatnonzero(valid[:,point]&inside)
+        if not len(indices):continue
+        times=t[indices]
+        for j,q in enumerate(target):
+            k=int(np.searchsorted(times,q))
+            hit=next((h for h in (k-1,k) if 0<=h<len(times) and abs(times[h]-q)<1e-5),None)
+            if hit is not None:
+                seen[j,point]=True;xy[j,point]=p[indices[hit],point,:2]
+            elif point not in (5,6) and 0<k<len(times) and times[k]-times[k-1]<=.150+1e-6:
+                w=(q-times[k-1])/(times[k]-times[k-1])
+                seen[j,point]=True
+                xy[j,point]=(1-w)*p[indices[k-1],point,:2]+w*p[indices[k],point,:2]
+    both=valid[:,5]&valid[:,6]
+    # Không dùng vai từ ngoài đoạn được lấy mẫu.
+    both &= inside
+    if both.any():
+        for h in (5,6):
+            for d in (0,1):xy[:,h,d]=np.interp(target,t[both],p[both,h,d])
+    return xy,seen,bool(both.any())
+
+def mirror_pose(xy,seen):
+    a=xy[:,SWAP].copy();v=seen[:,SWAP].copy();a[:,:,0]=1-a[:,:,0]
+    # Nội suy vai dùng cho gốc kể cả khi mask frame gốc là false.
+    mask=v.copy();mask[:,5:7]=True;a[~mask]=0
+    return a,v
+
+def geometry_pose(xy,seen,g,rng,aspect=16/9):
+    a=xy.astype(np.float64).copy();angle=np.radians(g['angle_deg']);c,s=np.cos(angle),np.sin(angle)
+    dx=a[:,:,0]-.5;dy=(a[:,:,1]-.5)*aspect
+    a[:,:,0]=.5+g['scale']*(c*dx-s*dy)+g['shift'][0]
+    a[:,:,1]=.5+g['scale']*(s*dx+c*dy)/aspect+g['shift'][1]
+    a+=rng.normal(0,.003,a.shape)
+    valid=seen.copy();valid[:,5:7]=True;a[~valid]=0
+    return a.astype(np.float32)
+
+def features(hand,xy,seen,shape,arm,has_shoulders=True):
+    if arm=='A0':return hand.astype(np.float32).copy()
+    if not has_shoulders:return None
+    height,width=shape;pixel=np.array([width,height]);p=xy*pixel
+    mid=(p[:,5]+p[:,6])/2;origin=np.median(mid,axis=0);unit=float(np.median(np.linalg.norm(p[:,5]-p[:,6],axis=1)))
+    if not np.isfinite(unit) or unit<=1e-6:return None
+    h=hand.reshape(30,2,21,3).copy();hv=(np.count_nonzero(h,axis=(2,3))>=30)
+    h[:,:,:,:2]=(h[:,:,:,:2]*pixel-origin)/unit;h[~hv]=0
+    body=(p-origin)/unit;body[~seen]=0
+    flags=np.column_stack([hv,seen[:,5]&seen[:,6]]).astype(np.float32)
+    if arm=='A1':return np.concatenate([h.reshape(30,126),flags[:,:2]],1).astype(np.float32)
+    base=np.concatenate([h.reshape(30,126),body.reshape(30,22),flags],1)
+    if arm=='A2':return base.astype(np.float32)
+    extra=np.zeros((30,28),np.float32)
+    def angle(a,b):
+        denom=np.linalg.norm(a)*np.linalg.norm(b)
+        return float(np.arccos(np.clip(np.dot(a,b)/denom,-1,1))/np.pi) if denom>1e-12 else 0.
+    for i in range(30):
+        for side in range(2):
+            shoulder,elbow,wrist=5+side,7+side,9+side
+            if seen[i,shoulder] and seen[i,elbow]:extra[i,side*4:side*4+2]=body[i,elbow]-body[i,shoulder]
+            if seen[i,elbow] and seen[i,wrist]:extra[i,side*4+2:side*4+4]=body[i,wrist]-body[i,elbow]
+            if seen[i,[shoulder,elbow,wrist]].all():extra[i,8+side*2]=angle(body[i,shoulder]-body[i,elbow],body[i,wrist]-body[i,elbow])
+            if seen[i,[5,6,elbow]].all():extra[i,9+side*2]=angle(body[i,6-side]-body[i,shoulder],body[i,elbow]-body[i,shoulder])
+            if not hv[i,side]:continue
+            for k,point in enumerate([0,8]):
+                q=h[i,side,point,:2];start=12+side*8+k*4
+                if seen[i,0]:extra[i,start]=np.linalg.norm(q-body[i,0])
+                if seen[i,3:5].all():extra[i,start+1]=min(np.linalg.norm(q-body[i,j]) for j in [3,4])
+                if seen[i,1:3].all():extra[i,start+2]=np.linalg.norm(q-body[i,1:3].mean(0))
+                if seen[i,5:7].all():extra[i,start+3]=np.linalg.norm(q-np.array([0,.5]))
+    return np.concatenate([base,extra],1).astype(np.float32)
+
+def mirror_features(x,arm):
+    y=x.copy();h=x[:,:126].reshape(30,2,21,3)[:,::-1].copy();h[:,:,:,0]*=-1;y[:,:126]=h.reshape(30,126)
+    if arm=='A1':y[:,126:128]=x[:,126:128][:,::-1];return y
+    p=x[:,126:148].reshape(30,11,2)[:,SWAP].copy();p[:,:,0]*=-1;y[:,126:148]=p.reshape(30,22)
+    y[:,148:150]=x[:,148:150][:,::-1]
+    if arm=='A3':
+        v=x[:,151:159].reshape(30,2,2,2)[:,::-1].copy();v[:,:,:,0]*=-1;y[:,151:159]=v.reshape(30,8)
+        y[:,159:163]=x[:,159:163].reshape(30,2,2)[:,::-1].reshape(30,4)
+        y[:,163:179]=x[:,163:179].reshape(30,2,8)[:,::-1].reshape(30,16)
+    return y

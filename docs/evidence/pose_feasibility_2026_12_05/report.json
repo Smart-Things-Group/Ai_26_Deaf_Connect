@@ -1,0 +1,192 @@
+{
+  "videos": 427,
+  "source_frames": 37613,
+  "pose_inferences": 112839,
+  "groups": {
+    "S01|landscape": {
+      "videos": 60,
+      "frames": 1844,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.70270000048913,
+      "pose_ms_p95": 32.09692000164068
+    },
+    "S01|portrait_crop": {
+      "videos": 60,
+      "frames": 1844,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 25.02989999993588,
+      "pose_ms_p95": 32.678399998258094
+    },
+    "S01|rotated": {
+      "videos": 60,
+      "frames": 1844,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 25.163700000121025,
+      "pose_ms_p95": 32.41797999799018
+    },
+    "S02|landscape": {
+      "videos": 60,
+      "frames": 1662,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.58150000165915,
+      "pose_ms_p95": 31.546869999147024
+    },
+    "S02|portrait_crop": {
+      "videos": 60,
+      "frames": 1662,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 25.021800000104122,
+      "pose_ms_p95": 32.39012000121875
+    },
+    "S02|rotated": {
+      "videos": 60,
+      "frames": 1662,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 96.87123947051745,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 25.250700000469806,
+      "pose_ms_p95": 32.583040001190966
+    },
+    "S03|landscape": {
+      "videos": 59,
+      "frames": 1659,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 23.63080000031914,
+      "pose_ms_p95": 30.480950001219753
+    },
+    "S03|portrait_crop": {
+      "videos": 59,
+      "frames": 1659,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.382200001127785,
+      "pose_ms_p95": 31.80487499867013
+    },
+    "S03|rotated": {
+      "videos": 59,
+      "frames": 1659,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.27614999942307,
+      "pose_ms_p95": 31.218125001032604
+    },
+    "S04|landscape": {
+      "videos": 59,
+      "frames": 1105,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 23.58730000196374,
+      "pose_ms_p95": 30.9521000017412
+    },
+    "S04|portrait_crop": {
+      "videos": 59,
+      "frames": 1105,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.231800001871306,
+      "pose_ms_p95": 31.48950000104378
+    },
+    "S04|rotated": {
+      "videos": 59,
+      "frames": 1105,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 23.946499997691717,
+      "pose_ms_p95": 31.441900002391776
+    },
+    "S05|landscape": {
+      "videos": 61,
+      "frames": 1591,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 97.54871150219988,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.22350000051665,
+      "pose_ms_p95": 31.546619997970993
+    },
+    "S05|portrait_crop": {
+      "videos": 61,
+      "frames": 1591,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.757700000918703,
+      "pose_ms_p95": 32.288439999683746
+    },
+    "S05|rotated": {
+      "videos": 61,
+      "frames": 1591,
+      "both_shoulders_pct": 100.0,
+      "both_elbows_pct": 100.0,
+      "nose_pct": 100.0,
+      "both_ears_pct": 100.0,
+      "pose_ms_p50": 24.527199999283766,
+      "pose_ms_p95": 32.33098000055178
+    },
+    "UNKNOWN|landscape": {
+      "videos": 128,
+      "frames": 15471,
+      "both_shoulders_pct": 95.94725615668024,
+      "both_elbows_pct": 94.97770021330231,
+      "nose_pct": 95.74688126171547,
+      "both_ears_pct": 95.75980867429384,
+      "pose_ms_p50": 25.034999998752028,
+      "pose_ms_p95": 32.97914999893692
+    },
+    "UNKNOWN|portrait_crop": {
+      "videos": 128,
+      "frames": 15471,
+      "both_shoulders_pct": 96.01835692586128,
+      "both_elbows_pct": 95.1651476956887,
+      "nose_pct": 95.81151832460733,
+      "both_ears_pct": 95.8309094434749,
+      "pose_ms_p50": 25.272599999880185,
+      "pose_ms_p95": 33.50924999904237
+    },
+    "UNKNOWN|rotated": {
+      "videos": 128,
+      "frames": 15471,
+      "both_shoulders_pct": 95.60467972335337,
+      "both_elbows_pct": 95.22978475858056,
+      "nose_pct": 95.13282916424278,
+      "both_ears_pct": 95.41723224096697,
+      "pose_ms_p50": 25.284200000896817,
+      "pose_ms_p95": 33.573149998119334
+    }
+  },
+  "jetson": "NOT_RUN",
+  "hands_plus_pose": "NOT_RUN",
+  "model_sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+  "manifest_sha256": "c3456f0ac1b90a38d79d7abc3443441549e4310f51eeea62792520725b685aae",
+  "scope": "simulated views, CPU concurrent extraction; not live camera or serial throughput"
+}

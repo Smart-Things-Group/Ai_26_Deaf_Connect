@@ -1,0 +1,173 @@
+{
+  "summary": {
+    "A1|base|portrait_crop|15": {
+      "sign_n": 5,
+      "correct": 4,
+      "missed": 0,
+      "cross_sign": 1,
+      "duplicate": 0,
+      "correct_K01": 4,
+      "skipped_no_shoulders_windows": 197
+    },
+    "A1|base|portrait_crop|30": {
+      "sign_n": 5,
+      "correct": 3,
+      "missed": 1,
+      "cross_sign": 1,
+      "duplicate": 0,
+      "correct_K01": 3,
+      "skipped_no_shoulders_windows": 203
+    }
+  },
+  "per_video": [
+    {
+      "arm": "A1",
+      "fold": "S01",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S01_K01_T01",
+      "group": "S01",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 41
+    },
+    {
+      "arm": "A1",
+      "fold": "S01",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S01_K01_T01",
+      "group": "S01",
+      "expected": "K01",
+      "shown": [],
+      "flagged": true,
+      "skipped_no_shoulders": 41
+    },
+    {
+      "arm": "A1",
+      "fold": "S02",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S02_K01_T01",
+      "group": "S02",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 40
+    },
+    {
+      "arm": "A1",
+      "fold": "S02",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S02_K01_T01",
+      "group": "S02",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 40
+    },
+    {
+      "arm": "A1",
+      "fold": "S03",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S03_K01_T01",
+      "group": "S03",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 39
+    },
+    {
+      "arm": "A1",
+      "fold": "S03",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S03_K01_T01",
+      "group": "S03",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 41
+    },
+    {
+      "arm": "A1",
+      "fold": "S04",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S04_K01_T01",
+      "group": "S04",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 41
+    },
+    {
+      "arm": "A1",
+      "fold": "S04",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S04_K01_T01",
+      "group": "S04",
+      "expected": "K01",
+      "shown": [
+        "K01"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 40
+    },
+    {
+      "arm": "A1",
+      "fold": "S05",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 15,
+      "id": "S05_K01_T01",
+      "group": "S05",
+      "expected": "K01",
+      "shown": [
+        "K10"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 36
+    },
+    {
+      "arm": "A1",
+      "fold": "S05",
+      "variant": "base",
+      "view": "portrait_crop",
+      "hz": 30,
+      "id": "S05_K01_T01",
+      "group": "S05",
+      "expected": "K01",
+      "shown": [
+        "K10"
+      ],
+      "flagged": false,
+      "skipped_no_shoulders": 41
+    }
+  ],
+  "mediapipe": "0.10.31"
+}

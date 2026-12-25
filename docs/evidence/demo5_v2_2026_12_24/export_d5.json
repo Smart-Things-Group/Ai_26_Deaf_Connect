@@ -1,0 +1,15 @@
+{
+  "real_windows": 288,
+  "real_videos": 11,
+  "flipped": 27,
+  "real_max_abs_prob_error": 3.2782554626464844e-07,
+  "real_label_agreement": 1.0,
+  "tensor_samples": 3000,
+  "tensor_max_abs_prob_error": 2.3646862246096134e-11,
+  "tensor_label_agreement": 1.0,
+  "tensor_train_accuracy_torch": 1.0,
+  "pass": true,
+  "k5_demo.onnx": "2c5df4cf9b4834df83d75eac7ddfbc1a3cb2757858970635693f90d1935d6b9f",
+  "candidate_metadata.json": "2df405f3fec8a3fe69cf76c0cd3ed1aaf7d37c07c5b48b084aef7f44494e3450",
+  "parity.npz": "7377159c381e8e669d54b940844c27010bfd6b025212ff6ade369938847a54b5"
+}
