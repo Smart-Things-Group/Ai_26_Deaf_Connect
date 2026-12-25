@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Cài WiFi "DeafConnect" tự theo kênh của wlan0 trên Jetson.
+# Cài WiFi "EarConnex" tự theo kênh của wlan0 trên Jetson.
 #   sudo ./install_ap.sh            cài (hỏi mật khẩu WiFi nếu chưa có cấu hình DeafConnect-AP)
 #   sudo ./install_ap.sh --remove   gỡ script tự động (giữ cấu hình DeafConnect-AP)
-# Biến tuỳ chọn: SSID (mặc định DeafConnect), AP_ADDRESS (mặc định 192.168.50.1/24).
+# Biến tuỳ chọn: SSID (mặc định EarConnex; chạy lại script để đổi tên WiFi đã cài), AP_ADDRESS (mặc định 192.168.50.1/24).
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "Hãy chạy bằng sudo: sudo $0 $*"; exit 1; }
@@ -23,14 +23,16 @@ fi
 command -v iw > /dev/null || { echo "Cài iw..."; apt-get install -y iw; }
 
 if ! nmcli -g NAME connection show | grep -qx "$CON"; then
-    read -rsp "Mật khẩu cho WiFi ${SSID:-DeafConnect} (ít nhất 8 ký tự): " PSK; echo
+    read -rsp "Mật khẩu cho WiFi ${SSID:-EarConnex} (ít nhất 8 ký tự): " PSK; echo
     [ "${#PSK}" -ge 8 ] || { echo "Mật khẩu quá ngắn"; exit 1; }
     iw dev ap0 info > /dev/null 2>&1 || iw dev wlan0 interface add ap0 type __ap
-    nmcli connection add type wifi ifname ap0 con-name "$CON" autoconnect no ssid "${SSID:-DeafConnect}" \
+    nmcli connection add type wifi ifname ap0 con-name "$CON" autoconnect no ssid "${SSID:-EarConnex}" \
         802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
         ipv4.method shared ipv4.addresses "${AP_ADDRESS:-192.168.50.1/24}" \
         wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK"
 fi
+# Đặt tên WiFi theo SSID (cấu hình cũ tên DeafConnect cũng được đổi khi chạy lại script).
+nmcli connection modify "$CON" 802-11-wireless.ssid "${SSID:-EarConnex}"
 # Chỉ script bật DeafConnect, sau khi đã biết kênh của wlan0; NetworkManager không tự bật trên kênh cũ.
 nmcli connection modify "$CON" connection.autoconnect no
 

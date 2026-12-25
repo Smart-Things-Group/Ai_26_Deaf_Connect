@@ -71,7 +71,12 @@ function run(opts) {
       const u = String(url);
       if (u === "/web/features.json") return respond(200, { extras: true, offline_voice: true, offline_stt: false });
       if (u === "/v1/consult/phrases") return respond(200, { phrases: [{ code: "TN01", group: "Chung", stage: "tiếp nhận", say: "Xin chào, tôi là bác sĩ." },
-                                                                             { code: "TN02", group: "Chung", stage: "tiếp nhận", say: "Bạn tên là [tên], đúng không?" }] });
+                                                                             { code: "TN02", group: "Chung", stage: "tiếp nhận", say: "Bạn tên là [tên], đúng không?" },
+                                                                             { code: "TC12", group: "TH", stage: "triệu chứng", say: "Bạn có đau bụng không?" },
+                                                                             { code: "TC01", group: "Chung", stage: "triệu chứng", say: "Bạn có sốt không?" },
+                                                                             { code: "TS01", group: "Chung", stage: "tiền sử", say: "Bạn có dị ứng thuốc không?" },
+                                                                             { code: "VT03", group: "Chung", stage: "vị trí, thời gian, mức độ", say: "Bạn bị từ khi nào?" },
+                                                                             { code: "HD01", group: "Chung", stage: "hướng dẫn khi khám", say: "Bạn nằm xuống giường." }] });
       if (u === "/v1/consult/open") { const r = (server.open.shift() || (() => ({ status: 201, body: { room: "r1", doctor_token: "D", seq: 1 } })))(body); return respond(r.status, r.body); }
       if (u === "/v1/consult/preview") return respond(200, server.preview(body.text));
       if (u === "/v1/consult/end") return respond(200, { status: "closed" });
@@ -319,6 +324,32 @@ async function emptyTimelineAndPlaceholderSelection() {
   assert.deepStrictEqual(box.selection, [phrase.indexOf("["), phrase.indexOf("]") + 1], "chọn sẵn [tên]");
 }
 
+// 23-12 (chủ dự án): câu khám nhanh chia theo giai đoạn khám (thẻ chọn nhóm), trong nhóm tách theo chuyên đề;
+// tìm không cần gõ dấu và tìm trong mọi nhóm.
+async function phrasesGroupedByStageAndAccentFreeSearch() {
+  const app = run({ session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 0 }) } });
+  await wait(120);
+  const tabs = app.get("phrase-stages").children;
+  assert.deepStrictEqual(tabs.map((b) => b.textContent), ["Tiếp nhận (2)", "Triệu chứng (2)", "Tiền sử (1)", "Vị trí, mức độ (1)", "Hướng dẫn khám (1)"],
+    "thẻ hiện hết cùng lúc: nhãn dài được rút gọn");
+  const shown = () => textOf(app.get("phrases"));
+  assert.ok(tabs[0].classList.contains("chosen"), "mặc định nhóm đầu");
+  assert.ok(shown().indexOf("Xin chào, tôi là bác sĩ.") >= 0 && shown().indexOf("dị ứng thuốc") < 0, shown());
+  tabs[1].dispatch("click");
+  assert.ok(tabs[1].classList.contains("chosen") && !tabs[0].classList.contains("chosen"));
+  assert.ok(shown().indexOf("Bạn có đau bụng không?") >= 0 && shown().indexOf("Xin chào") < 0, shown());
+  assert.ok(shown().indexOf("Tiêu hóa") >= 0, "chuyên đề Tiêu hóa có tiêu đề riêng");
+  assert.ok(shown().indexOf("Bạn có sốt không?") < shown().indexOf("Tiêu hóa"), "câu chung đứng trước chuyên đề");
+  const filter = app.get("phrase-filter");
+  filter.value = "thuoc";
+  filter.dispatch("input");
+  assert.ok(shown().indexOf("Bạn có dị ứng thuốc không?") >= 0, "gõ không dấu vẫn tìm thấy, ở nhóm khác: " + shown());
+  assert.ok(shown().indexOf("Bạn có đau bụng không?") < 0);
+  filter.value = "";
+  filter.dispatch("input");
+  assert.ok(shown().indexOf("Bạn có đau bụng không?") >= 0, "xóa ô tìm thì về nhóm đang chọn");
+}
+
 (async () => {
   await openShowsTimelineAndComposer();
   await timelineReadsLikeAClinicRecord();
@@ -326,6 +357,7 @@ async function emptyTimelineAndPlaceholderSelection() {
   await everythingFromPatientIsSpokenOnce();
   await soundToggleStopsAutoSpeechOnly();
   await emptyTimelineAndPlaceholderSelection();
+  await phrasesGroupedByStageAndAccentFreeSearch();
   await conflictAsksBeforeTakeover();
   await sendUsesSignModeAndTextOnly();
   await hintShownWhenPreviewCoversLessThanHalf();

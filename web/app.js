@@ -893,7 +893,7 @@ function startDeviceMic() {
   // Theo quyết định 07-12: Mic chỉ dùng trong app WebView Android (SpeechRecognizer như APK). Trình duyệt chỉ thử
   // khi có HTTPS hoặc chạy trên chính máy (secure context); http://IP thì trình duyệt luôn từ chối mic.
   if (!Recognition || !window.isSecureContext) {
-    micStatus(target, "Mic dùng được trong app Deaf Connect trên Android. Trên trình duyệt, hãy dùng Nhập chữ.");
+    micStatus(target, "Mic dùng được trong ứng dụng Android. Trên trình duyệt, hãy dùng Nhập chữ.");
     micRender(); return;
   }
   if (!target && composing) { composing = false; saveChat(); }

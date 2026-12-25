@@ -79,7 +79,7 @@ function setRegion(id,part){
 }
 // Chạm đầu hoặc bụng trên hình cả người thì phóng to để chọn đúng chỗ.
 function tap(id,part){
-  if(!zoom&&view==='front'&&id==='head'){zoom='face';return;}
+  if(!zoom&&view==='front'&&id==='head'&&region('face')){zoom='face';return;}
   if(id==='abdomen'&&!part)zoom='belly';
   setRegion(id,part);
 }
@@ -186,7 +186,8 @@ app.addEventListener('click',e=>{
  const b=e.target.closest('button,[data-region]');if(!b)return;
  const d=b.dataset;
  // Text choices move on at once; the body map waits for "Tiếp tục" because small areas are easy to mis-tap.
- if(d.region){tap(d.region,d.part);render();return;}
+ // Bản Demo chỉ có một số vùng: chạm vùng không có trong danh mục thì báo, không chọn.
+ if(d.region){if(!region(d.region)){message('Bản Demo chỉ có vùng Đầu và Bụng.');return;}tap(d.region,d.part);render();return;}
  if(d.pick){setPart(d.pick);render();return;}
  if(d.name){setRegion(d.name);showRegion(draft);if(placed(draft))afterRegion();else navigate('region');return;}
  if(d.symptom){if(draft.symptom!==d.symptom)draft={region:draft.region,part:draft.part,symptom:d.symptom};navigate('details');return;}

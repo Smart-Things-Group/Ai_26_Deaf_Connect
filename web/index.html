@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Deaf Connect · Nhận diện ký hiệu</title>
+<title>Ear Connex · Nhận diện ký hiệu</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/app.css">
 <script>
@@ -20,7 +20,7 @@ window.addEventListener("unhandledrejection", function (e) {
 <body>
 <main id="home-page" class="page">
   <div class="page-scroll">
-    <div class="home-brand">DEAF CONNECT VIETNAM</div>
+    <div class="home-brand">EAR CONNEX</div>
     <p class="eyebrow">TRANG CHỦ</p>
     <h1>Giao tiếp bằng ký hiệu</h1>
     <p class="page-subtitle">Chọn cách giao tiếp phù hợp trong một cuộc hội thoại.</p>
@@ -109,7 +109,7 @@ window.addEventListener("unhandledrejection", function (e) {
 </main>
 
 <main id="avatar-page" class="page" hidden>
-  <header class="conversation-head"><button id="avatar-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Chữ → Ký hiệu</h1><p>Bản thử nghiệm · 86 ký hiệu</p></div></header>
+  <header class="conversation-head"><button id="avatar-back" class="head-button" type="button" aria-label="Quay lại">←</button><div><h1>Chữ → Ký hiệu</h1><p id="avatar-subtitle">Bản thử nghiệm · 86 ký hiệu</p></div></header>
   <div class="avatar-body">
     <div class="avatar-stage">
       <canvas id="avatar-canvas" aria-label="Nhân vật 3D ký câu đã nhập. Kéo để xoay."></canvas>
@@ -228,7 +228,7 @@ window.addEventListener("unhandledrejection", function (e) {
 <!-- Máy tính bảng bệnh nhân chưa có phiên khám: màn chờ, camera tắt. -->
 <main id="patient-waiting" class="page patient-waiting" hidden>
   <div class="patient-waiting-box">
-    <div class="home-brand">DEAF CONNECT VIETNAM</div>
+    <div class="home-brand">EAR CONNEX</div>
     <h1 id="patient-waiting-title">Chờ bác sĩ mở phiên khám</h1>
     <p id="patient-waiting-hint">Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.</p>
     <!-- Mã ghép đôi (chủ dự án 22-12): máy tính bảng chỉ vào phiên khi nhập đúng mã đang hiện ở màn bác sĩ. -->

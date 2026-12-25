@@ -398,19 +398,71 @@ async function loadPhrases() {
     if (!res.ok) return;
     phrases = (await res.json()).phrases || [];
   } catch (e) { return; }
+  buildStages();
   renderPhrases();
 }
-function renderPhrases() {
-  var box = $("phrases"), filter = $("phrase-filter").value.trim().toLowerCase(), stage = null;
-  box.innerHTML = "";
-  phrases.forEach(function (p) {
-    if (filter && p.say.toLowerCase().indexOf(filter) < 0) return;
-    if (p.stage !== stage) { stage = p.stage; box.appendChild(el("h3", "stage", stage)); }
-    var button = el("button", "phrase", p.say);
-    button.type = "button";
-    button.addEventListener("click", function () { choosePhrase(p.say); });
-    box.appendChild(button);
+// 23-12 (chủ dự án): chia theo giai đoạn khám (thẻ chọn nhóm); trong nhóm, câu chung trước rồi tới từng chuyên đề.
+// Ô tìm: không cần gõ dấu, tìm trong mọi nhóm; xóa ô tìm thì về nhóm đang chọn.
+var TOPICS = { Chung: "Chung", TH: "Tiêu hóa", HH: "Hô hấp", CC: "Cảm lạnh, cúm" }, TOPIC_ORDER = ["Chung", "TH", "HH", "CC"];
+var phraseStage = null;
+function fold(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase(); }
+function upperFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+// Nhãn thẻ ngắn để mọi thẻ hiện cùng lúc (xuống dòng, không phải kéo thanh cuộn ngang).
+var STAGE_SHORT = { "vị trí, thời gian, mức độ": "vị trí, mức độ", "hướng dẫn khi khám": "hướng dẫn khám" };
+function stageLabel(stage) { return upperFirst(STAGE_SHORT[stage] || stage); }
+function stagesOf() {
+  var list = [];
+  phrases.forEach(function (p) { if (list.indexOf(p.stage) < 0) list.push(p.stage); });
+  return list;
+}
+// Thẻ dựng một lần khi tải danh sách (bấm thẻ không mất focus), mỗi lần vẽ chỉ đổi trạng thái chọn.
+var stageTabs = [];
+function buildStages() {
+  var bar = $("phrase-stages"), stages = stagesOf();
+  if (stages.indexOf(phraseStage) < 0) phraseStage = stages[0] || null;
+  bar.innerHTML = "";
+  stageTabs = stages.map(function (stage) {
+    var count = phrases.filter(function (p) { return p.stage === stage; }).length;
+    var tab = el("button", "stage-tab", stageLabel(stage) + " (" + count + ")");
+    tab.title = upperFirst(stage);
+    tab.type = "button";
+    tab.addEventListener("click", function () { phraseStage = stage; $("phrase-filter").value = ""; renderPhrases(); });
+    bar.appendChild(tab);
+    return { stage: stage, tab: tab };
   });
+}
+function renderStages() {
+  var filtering = !!$("phrase-filter").value.trim();
+  stageTabs.forEach(function (s) {
+    var on = !filtering && s.stage === phraseStage;
+    s.tab.classList.toggle("chosen", on);
+    s.tab.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+function phraseButton(p) {
+  var button = el("button", "phrase", p.say);
+  button.type = "button";
+  button.addEventListener("click", function () { choosePhrase(p.say); });
+  return button;
+}
+function renderPhrases() {
+  var box = $("phrases"), filter = fold($("phrase-filter").value.trim());
+  renderStages();
+  box.innerHTML = "";
+  var stages = filter ? stagesOf() : [phraseStage], found = 0;
+  stages.forEach(function (stage) {
+    var rows = phrases.filter(function (p) { return p.stage === stage && (!filter || fold(p.say).indexOf(filter) >= 0); });
+    if (!rows.length) return;
+    found += rows.length;
+    if (filter) box.appendChild(el("h3", "stage", upperFirst(stage)));
+    var topics = TOPIC_ORDER.filter(function (g) { return rows.some(function (p) { return (TOPICS[p.group] ? p.group : "Chung") === g; }); });
+    topics.forEach(function (g) {
+      if (topics.length > 1) box.appendChild(el("h4", "topic", TOPICS[g]));
+      rows.filter(function (p) { return (TOPICS[p.group] ? p.group : "Chung") === g; })
+        .forEach(function (p) { box.appendChild(phraseButton(p)); });
+    });
+  });
+  if (filter && !found) box.appendChild(el("p", "phrases-empty", "Không có câu nào khớp. Gõ câu của bạn vào ô phía trên."));
 }
 // Câu có chỗ cần điền ([tên], [số]…): chọn sẵn chỗ đó để bác sĩ gõ đè ngay.
 function choosePhrase(say) {

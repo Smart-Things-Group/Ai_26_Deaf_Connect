@@ -155,8 +155,10 @@ class RollingDecoder:
         self._near_misses = []  # giữ qua reset(): server lấy bằng take_near_misses()
         self._near = None
         self._signs = [label for label in labels if label != UNKNOWN]
-        if tuple(labels) != tuple(self._signs) + (UNKNOWN,) or not set(COMPOUND) <= set(labels):
+        if tuple(labels) != tuple(self._signs) + (UNKNOWN,):
             raise ValueError("unexpected label order for the rolling decoder")
+        # Luật ký hiệu ghép chỉ dùng khi model có từ ghép đó (model Demo 5 từ không có K12).
+        self._compound = {label: parts for label, parts in COMPOUND.items() if label in self._signs}
         self.reset()
 
     def reset(self):
@@ -278,7 +280,7 @@ class RollingDecoder:
             mean = table.max(axis=0)
         else:  # "second": giá trị lớn thứ hai, cần ít nhất 2 cửa sổ cùng đồng ý
             mean = np.sort(table, axis=0)[-min(2, len(table))]
-        for label in COMPOUND:
+        for label in self._compound:
             index = self._signs.index(label)
             best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)
             if best >= COMPOUND_P:
@@ -339,6 +341,6 @@ class RollingDecoder:
         sign, self._pending = self._pending, None
         sign.shown_s = now
         self._shown, self._away = sign, 0
-        if sign.label in COMPOUND:
-            self._blocked, self._clear = COMPOUND[sign.label], 0
+        if sign.label in self._compound:
+            self._blocked, self._clear = self._compound[sign.label], 0
         return sign

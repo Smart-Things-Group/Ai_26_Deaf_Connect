@@ -13,7 +13,11 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from ..consult.room import RoomError
+try:
+    from ..consult.room import RoomError
+except ImportError:  # bản Demo đóng gói không có phiên khám
+    class RoomError(Exception):
+        pass
 from ..language import signs
 from ..recognition.hub import SessionBusy, SessionGone
 from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
@@ -431,7 +435,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"token": self.server.token}, cache=False)
         if parts == ["web", "features.json"]:
             voice, recognizer = self.server.offline_voice, self.server.speech_recognizer
-            return self._json(200, {"extras": self.server.extras, "offline_voice": bool(voice and voice.ready),
+            return self._json(200, {"extras": self.server.extras, "edition": self.server.edition,
+                                    "offline_voice": bool(voice and voice.ready),
                                     "offline_stt": bool(recognizer and recognizer.ready)}, cache=False)
         if parts in (["web", "state"], ["web", "preview.mjpg"]):
             # Xem kết quả và hình camera: máy này, hoặc máy khác có token trong ?t=.
@@ -607,7 +612,7 @@ def _literal_host(host):
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
                 max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
-                speech_recognizer=None, consult=None):
+                speech_recognizer=None, consult=None, edition="full"):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -626,6 +631,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
     server.consult = consult
+    server.edition = edition  # "demo": giao diện ẩn phần không có trong bản Demo (/web/features.json)
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth
     server.voice_name = voice_name  # "nova" (OpenAI, giọng AI) hoặc "edge" (giọng đọc của server)

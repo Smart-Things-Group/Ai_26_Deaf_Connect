@@ -282,7 +282,7 @@ Kiểm tra trên laptop: `node tests/web_mic_target.test.js` và [78 kiểm tra 
 
 ## Model mặc định của 8443: A6, 16 từ (20-12-2026)
 
-`start_https.sh` chạy `k16_a6` (K01–K17, bỏ K08). Quay lại A5: `MODEL=k12_a5 ./start_https.sh`. Đã cài tự chạy thì chạy lại `sudo ./start_https.sh --install`. Server 8090 và `python -m server` không tham số vẫn theo `server/config.local.json` (máy mới: A5). Tốc độ A6 trên Jetson và ký thật: NOT_RUN.
+`start_https.sh` chạy `k16_a6` (K01–K17, bỏ K08). Quay lại A5: `MODEL=k12_a5 ./start_https.sh`. Đã cài tự chạy thì chạy lại `sudo ./start_https.sh --install` rồi `sudo systemctl restart deafconnect-https` (lệnh cài không tự khởi động lại dịch vụ đang chạy). Server 8090 và `python -m server` không tham số vẫn theo `server/config.local.json` (máy mới: A5). Tốc độ A6 trên Jetson 23-12: 10,3–11,6 ảnh/s camera USB, 12,3 ảnh/s iPhone; ký thật iPhone 26/32 đúng ([kết quả](docs/evidence/jetson_bench_2026_12_23/result.md)).
 
 ## Giọng đọc và nhận lời nói offline (20-12-2026)
 
@@ -292,7 +292,7 @@ Chỉ chạy với `--extras` (8443); 8090 không đổi.
 - **Mic:** trang tách câu khi im 0,8 s (tối đa 10 s), gửi câu đó tới server, chữ hiện sau khi nói xong (không hiện chữ chạy theo lời nói). Cần HTTPS. App WebView Android chưa cho trang dùng Mic nên vẫn dùng nhận lời nói của điện thoại. Server chưa nạp được model thì Mic dùng dịch vụ của trình duyệt như trước.
 - **Model:** Zipformer-30M-RNNT-6000h của hynt, bản int8 của sherpa-onnx, giấy phép **CC BY-NC-ND 4.0: phi thương mại, phải ghi nguồn**. Silero VAD (MIT) xác nhận có giọng người trước.
 - **Bảo vệ Jetson:** đọc và nghe dùng chung một luồng ưu tiên thấp, mỗi lúc một việc, tối đa 2 nhân; còn dưới 800 MB RAM thì không nạp nhận lời nói. Tắt riêng Mic offline: `STT=0 ./start_https.sh`.
-- **Đo trên Jetson (NOT_RUN):** `.venv/bin/python -m server.tools.bench_speech --video <video người ký>`.
+- **Đo trên Jetson (23-12-2026):** đã cài và đo trên Jetson Orin: đọc 0,57–0,60 s/câu, nghe 0,18–0,20 s/câu, RAM thêm khoảng 350 MB; ký kèm đọc/nghe liên tục không làm chậm nhận diện. Lệnh: `.venv/bin/python -m server.tools.bench_speech --video /dev/video0`. Micro và giọng người thật: chưa có kết quả. [Kết quả đo Jetson](docs/evidence/jetson_bench_2026_12_23/result.md).
 
 Số đo trên laptop và giới hạn: [`offline_speech_2026_12_20`](docs/evidence/offline_speech_2026_12_20/result.md).
 
@@ -319,7 +319,7 @@ Bản đồ thành phần, luồng nhận diện, cách đọc điểm và bản
 1. **Camera USB hiện nằm ngang trong WebView.** `rotated cw` (mặc định) và chạy lại `rotated cw` đều ra hình nằm ngang (ảnh chủ dự án
    gửi 07-12: cần xoay thêm 90° theo kim đồng hồ). Hướng đúng chưa xác định. Việc tiếp: `python3 -m yanshee_client.camera_snapshot`
    (dừng `deafconnect-camera` trước), chọn ô A–D, tạo lại config. Camera sai hướng thì model nhận sai tọa độ tay/vai.
-2. **Tốc độ Jetson dưới tiêu chí khi có tay:** V11 11,8, A5 11,2 ảnh/s (tiêu chí ≥ 12). Không ký: ~20 ảnh/s. Giới hạn là MediaPipe
+2. **Tốc độ Jetson dưới tiêu chí khi có tay:** V11 11,8, A5 11,2 ảnh/s; A6 10,3–11,6 camera USB, 12,3 iPhone (đo 23-12, máy đã dọn) (tiêu chí ≥ 12). Không ký: ~20 ảnh/s. Giới hạn là MediaPipe
    Hands trên CPU (~80 ms/ảnh, ~90% thời gian), chung mọi model ([đo](docs/evidence/v12_round5_2026_12_07/result.md)). Chưa có cách sửa.
 3. **Loa HDMI của Jetson không phát tiếng** (thử 02-12). Chủ dự án xử lý sau; chữ vẫn hiện, WebView/điện thoại vẫn phát được.
 4. **Trong app WebView, Mic, Phát/tự phát, Lịch sử và Câu nhanh không chạy** (chủ dự án báo 07-12). Mã có đủ và chạy trong

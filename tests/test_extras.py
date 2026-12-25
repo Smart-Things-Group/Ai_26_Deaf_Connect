@@ -49,7 +49,7 @@ class ExtrasTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.start()
-        self.assertEqual(json.loads(self.call("GET", "/web/features.json")[2]), {"extras": False, "offline_voice": False, "offline_stt": False})
+        self.assertEqual(json.loads(self.call("GET", "/web/features.json")[2]), {"extras": False, "edition": "full", "offline_voice": False, "offline_stt": False})
         self.assertEqual(self.page("/v1/signs/gloss", "Tôi bị ho")[0], 401)
         self.assertEqual(self.page("/v1/voice/offline", "Tôi bị ho.")[0], 401)
 

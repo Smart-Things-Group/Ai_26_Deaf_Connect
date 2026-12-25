@@ -8,6 +8,9 @@ if (!pages) return;
 var SAMPLES = ["Tôi là bác sĩ, tôi giúp đỡ", "Khó thở, nguy hiểm, cần cấp cứu", "Chảy máu, nguy hiểm, gọi điện cấp cứu",
   "Đau bụng, nôn ói và tiêu chảy, cần gọi điện cho bác sĩ", "Ho, sổ mũi và mệt mỏi, bác sĩ giúp đỡ",
   "Tôi bị sốt và ho, cần nghỉ ngơi", "Tôi không hiểu, bác sĩ giúp đỡ"];
+// Bản Demo (features.edition = "demo"): dữ liệu cắt bớt; avatar chỉ có 5 ký hiệu Tôi, Cấp cứu, Bác sĩ, Đau bụng, Tiêu chảy.
+var DEMO_SAMPLES = ["Tôi bị đau bụng", "Tôi bị tiêu chảy", "Tôi cần bác sĩ", "Cấp cứu",
+  "Tôi đau bụng và tiêu chảy", "Cấp cứu, tôi cần bác sĩ", "Tôi bị đau bụng, cần bác sĩ"];
 var player = null, loading = null, turn = 0, backTo = "home", open = false, slow = false;
 var MAX_TEXT = 300, visit = 0, micBusy = false, micOn = false, micNote = "";
 
@@ -165,11 +168,15 @@ $("avatar-slow").addEventListener("click", function () {
   if (player) player.setSpeed(slow ? 0.5 : 1);
 });
 document.addEventListener("visibilitychange", function () { if (document.hidden && player && player.playing) { player.pause(); controls(); } });
-SAMPLES.forEach(function (text) {
-  var button = document.createElement("button"); button.type = "button"; button.textContent = text;
-  button.addEventListener("click", function () { $("avatar-text").value = text; sign(text); });
-  $("avatar-samples").appendChild(button);
-});
+function showSamples(list) {
+  $("avatar-samples").textContent = "";
+  list.forEach(function (text) {
+    var button = document.createElement("button"); button.type = "button"; button.textContent = text;
+    button.addEventListener("click", function () { $("avatar-text").value = text; sign(text); });
+    $("avatar-samples").appendChild(button);
+  });
+}
+showSamples(SAMPLES);
 $("home-avatar").addEventListener("click", function () { show("home", ""); });
 $("show-signs").addEventListener("click", function () { show("conversation", pages.latestText().slice(0, 300)); });
 // Giữ ?camera=… và #token=… để quay về đúng chế độ của máy này.
@@ -182,5 +189,13 @@ fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.
   if (!features.extras) return;
   $("home-extras").hidden = false;
   $("show-signs").hidden = false;
+  if (features.edition === "demo") {
+    $("avatar-subtitle").textContent = "Bản Demo · 5 ký hiệu";
+    // Câu nhanh: bản Demo chỉ có bối cảnh Đời sống và Bệnh viện.
+    Array.prototype.slice.call($("phrase-context").options).forEach(function (option) {
+      if (option.value !== "default" && option.value !== "hospital") option.remove();
+    });
+    showSamples(DEMO_SAMPLES);
+  }
 }).catch(function () {});
 })();

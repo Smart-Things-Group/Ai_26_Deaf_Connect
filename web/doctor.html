@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Bác sĩ · Deaf Connect</title>
+<title>Bác sĩ · Ear Connex</title>
 <link rel="stylesheet" href="/web/doctor.css">
 </head>
 <body>
 <!-- Trang bác sĩ của phiên khám (22-12-2026): máy tính bác sĩ mở https://<Jetson>:8443/doctor/, máy tính bảng bệnh nhân mở /patient/. -->
 <header class="top">
-  <div class="brand">DEAF CONNECT VIETNAM<small>Phiên khám · Bác sĩ <span class="prototype">Bản thử nghiệm · Chưa thẩm định</span></small></div>
+  <div class="brand">EAR CONNEX<small>Phiên khám · Bác sĩ <span class="prototype">Bản thử nghiệm · Chưa thẩm định</span></small></div>
   <div class="session">
     <p id="patient-status" class="patient-status" role="status" aria-live="polite">Chưa mở phiên</p>
     <p id="room-started" class="room-started"></p>
@@ -72,7 +72,8 @@
 
   <section class="col phrases-col" aria-label="Câu khám nhanh">
     <h2>Câu khám nhanh</h2>
-    <input id="phrase-filter" type="search" placeholder="Tìm câu…" aria-label="Tìm câu khám nhanh">
+    <input id="phrase-filter" type="search" placeholder="Tìm câu, gõ không dấu cũng được…" aria-label="Tìm câu khám nhanh">
+    <div id="phrase-stages" class="stage-tabs" role="group" aria-label="Nhóm câu theo giai đoạn khám"></div>
     <div id="phrases" class="phrases"></div>
   </section>
   </div>

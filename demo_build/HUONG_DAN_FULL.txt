@@ -1,0 +1,26 @@
+DEAF CONNECT (BẢN ĐẦY ĐỦ) - DÙNG NỘI BỘ, KHÔNG PHÁT CHO NGƯỜI NGOÀI
+
+Bản thử nghiệm, chưa thẩm định. Không dùng cho cấp cứu hay khám chữa bệnh.
+Giống server Jetson 8443 hiện tại: model A6 16 từ, avatar 86 ký hiệu, mô tả triệu chứng
+đủ 25 vùng, phiên khám Bác sĩ - Bệnh nhân, Lịch sử, giọng đọc và nghe offline.
+
+MỞ CHƯƠNG TRÌNH
+1. Mở DeafConnectFull.exe. Cửa sổ đen hỏi cách chạy, nhập số rồi Enter:
+   1 = Hội thoại trên máy này
+   2 = Phiên khám trên một máy (cửa sổ Bác sĩ + cửa sổ Bệnh nhân)
+   3 = Phiên khám với máy tính bảng qua WiFi (máy này là Bác sĩ)
+2. Cách 3: máy tính bảng cùng WiFi mở địa chỉ https://... hiện trong cửa sổ đen,
+   chọn Nâng cao -> Tiếp tục khi báo chứng chỉ; cho phép tường lửa mạng Riêng tư.
+3. Đóng cửa sổ đen để tắt.
+
+GEMINI (AI VIẾT CÂU) VÀ GIỌNG NOVA - TÙY CHỌN, CẦN INTERNET
+Exe không chứa khóa nào. Muốn bật, tạo file tên .env đặt CẠNH exe, nội dung:
+  GEMINI_API_KEY=...
+  GEMINI_MODEL=...
+  GEMINI_DATA_PROCESSING_APPROVED=true
+  OPENAI_API_KEY=...
+  NOVA_TTS_DATA_PROCESSING_APPROVED=true
+Khi bật, câu được gửi tới dịch vụ đó qua Internet. Không có file .env thì chạy offline.
+KHÔNG gửi file .env cho người khác (lộ khóa).
+
+Cấu hình, nhật ký, chứng chỉ nằm ở %LOCALAPPDATA%\DeafConnectFull.

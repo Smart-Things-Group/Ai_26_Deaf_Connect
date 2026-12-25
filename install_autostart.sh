@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Cài MỘT LẦN để Jetson tự chạy demo mỗi khi bật máy, không cần chạy lại script nào:
-#   - WiFi "DeafConnect" tự theo kênh của WiFi nguồn (network/install_ap.sh + canh chừng 30 giây)
+#   - WiFi "EarConnex" tự theo kênh của WiFi nguồn (network/install_ap.sh + canh chừng 30 giây)
 #   - server (cổng 8090) và camera là dịch vụ systemd, tự chạy lại khi lỗi
 #   - màn hình Jetson mở Firefox toàn màn hình khi đăng nhập desktop
 # Đổi WiFi nguồn (LHU AI LAB, hotspot điện thoại...) chỉ cần nối WiFi như bình thường; server không cần khởi động lại.
 #
 #   sudo ./install_autostart.sh            cài (chạy ./setup_jetson.sh trước)
-#   sudo ./install_autostart.sh --remove   gỡ tự chạy (giữ cấu hình WiFi DeafConnect và code)
+#   sudo ./install_autostart.sh --remove   gỡ tự chạy (giữ cấu hình WiFi EarConnex và code)
 # Tuỳ chọn: SCANNER=v11|v11_hands80|v11_class, FRAME=rotated|portrait|landscape, ROTATE=cw|ccw, CAMERA_INDEX=0, PORT=8090
 #   FRAME=rotated (mặc định, quyết định 04-12): webcam DỰNG DỌC, ảnh xoay lại thành 9:16 như video train.
 #   Ảnh trên màn hình bị ngược đầu thì cài lại với ROTATE=ccw. Webcam chưa dựng dọc thì dùng FRAME=portrait.
@@ -49,7 +49,7 @@ as_user .venv/bin/python -m server.tools.create_client_config --server-ip 127.0.
     --port "$PORT" --frame "$FRAME" --rotate "$ROTATE" --camera-index "$CAMERA_INDEX" ${UPSIDE_DOWN:+--upside-down}
 [ "$FRAME" = "rotated" ] && echo "   Khung: webcam DỰNG DỌC, xoay ảnh $ROTATE. Ảnh ngược đầu: ROTATE=ccw. Webcam để ngang: FRAME=portrait."
 
-echo "== 2. WiFi DeafConnect tự theo kênh"
+echo "== 2. WiFi EarConnex tự theo kênh"
 bash network/install_ap.sh
 
 echo "== 3. Dịch vụ server và camera"
@@ -105,6 +105,6 @@ for _ in $(seq 1 60); do curl -sf "http://127.0.0.1:$PORT/v1/health" > /dev/null
 curl -s "http://127.0.0.1:$PORT/v1/health" && echo
 systemctl --no-pager --lines=0 status deafconnect-server.service deafconnect-camera.service | grep -E "●|Active:" || true
 echo
-echo "Xong. Từ giờ bật máy là demo tự chạy. Thiết bị vào WiFi DeafConnect mở: http://192.168.50.1:$PORT/"
+echo "Xong. Từ giờ bật máy là demo tự chạy. Thiết bị vào WiFi EarConnex mở: http://192.168.50.1:$PORT/"
 echo "Log: journalctl -u deafconnect-server -u deafconnect-camera -t deafconnect-ap -f"
 echo "Màn hình Firefox mở ở lần đăng nhập desktop tiếp theo (hoặc chạy ngay: $DIR/kiosk.sh &)."

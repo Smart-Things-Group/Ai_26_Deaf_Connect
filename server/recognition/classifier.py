@@ -48,6 +48,13 @@ class ModelSpec:
 
 
 MODELS = {
+    # Model riêng bản Demo laptop (quyết định chủ dự án 23-12-2026): 5 từ, K12 là lớp ẩn không bao giờ hiện ra.
+    # Chỉ chạy khi --edition demo. Kết quả: docs/evidence/demo5_v2_2026_12_24/result.md. Không thay A6 của bản Full.
+    "k5_demo": ModelSpec(
+        "k5_demo.onnx", "2c5df4cf9b4834df83d75eac7ddfbc1a3cb2757858970635693f90d1935d6b9f",
+        "candidate_metadata.json", "2df405f3fec8a3fe69cf76c0cd3ed1aaf7d37c07c5b48b084aef7f44494e3450",
+        "parity.npz", 1e-5, True, k12_sampler.resample, hand_rules=True, rolling=True, pose=True, input_size=317,
+        features="pose_a6"),
     # Vòng 6 (16 từ, train trên 11 người), chủ dự án duyệt đưa vào server 11-12-2026; chỉ chạy khi chọn --model k16_a6.
     # Kết quả: docs/evidence/round6_2026_12_10/result.md. Không có K08 (Chữ viết).
     "k16_a6": ModelSpec(
@@ -143,7 +150,11 @@ class Classifier:
         self.rolling = spec.rolling
         self.resample = spec.resample
         meanings = meta["meanings"] if spec.composes else meta["label_text"]
-        self.texts = {label: meanings[label] for label in self.labels if label != UNKNOWN}
+        # Lớp ẩn (model Demo k5_demo: K12): model và bộ quét dùng, nhưng không bao giờ hiện thành từ.
+        self.hidden = tuple(meta.get("hidden_labels", ()))
+        if not set(self.hidden) <= set(self.labels) - {UNKNOWN}:
+            raise HandoffError("%s: hidden labels are not model signs" % self._folder.name)
+        self.texts = {label: meanings[label] for label in self.labels if label != UNKNOWN and label not in self.hidden}
         self.hand_rules = spec.hand_rules
         self.uses_pose = spec.pose
         if spec.pose:

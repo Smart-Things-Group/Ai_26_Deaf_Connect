@@ -1,0 +1,36 @@
+DEAF CONNECT DEMO - HƯỚNG DẪN NHANH
+
+Bản thử nghiệm, chưa thẩm định. Không dùng cho cấp cứu hay khám chữa bệnh.
+
+MỞ CHƯƠNG TRÌNH
+1. Mở DeafConnectDemo.exe. Nếu Windows báo "Windows protected your PC":
+   chọn "More info" -> "Run anyway".
+2. Cửa sổ đen hỏi cách chạy, nhập số rồi Enter:
+   1 = Hội thoại trên máy này (webcam máy này)
+   2 = Phiên khám trên một máy: mở cửa sổ Bác sĩ và cửa sổ Bệnh nhân
+   3 = Phiên khám với máy tính bảng qua WiFi (máy này là Bác sĩ)
+3. Chờ 10-30 giây, trình duyệt tự mở. Cho phép dùng camera khi được hỏi.
+4. Đóng cửa sổ đen để tắt chương trình.
+
+PHIÊN KHÁM
+- Bác sĩ bấm mở phiên, màn hình hiện mã 4 số; bên Bệnh nhân nhập mã đó.
+- Cách 3: máy tính bảng phải cùng WiFi, mở địa chỉ https://... hiện trong cửa sổ
+  đen. Trình duyệt báo chứng chỉ chưa tin cậy: chọn Nâng cao -> Tiếp tục.
+  Nếu Windows hỏi tường lửa: cho phép mạng Riêng tư (Private).
+
+KÝ HIỆU
+Đứng cách camera khoảng 1-1,5 m, thấy cả hai tay và vai, ký từng từ rồi để tay yên.
+
+BẢN DEMO CÓ ĐỦ CHỨC NĂNG NHƯNG DỮ LIỆU BỊ CẮT BỚT
+- Nhận diện ký hiệu: 5 từ (Tôi, Cấp cứu, Bác sĩ, Đau bụng, Tiêu chảy).
+  Ký hiệu khác không hiện thành chữ.
+- Chữ -> Ký hiệu (avatar): 5 ký hiệu trên.
+- Mô tả triệu chứng: vùng Đầu, Bụng, Toàn thân, Chưa rõ vị trí.
+- Câu khám của bác sĩ: 23 câu (tiếp nhận, tiêu hóa, sau khi khám).
+- Câu nhanh: bối cảnh Đời sống và Bệnh viện.
+- Nhập chữ, Mic (nghe tiếng Việt), đọc câu, Lịch sử: có.
+- Không dùng Internet, không dùng AI trực tuyến.
+
+Cấu hình, nhật ký, chứng chỉ nằm ở %LOCALAPPDATA%\DeafConnectDemo
+(xóa thư mục này để làm sạch).
+Yêu cầu: Windows 10/11 64-bit, webcam, Chrome hoặc Edge.

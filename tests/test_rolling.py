@@ -188,6 +188,13 @@ class RollingRecognizerTest(unittest.TestCase):
             self.feed(recognizer, frames)
             self.assertEqual(len(seen), len(frames))
 
+    def test_hidden_sign_is_never_shown_and_counts_as_a_movement_without_a_word(self):
+        recognizer = self.make()
+        self.classifier.hidden = ("K01",)  # như K12 của model Demo k5_demo
+        recognizer = RollingRecognizer(ScriptedTracker(), self.classifier, self.interrupted.append)
+        outcomes, gaps = self.feed(recognizer, script(*SIGN))
+        self.assertEqual((outcomes, [(g.segment_id, g.reason) for g in gaps]), ([], [(1, "no_word")]))
+
     def test_signing_movement_without_a_word_is_reported_once(self):
         frames = script((hold, .2, 600), (move, .2, .5, 900), (hold, .5, 2500))
         outcomes, gaps = self.feed(self.make(), frames)

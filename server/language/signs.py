@@ -94,6 +94,17 @@ def build_phrases(drafts=False):
 PHRASES = build_phrases()
 
 
+def restrict(codes, clinic=lambda item: False):
+    """Bản Demo: avatar chỉ ký các mã này (cách nói và câu đã duyệt chỉ gồm các mã này);
+    danh mục câu khám Nội chỉ giữ câu có clinic(câu) đúng."""
+    global PHRASES, CLINIC, CLINIC_PATTERNS, QUESTION
+    keep = set(codes)
+    PHRASES = [(p, found) for p, found in PHRASES if set(found) <= keep]
+    CLINIC = [item for item in CLINIC if clinic(item)]
+    CLINIC_PATTERNS = [(pattern, item) for pattern, item in CLINIC_PATTERNS if clinic(item)]
+    QUESTION = QUESTION & keep
+
+
 def use_drafts():
     global PHRASES
     PHRASES = build_phrases(drafts=True)

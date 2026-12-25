@@ -31,6 +31,8 @@ class RollingRecognizer(Recognizer):
         super().__init__(tracker, classifier, on_interrupt)
         # Cấu hình bộ quét do server chọn (--scanner); mặc định V11 đã khoá.
         self._pose = bool(getattr(classifier, "uses_pose", False))
+        # Lớp ẩn không hiện ra và không giải thích đoạn ký: giống một ký hiệu ngoài phạm vi.
+        self._hidden = frozenset(getattr(classifier, "hidden", ()))
         self._decoder = RollingDecoder(classifier.probabilities, classifier.labels, self._on_step,
                                        config=getattr(classifier, "decoder_config", LOCKED), windowed=self._pose)
         self._steps = []
@@ -147,6 +149,8 @@ class RollingRecognizer(Recognizer):
         if not shown:
             return None
         sign, = shown  # sau khi hiện một từ phải qua thêm ít nhất SETTLE bước mới có từ tiếp theo
+        if sign.label in self._hidden:
+            return None
         self._signs.append(sign)
         start = _ms(sign.first_s) - REACH_MS
         samples = [s for s in self._samples if start <= s.at]
