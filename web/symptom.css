@@ -88,6 +88,14 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,textarea:focus-
 .symptom-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 8px}
 .symptom-card strong{font-size:19px;line-height:1.2}
 .symptom-card.other{border-style:dashed;border-color:#a9bdb4;background:transparent;color:var(--muted)}
+/* Hình động ký hiệu (DCV-104): khung dọc 3:5, thấy cả mặt và tay. */
+.clip{display:block;border-radius:12px;background:#e6f2ec;object-fit:cover;object-position:50% 40%}
+main:has(.clips){max-width:1320px}
+.cards.clips{grid-template-columns:repeat(6,1fr);max-height:410px;min-height:0;grid-auto-rows:minmax(0,1fr)}
+.clips .symptom-card{padding:10px;gap:8px;min-height:0;min-width:0}.clips .clip{width:100%;flex:1;min-height:0;object-fit:contain;background:transparent}   /* không cắt: tay ký ở bụng phải thấy đủ */
+.clips .symptom-card.selected{border-width:3px}.clips .other span{font-size:16px;font-weight:400}
+.chosen-symptom .clip{grid-row:1/3;width:84px;height:140px}
+.review-line{display:flex;gap:16px;align-items:stretch}.review-line .review{flex:1;min-width:0}.review-line .clip{width:96px;height:160px;flex:none}
 .icon{position:relative;width:72px;height:72px;color:#17524b;background:#e6f2ec;border-radius:18px;padding:8px;flex-shrink:0}
 .icon>svg:first-child{display:block;width:100%;height:100%}
 .mark{position:absolute;right:-9px;bottom:-7px;width:32px;height:32px}
@@ -142,6 +150,8 @@ textarea{flex:1;min-height:110px;max-height:260px;width:100%;border:1px solid #8
  .map-layout{display:flex;flex-direction:column;gap:14px}.map-panel{flex:1;order:1}.map-side{display:contents}.map-side>*{order:2}.map-side h1,.map-side>.muted{order:0}
  .region-tools:not(.two){grid-template-columns:repeat(3,1fr)}.region-tools:not(.two) button:last-child{grid-column:auto}.picks button{font-size:20px}
  .cards{grid-template-columns:repeat(3,1fr);max-height:860px;gap:16px}.symptom-card{gap:12px}.symptom-card strong{font-size:22px}.icon{width:82px;height:82px;border-radius:22px}.mark{width:38px;height:38px}
+ .cards.clips{grid-template-columns:repeat(3,1fr);max-height:none}.clips .symptom-card strong{font-size:24px}.clips .other span{font-size:19px}
+ .chosen-symptom .clip{width:150px;height:250px}.review-line .clip{width:180px;height:300px}
  .asks{grid-template-columns:1fr;gap:30px}.ask{gap:14px}.ask h2{font-size:25px}.chips{gap:12px}.chip{font-size:22px;min-height:72px;padding:12px 18px;gap:14px}.chips.facts{grid-template-columns:1fr 1fr}
  
  .options{gap:18px}.option{min-height:104px;font-size:25px;padding:16px 26px;gap:20px}.check{width:36px;height:36px}
@@ -164,6 +174,8 @@ textarea{flex:1;min-height:110px;max-height:260px;width:100%;border:1px solid #8
  .region-tools{grid-template-columns:repeat(3,1fr);gap:7px}.region-tools button{font-size:14px;padding:5px;min-height:48px}.region-tools.two{grid-template-columns:1fr 1fr}.region-tools:not(.two) button:last-child{grid-column:auto}.picks button{font-size:15px;min-height:48px}
  .regions{max-height:640px}.regions button{font-size:15px;line-height:1.15}
  .cards{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(64px,1fr);gap:9px;max-height:none}.symptom-card{flex-direction:row;justify-content:flex-start;text-align:left;gap:14px;padding:7px 8px}.symptom-card strong{font-size:16px}.symptom-card.other{justify-content:center}.symptom-card.other:last-child:nth-child(odd){grid-column:1/-1}
+ .cards.clips{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);max-height:none}.clips .symptom-card{flex-direction:column;justify-content:center;text-align:center;gap:5px;padding:6px}.clips .other span{font-size:14px}
+ .chosen-symptom .clip{width:54px;height:86px}.review-line .clip{width:84px;height:140px}
  .icon{width:52px;height:52px;padding:5px;border-radius:14px}.mark{width:25px;height:25px;right:-8px}
  .asks{grid-template-columns:1fr;gap:14px}.ask{gap:7px}.ask h2{font-size:17px}.chips{gap:7px}.chip{font-size:15.5px;min-height:48px;padding:6px 10px;gap:8px}.chip .check{width:22px;height:22px;font-size:13px}
  .chosen-symptom{column-gap:16px}.chosen-symptom .muted{font-size:14px;line-height:1.3}

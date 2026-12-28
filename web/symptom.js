@@ -24,6 +24,13 @@ const pageSize=()=>window.innerWidth<720?1:2;
 const lastPage=()=>Math.max(0,Math.ceil(items.length/pageSize())-1);
 function pager(){return items.length>pageSize()?`<nav class="pager" aria-label="Chuyển trang">${button('← Trước','list-prev','',listPage===0?'disabled':'')}<span>${listPage+1} / ${lastPage()+1}</span>${button('Sau →','list-next','',listPage>=lastPage()?'disabled':'')}</nav>`:'';}
 const icon = (name,badge) => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 48 48">${icons[name]||''}</svg>${mark(badge)}</span>`;
+// Hình động ký hiệu cho triệu chứng vùng bụng (DCV-104, chủ dự án duyệt 28-12), cắt từ video từ điển bằng
+// server/tools/build_sign_clips.py. Vùng có trong bảng này chỉ hiện triệu chứng đã có hình; đầy hơi, ợ nóng, chán ăn,
+// có cục ở bụng chưa tìm được video nên tạm ẩn (vẫn còn trong danh mục), người dùng vào "Không có ở đây" để gõ chữ.
+const CLIPS={abdomen:{pain:'bung_dau',nausea:'bung_buon_non',vomit:'bung_non_oi',diarrhea:'bung_tieu_chay',constipation:'bung_tao_bon'}};
+const clipOf=(id,s)=>CLIPS[id]?.[s];
+const clip=name=>`<img class="clip" src="/web/clip_${name}.webp" alt="">`;
+const choices=id=>region(id).symptoms.filter(s=>!CLIPS[id]||clipOf(id,s.id));
 const region = id => catalog.regions.find(r=>r.id===id);
 const FACE=['head','face','eye','ear','nose','mouth'];
 const symptom = d => region(d.region)?.symptoms.find(s=>s.id===d.symptom);
@@ -111,11 +118,11 @@ const screens={
     return `${step(0)}<div class="map-layout"><section class="panel map-panel">${art}</section><div class="map-side"><h1>${head}</h1><p class="muted">Chạm vào hình hoặc vào chữ. Trái / phải là bên của bạn.</p>${bar}${picks()}${tools}</div></div>${dock(button('Tiếp tục →','after-region','primary',placed(draft)?'':'disabled'))}`;
   },
   'region-names':()=>`${step(0)}<h1>Chọn tên vùng cơ thể</h1><div class="regions">${catalog.regions.filter(r=>r.views.length).map(r=>`<button class="${draft.region===r.id?'selected':''}" data-name="${r.id}" aria-pressed="${draft.region===r.id}">${r.label}</button>`).join('')}</div>${dock()}`,
-  symptom:()=>`${step(1)}<h1>${draft.region==='unknown'||draft.region==='whole'?'Bạn đang cảm thấy gì?':`${esc(place(draft))}: bạn bị gì?`}</h1><div class="cards">${region(draft.region).symptoms.map(s=>`<button class="symptom-card ${draft.symptom===s.id?'selected':''}" data-symptom="${s.id}" aria-pressed="${draft.symptom===s.id}">${icon(s.icon,s.mark)}<strong>${esc(s.label)}</strong></button>`).join('')}<button class="symptom-card other" data-action="alternatives"><strong>Không có ở đây</strong></button></div>${dock()}`,
+  symptom:()=>`${step(1)}<h1>${draft.region==='unknown'||draft.region==='whole'?'Bạn đang cảm thấy gì?':CLIPS[draft.region]?`${esc(region(draft.region).label)} bạn bị làm sao?`:`${esc(place(draft))}: bạn bị gì?`}</h1><div class="cards ${CLIPS[draft.region]?'clips':''}">${choices(draft.region).map(s=>`<button class="symptom-card ${draft.symptom===s.id?'selected':''}" data-symptom="${s.id}" aria-pressed="${draft.symptom===s.id}">${clipOf(draft.region,s.id)?clip(clipOf(draft.region,s.id)):icon(s.icon,s.mark)}<strong>${esc(s.label)}</strong></button>`).join('')}<button class="symptom-card other" data-action="alternatives"><strong>Không có ở đây</strong>${CLIPS[draft.region]?'<span>Gõ chữ hoặc nhờ hỗ trợ</span>':''}</button></div>${dock()}`,
   alternatives:()=>`${step(1)}<h1>Bạn muốn mô tả cách khác?</h1><div class="options">${button('Tôi muốn nhập chữ','custom','option')}${button('Tôi chưa biết mô tả','help','option')}</div>${dock()}`,
   details(){
     const s=symptom(draft),group=(key,q,list)=>list.length?`<section class="ask"><h2>${esc(q)}</h2><div class="chips ${key}">${list.map((t,i)=>{const on=(draft[key]||[]).includes(i);return `<button class="chip" data-toggle="${key}:${i}" aria-pressed="${on}"><span class="check" aria-hidden="true">${on?'✓':''}</span>${esc(t)}</button>`;}).join('')}</div></section>`:'';
-    return `${step(2)}<div class="chosen-symptom">${icon(s.icon,s.mark)}<h1>${esc(s.label)}</h1><p class="muted">Chọn một hoặc nhiều ý. Không có ý đúng thì bấm Xem lại.</p></div><div class="asks">${group('kinds',s.ask?.q||'',(s.ask?.options||[]).map(o=>o.label))}${group('facts','Điều nào đúng với bạn?',s.facts)}</div>${dock(button('Xem lại →','review','primary'))}`;
+    return `${step(2)}<div class="chosen-symptom">${clipOf(draft.region,s.id)?clip(clipOf(draft.region,s.id)):icon(s.icon,s.mark)}<h1>${esc(s.label)}</h1><p class="muted">Chọn một hoặc nhiều ý. Không có ý đúng thì bấm Xem lại.</p></div><div class="asks">${group('kinds',s.ask?.q||'',(s.ask?.options||[]).map(o=>o.label))}${group('facts','Điều nào đúng với bạn?',s.facts)}</div>${dock(button('Xem lại →','review','primary'))}`;
   },
   custom:()=>`${step(1)}<h1><label for="custom">Bạn muốn mô tả điều gì?</label></h1><textarea id="custom" maxlength="300" placeholder="Nhập điều bạn muốn nói…">${esc(draft.custom||'')}</textarea>${dock(button('Xem lại →','custom-review','primary',(draft.custom||'').trim()?'':'disabled'))}`,
   help:()=>`${step(1)}<h1>Đưa màn hình cho nhân viên</h1><section class="panel"><p class="help-text">Tôi chưa biết mô tả. Xin giúp tôi diễn đạt điều tôi đang cảm thấy.</p><p>Vị trí tôi chọn: <strong>${esc(place(draft))}</strong></p></section><p class="small-note">Màn hình này không gửi thông báo hay gọi nhân viên.</p>${dock(button('Thêm vào danh sách →','help-review','primary'))}`,
@@ -123,7 +130,7 @@ const screens={
     const row=(label,value,target)=>`<div class="answer"><span>${label}</span><strong>${esc(value)}</strong><button data-change="${target}" aria-label="Đổi ${label.toLowerCase()}">Đổi</button></div>`;
     const rows=draft.custom||draft.help?row('Mô tả',draft.custom?'Tôi tự nhập':'Nhờ hỗ trợ',draft.custom?'custom':'symptom')
       :row('Triệu chứng',symptom(draft).label,'symptom')+row('Mô tả thêm',(n=>n?`${n} ý`:'Không chọn')((draft.kinds||[]).length+(draft.facts||[]).length),'details');
-    return `${step(3)}<h1>Đây có đúng ý bạn không?</h1><div class="review">${esc(sentence(draft))}</div><div class="answers">${row('Vị trí',place(draft),'region')}${rows}</div>${dock(button(editing<0?'Đúng, thêm vào danh sách':'Lưu thay đổi','save','primary'))}`;
+    return `${step(3)}<h1>Đây có đúng ý bạn không?</h1><div class="review-line">${clipOf(draft.region,draft.symptom)?clip(clipOf(draft.region,draft.symptom)):''}<div class="review">${esc(sentence(draft))}</div></div><div class="answers">${row('Vị trí',place(draft),'region')}${rows}</div>${dock(button(editing<0?'Đúng, thêm vào danh sách':'Lưu thay đổi','save','primary'))}`;
   },
   list(){
     const start=listPage*pageSize();

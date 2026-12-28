@@ -1,4 +1,4 @@
-"""Hình động ký hiệu cho màn lĩnh vực và trình báo (DCV-107): video từ điển -> jetson/web/clip_<mã>.webp, 10 khung/giây.
+"""Hình động ký hiệu cho màn lĩnh vực, trình báo (DCV-107) và triệu chứng vùng bụng (DCV-104): video từ điển -> jetson/web/clip_<mã>.webp, 10 khung/giây.
 
 Chạy ở máy phát triển (cần opencv, mediapipe, Pillow và video trong AI_edge/dataset, không có trên Jetson):
     python jetson/server/tools/build_sign_clips.py [mã ...]
@@ -28,6 +28,12 @@ SOURCES["may_tinh"] = (POLICE / "W02151.mp4", 280)
 # Ba video của tudienngonngukyhieu.com ký chậm và đứng yên lâu: (giây đầu, giây cuối), phát nhanh 1,6 lần.
 TRIM = {"vi": (.7, 6.2), "day_chuyen": (3.8, 10.6), "nha_hang": (1.0, 7.0)}
 SOURCES["cap_cuu"] = (K16 / "cap-cuu-11406.mp4", None)
+# Triệu chứng vùng bụng (DCV-104): khung dọc 3:5 như hình chủ dự án duyệt 28-12.
+TALL = {"bung_dau": (POLICE / "D0356.mp4", None), "bung_buon_non": (CLINIC / "buon-non-11238.mp4", None),
+        "bung_non_oi": (K16 / "non-oi-7288.mp4", 668), "bung_tieu_chay": (K16 / "tieu-chay-7286.mp4", None),
+        "bung_tao_bon": (CLINIC / "tao-bon-7693.mp4", None)}
+SOURCES.update(TALL)
+SHIFT = {"bung_tao_bon": .17}   # tay ký lệch về bên trái khung: dời khung cắt sang trái (tỉ lệ bề rộng)
 
 
 def build(name):
@@ -63,9 +69,11 @@ def build(name):
     a, b = (0, len(points)) if name in TRIM else (max(0, moving[0] - 2), min(len(points), moving[-1] + 3))
     top = 0 if high in (1080, 240) else round(high / 12)
     side = high - top
-    centre = np.median([p[[11, 12], 0].mean() for p in points[a:b]])
-    x = left if left is not None else int(np.clip(centre - side / 2, 0, wide - side))
-    images = [Image.fromarray(cv2.cvtColor(cv2.resize(f[top:, x:x + side], (SIZE, SIZE), interpolation=cv2.INTER_AREA),
+    across = round(side * .6) if name in TALL else side
+    size = (300, 500) if name in TALL else (SIZE, SIZE)
+    centre = np.median([p[[11, 12], 0].mean() for p in points[a:b]]) - SHIFT.get(name, 0) * across
+    x = left if left is not None else int(np.clip(centre - across / 2, 0, wide - across))
+    images = [Image.fromarray(cv2.cvtColor(cv2.resize(f[top:, x:x + across], size, interpolation=cv2.INTER_AREA),
                                            cv2.COLOR_BGR2RGB)) for f in frames[a:b]]
     out = ROOT / "jetson/web" / ("clip_%s.webp" % name)
     images[0].save(out, save_all=True, append_images=images[1:], duration=100, loop=0, quality=72, method=4)

@@ -135,6 +135,19 @@ class ExtrasTest(unittest.TestCase):
         for name in ("symptom.html", "symptom.css", "symptom.js", "symptom_body.js", "symptom_shape.js", "symptom_icons.js", "symptom_catalog.json", "avatar.js", "signs.js"):
             self.assertEqual(self.call("GET", "/web/" + name)[0], 200, name)
 
+    def test_belly_symptoms_have_sign_clips(self):
+        # DCV-104: vùng bụng chọn bằng hình động; mỗi mã phải có trong danh mục và có tệp hình động nhiều khung.
+        source = (WEB / "symptom.js").read_text("utf-8")
+        table = re.search(r"const CLIPS=\{abdomen:\{(.*?)\}\};", source).group(1)
+        clips = dict(re.findall(r"(\w+):'(\w+)'", table))
+        catalog = json.loads((WEB / "symptom_catalog.json").read_text("utf-8"))
+        belly = next(r for r in catalog["regions"] if r["id"] == "abdomen")
+        self.assertEqual(set(clips), {"pain", "nausea", "vomit", "diarrhea", "constipation"})
+        self.assertLessEqual(set(clips), {s["id"] for s in belly["symptoms"]})
+        for name in clips.values():
+            data = (WEB / ("clip_%s.webp" % name)).read_bytes()
+            self.assertGreater(data.count(b"ANMF"), 10, name)
+
     def test_symptom_catalog_is_complete(self):
         catalog = json.loads((WEB / "symptom_catalog.json").read_text("utf-8"))
         icons = json.loads((WEB / "symptom_icons.js").read_text("utf-8").split("export default ", 1)[1].rstrip().rstrip(";"))
