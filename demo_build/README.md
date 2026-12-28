@@ -60,6 +60,12 @@ Cách chạy (hỏi khi mở): 1 hội thoại trên máy này; 2 phiên khám m
 - Còn sai trong bản mới: Sổ mũi (che tay) và Ho (ngược sáng) của S09/S08 ra Khó thở. Giúp đỡ của S04 khi ngược sáng: bản trước ra, bản mới không ra.
 - S11 thật: NOT_RUN.
 
+### Bản 29-12 02:13 (vào Trang chủ trước)
+
+- 301.676.032 byte, sha256 fdb62e18…, code `6d63a87`. Thay bản 29-12 01:34 (e8da2cec…).
+- Cách 2 và 3: máy người ký vào Trang chủ theo lĩnh vực trước; bỏ thẻ "Sắp có"; avatar lấy gần hơn ở khung dọc.
+- Kiểm: 516 test Python, 11 bộ test JS. Exe mở được theo cách 2, đúng bản web `2026-12-29-home-first`, sắp thứ tự NNKH đúng 3 câu mẫu khi không có `.env`. Tab S11 thật: NOT_RUN.
+
 ### Bản 29-12 01:34 (DCV-109, 104, 105)
 
 - 301.685.248 byte, sha256 e8da2cec…, code `ffebbee`. Thay bản 29-12 01:09 (916a0f9f…).
