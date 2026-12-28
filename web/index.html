@@ -6,6 +6,7 @@
 <title>Ear Connex · Nhận diện ký hiệu</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/app.css">
+<link rel="stylesheet" href="/web/areas.css">
 <script>
 // Ghi lỗi của trang (kể cả khi app.js hỏng) để hiện ở dòng chẩn đoán cuối Trang chủ.
 window.__dcvErrors = [];
@@ -18,29 +19,23 @@ window.addEventListener("unhandledrejection", function (e) {
 </script>
 </head>
 <body>
+<!-- Trang chủ theo lĩnh vực (DCV-107, 29-12-2026): ô và hình do areas.js vẽ; mới có Y tế và Trình báo công an. -->
 <main id="home-page" class="page">
-  <div class="page-scroll">
-    <div class="home-brand">EAR CONNEX</div>
-    <p class="eyebrow">TRANG CHỦ</p>
-    <h1>Giao tiếp bằng ký hiệu</h1>
-    <p class="page-subtitle">Chọn cách giao tiếp phù hợp trong một cuộc hội thoại.</p>
-    <section class="home-card">
-      <div class="home-tag">✋ &nbsp; GIAO TIẾP</div>
-      <h2>Hội thoại</h2>
-      <p>Ký hiệu, nhập chữ, lời nói và câu nhanh trong cùng một phiên.</p>
-      <button id="open-conversation" class="home-action" type="button">Bắt đầu hội thoại <span aria-hidden="true">→</span></button>
-    </section>
-    <div class="home-shortcuts">
-      <button id="home-quick" type="button">▤ &nbsp; Câu nhanh<small>Chọn hoặc tạo câu riêng</small></button>
-      <button id="home-history" type="button">◷ &nbsp; Lịch sử<small>Xem phiên đã lưu</small></button>
-    </div>
-    <div id="home-extras" class="home-shortcuts" hidden>
-      <button id="home-symptoms" type="button">✚ &nbsp; Mô tả triệu chứng<small>Chạm vào hình, không cần ký hay gõ chữ</small></button>
-      <button id="home-avatar" type="button">☝ &nbsp; Chữ → Ký hiệu<small>Nhập câu, nhân vật 3D ký lại</small></button>
+  <header class="area-bar"><b>EAR CONNEX<small>Hỗ trợ giao tiếp cho người Điếc</small></b></header>
+  <div class="home-body">
+    <div><h1>Bạn cần làm gì?</h1><p class="page-subtitle">Chạm vào hình để bắt đầu.</p></div>
+    <div id="home-areas" class="areas"></div>
+    <div class="home-common">
+      <button id="open-conversation" type="button">Hội thoại<small id="open-conversation-note">Ký hiệu, chữ, lời nói</small></button>
+      <button id="home-avatar" type="button" hidden>Chữ → Ký hiệu<small>Nhân vật 3D ký lại</small></button>
+      <button id="home-history" type="button">Lịch sử<small>Xem phiên đã lưu</small></button>
     </div>
     <p id="diag" class="diag">Đang tải trang…</p>
   </div>
 </main>
+
+<main id="health-page" class="page area-hub" hidden></main>
+<main id="police-page" class="page area-hub area-police" hidden></main>
 
 <main id="conversation-page" class="page" hidden>
   <header class="conversation-head">
@@ -219,6 +214,7 @@ window.addEventListener("unhandledrejection", function (e) {
       <div class="patient-actions">
         <button id="open-quick" class="android-button quiet-action" type="button">Câu nhanh</button>
         <button id="open-symptoms" class="android-button" type="button">Chọn triệu chứng</button>
+        <button id="open-report" class="android-button" type="button" hidden>Chọn đồ bị mất</button>
       </div>
       <p id="patient-toast" class="patient-toast" role="status" hidden></p>
     </section>
@@ -227,6 +223,7 @@ window.addEventListener("unhandledrejection", function (e) {
 
 <!-- Máy tính bảng bệnh nhân chưa có phiên khám: màn chờ, camera tắt. -->
 <main id="patient-waiting" class="page patient-waiting" hidden>
+  <a id="patient-home" class="patient-home" href="/?camera=browser">← Trang chủ</a>
   <div class="patient-waiting-box">
     <div class="home-brand">EAR CONNEX</div>
     <h1 id="patient-waiting-title">Chờ bác sĩ mở phiên khám</h1>
@@ -271,6 +268,7 @@ window.addEventListener("unhandledrejection", function (e) {
 <script src="/web/mic.js"></script>
 <script src="/web/app.js"></script>
 <script src="/web/avatar.js"></script>
+<script src="/web/areas.js"></script>
 <script src="/web/consult.js"></script>
 <script src="/web/patient.js"></script>
 <script>

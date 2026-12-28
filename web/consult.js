@@ -86,12 +86,16 @@
         var data = await res.json();
         if (my !== gen) return;
         backoff = 200;
+        if (data.area && saved.area !== data.area) saved.area = data.area;
         setState("open");
         var info = { reset: !!data.reset || rebuild, open: data.open, peers: data.peers || {}, handled: handled,
                      pairCode: data.pair_code || null };
         rebuild = false;
         after = data.seq;
-        saved.seq = data.seq; save();
+        // passive (trang trình báo mở từ phiên): không nhớ seq, để /patient/ vẫn xử lý các sự kiện này khi quay lại.
+        if (data.area) saved.area = data.area;
+        if (!opts.passive) saved.seq = data.seq;
+        save();
         if ((data.events && data.events.length) || info.reset) onEvents(data.events || [], info);
         else onEvents([], info);
         if (!data.open) { closed(); return; }
@@ -107,13 +111,15 @@
       clientId: clientId,
       state: function () { return state; },
       hasRoom: function () { return !!saved; },
+      // Lĩnh vực của phiên do máy bác sĩ / cán bộ chọn lúc mở: "health" hoặc "police".
+      area: function () { return saved && saved.area === "police" ? "police" : "health"; },
       // Trang bác sĩ: mở phiên (takeover=true khi người dùng đồng ý tiếp quản máy khác).
-      open: async function (takeover) {
+      open: async function (takeover, area) {
         var res = await fetchFn("/v1/consult/open", { method: "POST", headers: HEADERS, cache: "no-store",
-          body: JSON.stringify({ client_id: clientId, takeover: !!takeover }) });
+          body: JSON.stringify({ client_id: clientId, takeover: !!takeover, area: area || "health" }) });
         if (!res.ok) throw await errorOf(res);
         var data = await res.json();
-        saved = { room: data.room, token: data.doctor_token, seq: 0 }; save();
+        saved = { room: data.room, token: data.doctor_token, seq: 0, area: data.area }; save();
         startReading();
         return data;
       },
@@ -162,7 +168,7 @@
             if (my !== gen) return;
             if (!data.room) { setState("waiting"); await sleep(200); continue; }
             var keep = saved && saved.room === data.room && saved.token === data.patient_token ? saved.seq : 0;
-            saved = { room: data.room, token: data.patient_token, seq: keep }; save();
+            saved = { room: data.room, token: data.patient_token, seq: keep, area: data.area }; save();
             startReading();
             return;
           }
@@ -218,5 +224,37 @@
 
   function replayable(event) { return typeof event.age_ms === "number" && event.age_ms <= REPLAY_MS; }
 
-  root.DcvConsult = { createClient: createClient, messageView: messageView, replayable: replayable, REPLAY_MS: REPLAY_MS };
+  // Phiên trình báo dùng lại hai trang của phiên khám, chỉ đổi cách gọi. Chỉ áp cho chữ giao diện, không áp cho câu người dùng.
+  function areaText(area, text) {
+    if (area !== "police") return text;
+    return String(text)
+      .replace(/([Bb])ệnh nhân/g, function (m, c) { return (c === "B" ? "N" : "n") + "gười dân"; })
+      .replace(/([Bb])ác sĩ/g, function (m, c) { return (c === "B" ? "C" : "c") + "án bộ"; })
+      .replace(/(Phiên|phiên) khám/g, "$1 trình báo")
+      .replace(/(Câu|câu) khám nhanh/g, "$1 hỏi nhanh")
+      .replace(/người bệnh Điếc/g, "người Điếc");
+  }
+  // Đổi chữ tĩnh của trang theo lĩnh vực; giữ bản gốc để đổi lại được.
+  function areaSwitcher(doc) {
+    var nodes = [], attrs = [];
+    if (doc.createTreeWalker) {
+      var walker = doc.createTreeWalker(doc.body, 4), node;
+      while ((node = walker.nextNode())) {
+        if (node.parentNode.nodeName !== "SCRIPT" && areaText("police", node.nodeValue) !== node.nodeValue) nodes.push([node, node.nodeValue]);
+      }
+      Array.prototype.forEach.call(doc.querySelectorAll("[placeholder],[aria-label]"), function (el) {
+        ["placeholder", "aria-label"].forEach(function (name) {
+          var value = el.getAttribute(name);
+          if (value && areaText("police", value) !== value) attrs.push([el, name, value]);
+        });
+      });
+    }
+    return function (area) {
+      nodes.forEach(function (n) { n[0].nodeValue = areaText(area, n[1]); });
+      attrs.forEach(function (a) { a[0].setAttribute(a[1], areaText(area, a[2])); });
+      doc.body.classList.toggle("area-police", area === "police");
+    };
+  }
+
+  root.DcvConsult = { areaText: areaText, areaSwitcher: areaSwitcher, createClient: createClient, messageView: messageView, replayable: replayable, REPLAY_MS: REPLAY_MS };
 })(typeof window === "undefined" ? globalThis : window);

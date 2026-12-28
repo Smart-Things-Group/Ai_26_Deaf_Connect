@@ -26,6 +26,14 @@ var messages = {}, signs = {}, spokenSeqs = new Set(), joined = false, peers = {
 var phrases = [], previewTimer = null, previewTurn = 0, mic = null, recognition = null, features = {};
 var nnkh = null;   // {text, order} thứ tự NNKH (Gemini) cho câu đang soạn, bác sĩ tick thì gửi kèm
 var speechQueue = Promise.resolve();
+// DCV-107: phiên trình báo công an dùng lại trang này; T() đổi "bệnh nhân" thành "người dân", "bác sĩ" thành "cán bộ".
+var area = "health", report = null, danger = null, applyArea = C.areaSwitcher(document);
+function T(text) { return C.areaText(area, text); }
+function setArea(next) {
+  if (next === area) return;
+  area = next; phrases = []; phraseStage = null;
+  applyArea(area);
+}
 // 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần (giữ trong tab).
 var soundOn = false;   // 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần
 try { soundOn = sessionStorage.getItem("dcv_doctor_sound") === "on"; } catch (e) { /* bỏ qua */ }
@@ -40,6 +48,7 @@ var client = C.createClient({
 function showStart(note) {
   $("start-screen").hidden = false;
   $("room-screen").hidden = true;
+  setArea("health");
   $("end-room").hidden = true;
   $("release-patient").hidden = true;
   $("sound-toggle").hidden = true;
@@ -51,6 +60,7 @@ function showStart(note) {
   stopMic();
 }
 function showRoom() {
+  setArea(client.area());
   $("start-screen").hidden = true;
   $("takeover-dialog").hidden = true;
   $("room-screen").hidden = false;
@@ -65,38 +75,42 @@ function clearTimeline() {
   $("timeline-empty").hidden = false;
   $("room-started").textContent = "";
   messages = {}; signs = {}; joined = false; status = null;
+  showReport(null); showDanger(null);
+  $("report-name").value = $("report-detail").value = "";
 }
 function handleState(state) {
   if (state === "open") { if ($("room-screen").hidden) showRoom(); renderStatus(); return; }
-  if (state === "closed") { clearTimeline(); showStart("Phiên khám đã kết thúc."); return; }
+  if (state === "closed") { clearTimeline(); showStart("Phiên đã kết thúc."); return; }
   if (state === "offline") {
     $("patient-status").textContent = "Mất kết nối tới máy chủ… đang thử lại";
     $("patient-status").className = "patient-status bad";
   }
 }
 
+var wanted = "health";
 async function openRoom(takeover) {
-  $("open-room").disabled = true;
+  $("open-room").disabled = $("open-police").disabled = true;
   $("start-note").textContent = "Đang mở phiên…";
   try {
     clearTimeline();
-    await client.open(takeover);
+    await client.open(takeover, wanted);
     showRoom();
   } catch (e) {
     if (e.status === 409) { $("start-note").textContent = ""; $("takeover-dialog").hidden = false; }
     else $("start-note").textContent = "Không mở được phiên (" + (e.code || "mất kết nối") + "). Thử lại.";
   } finally {
-    $("open-room").disabled = false;
+    $("open-room").disabled = $("open-police").disabled = false;
   }
 }
-$("open-room").addEventListener("click", function () { unlockSpeech(); openRoom(false); });
+$("open-room").addEventListener("click", function () { wanted = "health"; unlockSpeech(); openRoom(false); });
+$("open-police").addEventListener("click", function () { wanted = "police"; unlockSpeech(); openRoom(false); });
 $("takeover-yes").addEventListener("click", function () { $("takeover-dialog").hidden = true; openRoom(true); });
 $("takeover-no").addEventListener("click", function () { $("takeover-dialog").hidden = true; });
 $("end-room").addEventListener("click", async function () {
-  if (!confirm("Kết thúc phiên khám? Nội dung trên máy tính bảng và trên máy này sẽ bị xóa.")) return;
+  if (!confirm(T("Kết thúc phiên khám? Nội dung trên máy tính bảng và trên máy này sẽ bị xóa."))) return;
   try { await client.end(); } catch (e) { setComposerStatus("Chưa kết thúc được (" + (e.code || "mất kết nối") + ")."); return; }
   clearTimeline();
-  showStart("Phiên khám đã kết thúc.");
+  showStart("Phiên đã kết thúc.");
 });
 $("release-patient").addEventListener("click", async function () {
   if (!confirm("Cho máy tính bảng khác vào phiên? Máy hiện tại sẽ ra khỏi phiên.")) return;
@@ -105,7 +119,7 @@ $("release-patient").addEventListener("click", async function () {
 });
 
 // ---------- trạng thái bệnh nhân ----------
-var ACTIVITY = { signing: "Bệnh nhân đang ký…", watching: "Bệnh nhân đang xem avatar", symptoms: "Bệnh nhân đang chọn triệu chứng",
+var ACTIVITY = { signing: "Bệnh nhân đang ký…", watching: "Bệnh nhân đang xem avatar", symptoms: "Bệnh nhân đang chọn triệu chứng", report: "Bệnh nhân đang kể lại bằng hình",
                  idle: "Bệnh nhân sẵn sàng" };
 function renderStatus() {
   var text, bad = false;
@@ -116,7 +130,7 @@ function renderStatus() {
     text = ACTIVITY[status && status.activity] || "Bệnh nhân đã vào phiên";
     if (status && status.camera === "error") { text += " · camera máy tính bảng lỗi"; bad = true; }
   }
-  $("patient-status").textContent = text;
+  $("patient-status").textContent = T(text);
   $("patient-status").className = "patient-status" + (bad ? " bad" : peers.patient ? " ok" : "");
 }
 
@@ -139,7 +153,7 @@ function add(item, event) {
 }
 function note(text, event) {
   var item = el("li", "event note");
-  item.appendChild(el("span", "", text));
+  item.appendChild(el("span", "", T(text)));
   add(item, event);
 }
 function apply(event, fresh) {
@@ -160,6 +174,9 @@ function apply(event, fresh) {
     case "sign_status": updateSign(event, fresh); break;
     case "symptoms": addSymptoms(event, fresh); break;
     case "phrase": addPhrase(event, fresh); break;
+    case "report": addReport(event, fresh); break;
+    case "danger": addDanger(event, fresh); break;
+    case "danger_ack": if (danger && event.danger >= danger.seq) showDanger(null); break;
   }
 }
 // Tự đọc một sự kiện mới đúng một lần (tải lại trang hay đọc lại nhật ký không đọc lại).
@@ -177,7 +194,7 @@ function speakButton(label, text) {
 function addMessage(event) {
   var view = C.messageView(event);
   var item = el("li", "event doctor");
-  item.appendChild(el("span", "who", "Bác sĩ"));
+  item.appendChild(el("span", "who", T("Bác sĩ")));
   item.appendChild(el("p", "text", view.text));
   var how = event.mode !== "sign" ? "Đã gửi chữ"
     : view.blocked ? "Đã gửi chữ · " + view.blocked
@@ -193,18 +210,18 @@ function updateAvatar(event) {
   var m = messages[event.message];
   if (!m) return;
   m.progress.textContent = event.state === "playing" ? "Đang ký trên máy tính bảng…"
-    : event.state === "done" ? "Đã ký xong trên máy tính bảng" : "Máy tính bảng không ký được · bệnh nhân đọc chữ";
+    : event.state === "done" ? "Đã ký xong trên máy tính bảng" : T("Máy tính bảng không ký được · bệnh nhân đọc chữ");
 }
 var ACK = { understood: "Bệnh nhân: Đã hiểu", not_understood: "Bệnh nhân: Chưa hiểu", replay: "Bệnh nhân: Xin ký lại" };
 var ACK_SAY = { understood: "Bệnh nhân đã hiểu.", not_understood: "Bệnh nhân chưa hiểu.", replay: "Bệnh nhân xin ký lại." };
 function updateAck(event, fresh) {
   var m = messages[event.message];
-  if (m) { m.ack.textContent = ACK[event.value] || ""; m.ack.className = "ack " + event.value; }
-  if (ACK_SAY[event.value]) autoSpeak(event.seq, ACK_SAY[event.value], fresh);
+  if (m) { m.ack.textContent = T(ACK[event.value] || ""); m.ack.className = "ack " + event.value; }
+  if (ACK_SAY[event.value]) autoSpeak(event.seq, T(ACK_SAY[event.value]), fresh);
 }
 function addSign(event, fresh) {
   var item = el("li", "event patient");
-  item.appendChild(el("span", "who", "Bệnh nhân ký"));
+  item.appendChild(el("span", "who", T("Bệnh nhân ký")));
   var text = item.appendChild(el("p", "text", event.text));
   var label = item.appendChild(el("small", "label unconfirmed", "chưa xác nhận"));
   item.appendChild(speakButton("Đọc lại", function () { return text.textContent; }));
@@ -214,7 +231,7 @@ function addSign(event, fresh) {
 }
 function addPhrase(event, fresh) {
   var item = el("li", "event patient phrase");
-  item.appendChild(el("span", "who", "Bệnh nhân chọn câu nhanh"));
+  item.appendChild(el("span", "who", T("Bệnh nhân chọn câu nhanh")));
   item.appendChild(el("p", "text", event.text));
   item.appendChild(speakButton("Đọc lại", event.text));
   add(item, event);
@@ -227,7 +244,7 @@ function updateSign(event, fresh) {
   else if (event.value === "edited") {
     s.label.textContent = "đã sửa: " + event.text; s.label.className = "label edited";
     autoSpeak(event.seq, event.text, fresh);
-  } else { s.label.textContent = "bệnh nhân đã bỏ câu này"; s.label.className = "label discarded"; s.item.classList.add("discarded"); }
+  } else { s.label.textContent = T("bệnh nhân đã bỏ câu này"); s.label.className = "label discarded"; s.item.classList.add("discarded"); }
 }
 function addSymptoms(event, fresh) {
   var item = el("li", "event symptoms");
@@ -243,6 +260,49 @@ function addSymptoms(event, fresh) {
   add(item, event);
   autoSpeak(event.seq, (event.items || []).map(function (s) { return s.text; }).join(" "), fresh);
 }
+
+// ---------- trình báo công an (DCV-107) ----------
+function showReport(event) {
+  report = event;
+  $("report-card").hidden = !event;
+  if (!event) return;
+  ["event", "items", "place", "time"].forEach(function (key) { $("report-" + key).textContent = event[key] || "Chưa có"; });
+  $("report-text").textContent = event.text;
+}
+function addReport(event, fresh) {
+  showReport(event);   // người dân gửi lại thì bản tóm tắt là lần gửi mới nhất; mọi lần gửi vẫn còn ở Diễn biến
+  var item = el("li", "event patient");
+  item.appendChild(el("span", "who", "Người dân chọn hình"));
+  item.appendChild(el("p", "text", event.text));
+  item.appendChild(speakButton("Đọc lại", event.text));
+  add(item, event);
+  autoSpeak(event.seq, event.text, fresh);
+}
+$("report-speak").addEventListener("click", function () { if (report) speak(report.text); });
+$("report-print").addEventListener("click", function () { window.print(); });
+var DANGER = { now: "Tôi đang gặp nguy hiểm. Cần giúp ngay.", hurt: "Tôi bị thương.", here: "Kẻ xấu còn ở đây.",
+               follow: "Có người theo dõi tôi.", aid: "Tôi cần cấp cứu.", safe: "Tôi đã an toàn." };
+function showDanger(event) {
+  danger = event;
+  $("danger-bar").hidden = !event;
+  if (!event) return;
+  $("danger-text").textContent = "Người dân báo: " + (event.value === "now" ? "đang gặp nguy hiểm, cần giúp ngay" : DANGER[event.value]);
+  $("danger-time").textContent = clock(event.age_ms);
+}
+function addDanger(event, fresh) {
+  var safe = event.value === "safe", item = el("li", "event patient" + (safe ? "" : " danger"));
+  item.appendChild(el("span", "who", safe ? "Người dân" : "Người dân báo nguy hiểm"));
+  item.appendChild(el("p", "text", DANGER[event.value]));
+  add(item, event);
+  showDanger(safe ? null : event);
+  if (!safe && fresh) { phraseStage = "khẩn cấp"; if (phrases.length) renderPhrases(); }
+  autoSpeak(event.seq, DANGER[event.value], fresh);
+}
+$("danger-ack").addEventListener("click", function () {
+  if (!danger) return;
+  client.send("danger_ack", { danger: danger.seq }).then(function () { showDanger(null); },
+    function (e) { setComposerStatus("Chưa báo lại được (" + (e.code || "mất kết nối") + ")."); });
+});
 
 // ---------- đọc câu bệnh nhân ----------
 // Câu bệnh nhân là nội dung khám, không được ra khỏi mạng (rà soát bảo mật 23-12):
@@ -422,7 +482,7 @@ $("mic").addEventListener("click", function () { if (mic || recognition) { stopM
 // ---------- câu khám nhanh ----------
 async function loadPhrases() {
   try {
-    var res = await client.call("GET", "/v1/consult/phrases");
+    var res = await client.call("GET", "/v1/consult/phrases" + (area === "police" ? "?area=police" : ""));
     if (!res.ok) return;
     phrases = (await res.json()).phrases || [];
   } catch (e) { return; }

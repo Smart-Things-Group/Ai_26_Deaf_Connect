@@ -30,9 +30,14 @@ CODE_DIGITS = 4
 MAX_WRONG = 5
 LOCK_S = 30.0
 ROLE_KINDS = {
-    "doctor": {"message"},
-    "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status", "phrase"},   # phrase: Câu nhanh (23-12)
+    "doctor": {"message", "danger_ack"},
+    # phrase: Câu nhanh (23-12); report, danger: trình báo công an (DCV-107, 29-12)
+    "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status", "phrase", "report", "danger"},
 }
+# Lĩnh vực của phiên: khám bệnh (bác sĩ - bệnh nhân) hoặc trình báo (cán bộ - người dân). Vai trò trong mã vẫn là doctor/patient.
+AREAS = ("health", "police")
+DANGERS = ("now", "hurt", "here", "follow", "aid", "safe")
+REPORT_FIELDS = ("event", "items", "place", "time")
 
 
 class RoomError(Exception):
@@ -110,15 +115,24 @@ def _payload(kind, body):
             raise _bad("items")
     if kind == "phrase":
         return {"text": _text(body.get("text"))}
+    if kind == "report":
+        out = {k: _text(body.get(k, ""), k, MAX_FIELD * 2, k == "event") for k in REPORT_FIELDS}
+        out["text"] = _text(body.get("text"), "text", MAX_ITEM_TEXT)
+        return out
+    if kind == "danger":
+        return {"value": _choice(body.get("value"), "value", DANGERS)}
+    if kind == "danger_ack":
+        return {"danger": _int(body.get("danger"), "danger")}
     if kind == "status":
-        return {"activity": _choice(body.get("activity"), "activity", ("idle", "signing", "watching", "symptoms")),
+        return {"activity": _choice(body.get("activity"), "activity", ("idle", "signing", "watching", "symptoms", "report")),
                 "camera": _choice(body.get("camera"), "camera", ("on", "off", "paused", "error"))}
     raise _bad("kind")
 
 
 class _Room:
-    def __init__(self, now, max_events):
+    def __init__(self, now, max_events, area="health"):
         self.id = secrets.token_hex(4)
+        self.area = area
         self.open = True
         self.seq = 0
         self.log = deque(maxlen=max_events)
@@ -206,13 +220,14 @@ class ConsultRooms:
         return client_id
 
     # --- API ---
-    def open(self, client_id, takeover=False):
+    def open(self, client_id, takeover=False, area="health"):
         client_id = self._client(client_id)
+        _choice(area, "area", AREAS)
         with self.cond:
             self._sweep()
             room = self.room
             if room is None:
-                room = self.room = _Room(self.clock(), self.max_events)
+                room = self.room = _Room(self.clock(), self.max_events, area)
                 token = self._new_token(room, "doctor", client_id)
                 self._add(room, "room_opened", "server")
                 log.info("consult_opened")
@@ -225,7 +240,7 @@ class ConsultRooms:
                 self._add(room, "doctor_takeover", "server")
             else:
                 raise RoomError(409, "room_open_elsewhere")
-            return {"room": room.id, "doctor_token": token, "seq": room.seq,
+            return {"room": room.id, "doctor_token": token, "seq": room.seq, "area": room.area,
                     "pair_code": None if room.tokens["patient"] else room.code}
 
     def end(self, doctor_token):
@@ -261,7 +276,7 @@ class ConsultRooms:
                 room.had_patient = True
                 room.status = None
                 self._add(room, "patient_joined", "server")
-            return {"room": room.id, "patient_token": token, "seq": room.seq}
+            return {"room": room.id, "patient_token": token, "seq": room.seq, "area": room.area}
 
     def release_patient(self, doctor_token):
         with self.cond:
@@ -304,6 +319,8 @@ class ConsultRooms:
             if key in room.commands:
                 return room.commands[key]
             body = _payload(kind, payload)
+            if kind in ("report", "danger", "danger_ack") and room.area != "police":
+                raise RoomError(409, "wrong_area")
             if kind == "status":
                 state = (body["activity"], body["camera"])
                 if state == room.status:
@@ -358,7 +375,8 @@ class ConsultRooms:
             out.append(item)
         peers = {role: room.open and room.tokens[role] is not None and room.seen[role] is not None
                  and now - room.seen[role] <= self.peer_timeout_s for role in ("doctor", "patient")}
-        return {"room": room.id, "seq": room.seq, "reset": reset, "open": room.open, "events": out, "peers": peers}
+        return {"room": room.id, "seq": room.seq, "reset": reset, "open": room.open, "area": room.area, "events": out,
+                "peers": peers}
 
     def role(self, token):
         """Vai trò của token ("doctor"|"patient"); token lạ -> 401, phiên đã đóng -> 410."""

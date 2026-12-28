@@ -152,7 +152,7 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   assert.strictEqual(kept.draft, "", "nháp cũ phải xoá");
   assert.deepStrictEqual(kept.sessions.map((x) => x.id + ":" + x.lifecycle), ["a:complete"], "phiên có lượt vào Lịch sử, phiên trống bỏ");
   assert.strictEqual(kept.personal.length, 1, "câu nhanh cá nhân vẫn giữ");
-  assert.strictEqual(fresh.get("open-conversation").firstChild.textContent, "Bắt đầu hội thoại ");
+  assert.strictEqual(fresh.get("open-conversation-note").textContent, "Ký hiệu, chữ, lời nói");
   fresh.get("open-conversation").dispatch("click");
   assert.notStrictEqual(fresh.get("latest-turn").textContent, "Tôi đang cần hỗ trợ vì tôi là người bị điếc", "câu của người trước còn hiện");
   assert.strictEqual(fresh.get("previous-heading").textContent, "Các lượt trước · 0 lượt");

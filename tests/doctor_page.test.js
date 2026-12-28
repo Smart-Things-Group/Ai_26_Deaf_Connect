@@ -350,7 +350,33 @@ async function phrasesGroupedByStageAndAccentFreeSearch() {
   assert.ok(shown().indexOf("Bạn có đau bụng không?") >= 0, "xóa ô tìm thì về nhóm đang chọn");
 }
 
+// DCV-107: phiên trình báo dùng lại trang này: gọi "cán bộ / người dân", có tóm tắt trình báo và cảnh báo nguy hiểm.
+async function policeRoomShowsReportAndDanger() {
+  const app = run({ server: { open: [() => ({ status: 201, body: { room: "r1", doctor_token: "D", seq: 1, area: "police" } })] } });
+  app.get("open-police").dispatch("click");
+  await wait(120);
+  assert.strictEqual(app.log.find((r) => r.url === "/v1/consult/open").body.area, "police");
+  assert.ok(app.log.some((r) => r.url === "/v1/consult/phrases?area=police"), "tải câu hỏi của cán bộ");
+  const text = "Tôi bị lấy trộm điện thoại ở bến xe.";
+  app.server.views.push(view(5, [
+    { seq: 2, kind: "message", from: "doctor", mode: "text", text: "Bạn tên là gì?", age_ms: 5 },
+    { seq: 3, kind: "report", from: "patient", event: "Bị lấy trộm", items: "Điện thoại", place: "Bến xe", time: "", text, age_ms: 5 },
+    { seq: 4, kind: "sign", from: "patient", text: "Tôi cần giúp đỡ.", age_ms: 5 },
+    { seq: 5, kind: "danger", from: "patient", value: "now", age_ms: 5 }], { area: "police" }));
+  await wait(200);
+  const shown = textOf(app.get("timeline"));
+  assert.ok(/Cán bộ/.test(shown) && /Người dân ký/.test(shown) && !/Bệnh nhân|Bác sĩ/.test(shown), shown);
+  assert.deepStrictEqual(["event", "items", "place", "time"].map((k) => app.get("report-" + k).textContent), ["Bị lấy trộm", "Điện thoại", "Bến xe", "Chưa có"]);
+  assert.strictEqual(app.get("report-card").hidden, false);
+  assert.strictEqual(app.get("danger-bar").hidden, false, "báo nguy hiểm: hiện thanh đỏ");
+  app.get("danger-ack").dispatch("click");
+  await wait(60);
+  assert.deepStrictEqual(app.posts("danger_ack").map((b) => b.danger), [5]);
+  assert.strictEqual(app.get("danger-bar").hidden, true);
+}
+
 (async () => {
+  await policeRoomShowsReportAndDanger();
   await openShowsTimelineAndComposer();
   await timelineReadsLikeAClinicRecord();
   await patientSpeechNeverLeavesTheNetwork();

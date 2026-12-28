@@ -260,6 +260,32 @@ class RoomTest(unittest.TestCase):
         rooms.end(doc)
         self.err(410, "room_closed", rooms.role, pat)
 
+    # --- trình báo công an (DCV-107) ---
+    def test_police_room_takes_report_and_danger(self):
+        rooms, _ = make()
+        doc = rooms.open("pc1", area="police")
+        pat = rooms.claim_patient("tab1", code=doc["pair_code"], wait_s=0)
+        self.assertEqual((doc["area"], pat["area"]), ("police", "police"))
+        report = {"event": "Bị lấy trộm", "items": "Điện thoại", "place": "Bến xe", "time": "Hôm nay", "text": "Tôi bị lấy trộm."}
+        rooms.post(pat["patient_token"], "report", "c1", dict(report, extra="bỏ"))
+        seq = rooms.post(pat["patient_token"], "danger", "c2", {"value": "now"})
+        rooms.post(doc["doctor_token"], "danger_ack", "c3", {"danger": seq})
+        view = rooms.events(pat["patient_token"], 0, wait_s=0)
+        self.assertEqual(view["area"], "police")
+        found = {e["kind"]: e for e in view["events"]}
+        self.assertEqual({k: found["report"][k] for k in report}, report)
+        self.assertNotIn("extra", found["report"])
+        self.assertEqual((found["danger"]["value"], found["danger_ack"]["danger"]), ("now", seq))
+        self.err(400, "invalid_value", rooms.post, pat["patient_token"], "danger", "c4", {"value": "x"})
+        self.err(400, "invalid_event", rooms.post, pat["patient_token"], "report", "c5", dict(report, event=""))
+        self.err(403, "wrong_role", rooms.post, doc["doctor_token"], "danger", "c6", {"value": "now"})
+
+    def test_health_room_refuses_report_and_unknown_area(self):
+        rooms, _, doc, pat = self.opened()
+        self.assertEqual(rooms.events(doc, 0, wait_s=0)["area"], "health")
+        self.err(409, "wrong_area", rooms.post, pat, "danger", "c1", {"value": "now"})
+        self.err(400, "invalid_area", make()[0].open, "pc1", area="bank")
+
     def test_idle_room_expires_after_1800s(self):
         rooms, now, doc, pat = self.opened()
         now[0] += 1799

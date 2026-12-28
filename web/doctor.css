@@ -142,3 +142,32 @@ button.sound.off { color: var(--muted); background: #f1f4f3; }
   textarea { min-height: 48px; }
   .actions button { min-height: 42px; }
 }
+/* ---------- Phiên trình báo công an (DCV-107, 29-12-2026): cùng bố cục, màu xanh lam ---------- */
+.start-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+button.primary.police { background: #24447e; border-color: #24447e; }
+button.primary.police:hover:not(:disabled) { background: #1a335f; }
+.area-police { --accent: #24447e; --accent-dark: #1a335f; --soft: #eaf0fa; --line: #d5e0f0; }
+.area-police .phrases .phrase { background: #eef3fb; border-color: #d5e0f0; }
+.area-police .stage-tab:not(.chosen) { background: #f1f5fb; }
+.danger-bar { display: flex; align-items: center; gap: 20px; background: var(--red); color: white; padding: 12px 24px; font-size: 21px; }
+.danger-bar b { flex: 1; }
+.danger-bar button { border-color: white; color: var(--red); font-weight: 750; min-height: 48px; padding: 0 22px; }
+.event.patient.danger { border-color: var(--red); background: #fdf0ef; }
+.event.patient.danger .text { color: #8f1c15; }
+.report-card { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.report-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.report-fields p, .report-fields label { margin: 0; border-bottom: 1px solid #e3eaf5; padding-bottom: 6px; display: grid; }
+.report-fields small { font-size: 13px; color: var(--muted); }
+.report-fields b, .report-fields input { font: inherit; font-size: 17px; font-weight: 650; color: var(--ink); }
+.report-fields input { border: 0; padding: 2px 0; width: 100%; background: transparent; }
+.report-fields input::placeholder { color: var(--amber); opacity: 1; }
+.report-text { display: none; }
+.report-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.report-actions button { font-weight: 700; }
+@media print {
+  body { height: auto; display: block; background: white; }
+  .top, .danger-bar, .side, .timeline, .timeline-empty, .timeline-col > h2, .report-actions { display: none !important; }
+  .room, .col { display: block; border: 0; padding: 0; overflow: visible; }
+  .report-card { border: 0; }
+  .report-text { display: block; font-size: 18px; }
+}

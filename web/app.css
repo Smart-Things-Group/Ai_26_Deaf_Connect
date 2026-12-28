@@ -39,17 +39,7 @@ button:active { transform: translateY(1px); }
 
 /* ---------- Trang chủ (S01) ---------- */
 .home-brand { color: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: .1em; margin-bottom: 24px; }
-.eyebrow { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .1em; margin: 0 0 8px; }
 .page-subtitle { color: var(--muted); margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
-.home-card { color: white; background: linear-gradient(150deg, #08757a, #05585c); border-radius: 18px; padding: 20px 17px; margin-top: 20px; }
-.home-card h2 { font-size: 23px; margin: 18px 0 7px; }
-.home-card p { color: #e4f3f0; margin: 0; font-size: 15px; line-height: 1.4; }
-.home-tag { font-size: 12px; font-weight: 800; letter-spacing: .06em; }
-.home-action { width: 100%; min-height: 50px; background: white; border: 0; border-radius: 13px; color: var(--accent); font-weight: 750; text-align: left; padding: 10px 15px; margin-top: 18px; font-size: 16px; }
-.home-action span { margin-left: 10px; }
-.home-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.home-shortcuts button { min-height: 78px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); text-align: left; padding: 12px; color: var(--ink); font-weight: 750; font-size: 15px; }
-.home-shortcuts small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 4px; }
 .diag { margin-top: 22px; color: #8a9a9c; font-size: 11px; line-height: 1.45; word-break: break-word; }
 
 /* ---------- đầu trang có nút quay lại ---------- */
@@ -256,18 +246,7 @@ button:active { transform: translateY(1px); }
   .head-button { width: 56px; height: 56px; font-size: 25px; }
   .conversation-menu { top: calc(84px + env(safe-area-inset-top)); right: 36px; }
 
-  #home-page .page-scroll { display: flex; flex-direction: column; justify-content: safe center; }
-  #home-page .page-scroll > * { flex: none; width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; }
-  .home-brand { font-size: 16px; }
-  .eyebrow, .home-tag { font-size: 14px; }
-  #home-page h1 { font-size: 44px; }
   .page-subtitle, .home-card p { font-size: 20px; }
-  .home-card { padding: 34px 32px; margin-top: 30px; border-radius: 22px; }
-  .home-card h2 { font-size: 36px; }
-  .home-action { min-height: 64px; font-size: 20px; padding: 12px 22px; margin-top: 26px; }
-  .home-shortcuts { gap: 16px; margin-top: 16px; }
-  .home-shortcuts button { min-height: 128px; padding: 20px 22px; font-size: 21px; }
-  .home-shortcuts small { font-size: 16px; line-height: 1.35; margin-top: 8px; }
   .diag { font-size: 12px; }
 
   .conversation-scroll { padding-top: 0; }
@@ -335,15 +314,6 @@ button:active { transform: translateY(1px); }
   .conversation-head h1 { font-size: 26px; }
   .conversation-menu { right: 40px; }
 
-  #home-page .page-scroll { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: 24px; align-content: center; max-width: 1100px; margin: 0 auto; width: 100%; }
-  #home-page .page-scroll > :not(.home-card):not(.home-shortcuts) { grid-column: 1 / -1; }
-  #home-page h1 { font-size: 40px; }
-  #home-page .page-subtitle { font-size: 18px; }
-  .home-card { padding: 28px; }
-  .home-card h2 { font-size: 30px; }
-  .home-shortcuts { grid-template-columns: 1fr; margin-top: 20px; }
-  .home-shortcuts button { font-size: 18px; padding: 18px; }
-  #home-page .page-scroll > #home-extras { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
 
   .conversation-scroll { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
   .conversation-scroll .latest-card { grid-row: 1 / span 2; min-height: calc(100dvh - 330px); }
@@ -502,3 +472,6 @@ button:active { transform: translateY(1px); }
   .patient-waiting h1 { font-size: 26px; }
   .patient-waiting p { font-size: 16px; }
 }
+
+/* DCV-107: màn chờ có đường về Trang chủ; phiên trình báo màu xanh lam (biến màu ở areas.css). */
+.role-patient .patient-home { position: absolute; left: 18px; top: calc(16px + env(safe-area-inset-top)); min-height: 48px; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid #c5dcd5; border-radius: 12px; background: white; color: var(--accent); font-size: 16px; font-weight: 650; text-decoration: none; }

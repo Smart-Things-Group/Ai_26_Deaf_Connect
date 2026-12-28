@@ -25,14 +25,17 @@
 
 <main id="start-screen" class="start">
   <div class="start-card">
-    <h1>Phiên khám với người bệnh Điếc</h1>
+    <h1>Mở phiên với người Điếc</h1>
     <ol class="steps">
-      <li><b>Mở phiên khám</b> trên máy này.</li>
-      <li>Trên máy tính bảng của bệnh nhân, mở <b>/patient/</b> của Jetson.</li>
-      <li>Bệnh nhân nhập <b>mã 4 số</b> hiện ở đầu trang này.</li>
+      <li><b>Mở phiên</b> trên máy này: khám bệnh hoặc trình báo công an.</li>
+      <li>Trên máy tính bảng của người Điếc, mở <b>/patient/</b>.</li>
+      <li>Người Điếc nhập <b>mã 4 số</b> hiện ở đầu trang này.</li>
     </ol>
-    <p class="start-how">Bạn nói bằng Mic hoặc gõ chữ; bệnh nhân đọc chữ và xem avatar ký. Bệnh nhân ký hiệu, chọn câu nhanh hoặc triệu chứng; máy này hiện chữ và đọc thành tiếng.</p>
-    <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
+    <p class="start-how">Bạn nói bằng Mic hoặc gõ chữ; người Điếc đọc chữ và xem avatar ký. Người Điếc ký hiệu, chọn câu nhanh hoặc chọn hình; máy này hiện chữ và đọc thành tiếng.</p>
+    <div class="start-actions">
+      <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
+      <button id="open-police" class="primary big police" type="button">Mở phiên trình báo</button>
+    </div>
     <p id="start-note" class="note" role="status"></p>
   </div>
 </main>
@@ -48,8 +51,29 @@
   </div>
 </div>
 
+<div id="danger-bar" class="danger-bar" role="alert" hidden>
+  <b id="danger-text"></b><span id="danger-time"></span>
+  <button id="danger-ack" type="button">Đã nhận</button>
+</div>
+
 <main id="room-screen" class="room" hidden>
   <section class="col timeline-col" aria-label="Diễn biến phiên khám">
+    <div id="report-card" class="report-card" hidden>
+      <h2>Tóm tắt trình báo · người dân đã chọn</h2>
+      <div class="report-fields">
+        <p><small>Sự việc</small><b id="report-event"></b></p>
+        <p><small>Đồ bị mất</small><b id="report-items"></b></p>
+        <p><small>Nơi mất</small><b id="report-place"></b></p>
+        <p><small>Thời gian</small><b id="report-time"></b></p>
+        <label><small>Họ tên</small><input id="report-name" maxlength="80" placeholder="Chưa có" autocomplete="off"></label>
+        <label><small>Đặc điểm đồ vật</small><input id="report-detail" maxlength="160" placeholder="Chưa có" autocomplete="off"></label>
+      </div>
+      <p id="report-text" class="report-text"></p>
+      <div class="report-actions">
+        <button id="report-speak" type="button">Đọc thành tiếng</button>
+        <button id="report-print" type="button">In bản tóm tắt</button>
+      </div>
+    </div>
     <h2>Diễn biến</h2>
     <p id="timeline-empty" class="timeline-empty">Chưa có nội dung. Câu bạn gửi, câu bệnh nhân ký, câu nhanh và triệu chứng bệnh nhân chọn sẽ hiện ở đây theo thứ tự thời gian.</p>
     <ol id="timeline" class="timeline" aria-live="polite"></ol>

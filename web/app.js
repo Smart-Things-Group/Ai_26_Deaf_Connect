@@ -28,7 +28,7 @@ var SEEN_SIZE = 300;
 // Mức: off (lỗi, không ký được), wait (chưa ký được), ready (bắt đầu ký), busy (đang ghi nhận), done (vừa nhận).
 // Trước 08-12, waiting_rest cũng báo "Sẵn sàng" dù hệ thống còn chờ tay yên và bỏ qua động tác lúc đó.
 var CONNECTING = ["off", "Đang kết nối…", "Đang kết nối tới máy nhận diện."];
-var PAUSED = ["wait", "Tạm dừng · đang xem bác sĩ", "Chạm vào khung camera để ký tiếp."];
+var PAUSED = ["wait", "Tạm dừng · đang xem avatar ký", "Chạm vào khung camera để ký tiếp."];
 var BUSY = ["busy", "Đang ghi nhận…", "Ký trọn động tác, rồi dừng nhẹ."];
 var PHASES = {
   waiting_frame: ["wait", "Đang mở camera và model", "Chờ vài giây, chưa ký được."],
@@ -545,6 +545,7 @@ function clearSignScreen() {
 
 // Dữ liệu Hội thoại ở mỗi trình duyệt. Video/landmark vẫn chỉ đi theo phiên camera server.
 var CHAT_KEY = "dcv_web_conversations_v1";
+var presenterBack = null;   // màn lĩnh vực (areas.js) mở Đối diện thì quay lại đúng màn đó
 var currentPage = "home", quickFromConversation = false, composing = false;
 var signDraftParts = [], pendingSign = null, composerSource = "manual";
 var signCaptureActive = false, signDrainTimer = null;
@@ -641,12 +642,12 @@ function showPage(page) {
   if (page !== currentPage) setChatStatus("");   // thông báo của màn trước không đi theo sang màn khác
   currentPage = page;
   $("conversation-menu").hidden = true;
-  ["home", "conversation", "sign", "quick", "phrase-editor", "history", "presenter", "avatar"].forEach(function (id) {
+  ["home", "health", "police", "conversation", "sign", "quick", "phrase-editor", "history", "presenter", "avatar"].forEach(function (id) {
     $(id + "-page").hidden = id !== page;
   });
   if (page === "home") {
     var open = activeChat();
-    $("open-conversation").firstChild.textContent = open && open.turns.length ? "Tiếp tục hội thoại " : "Bắt đầu hội thoại ";
+    $("open-conversation-note").textContent = open && open.turns.length ? "Tiếp tục phiên đang mở" : "Ký hiệu, chữ, lời nói";
     renderDiag();
   }
   if (page === "conversation") renderConversation();
@@ -1293,7 +1294,6 @@ function openQuick(fromConversation) {
   $("phrase-search").value = "";   // mỗi lần vào Câu nhanh bắt đầu không lọc
   showPage("quick");
 }
-$("home-quick").addEventListener("click", function () { openQuick(false); });
 $("home-history").addEventListener("click", function () { showPage("history"); });
 $("conversation-menu-button").addEventListener("click", function () { $("conversation-menu").hidden = !$("conversation-menu").hidden; });
 $("auto-speak").addEventListener("click", function () {
@@ -1356,7 +1356,7 @@ $("save-phrase").addEventListener("click", function () {
   saveChat(); showPage("quick");
 });
 $("history-back").addEventListener("click", function () { showPage("home"); });
-$("presenter-back").addEventListener("click", function () { showPage(quickFromConversation ? "conversation" : "quick"); });
+$("presenter-back").addEventListener("click", function () { showPage(presenterBack || (quickFromConversation ? "conversation" : "quick")); presenterBack = null; });
 $("presenter-play").addEventListener("click", function () { speakText(presenterText); });
 $("play-latest").addEventListener("click", function () { var s = activeChat(); if (s && s.turns.length) speakText(s.turns[s.turns.length - 1].text); });
 $("show-opposite").addEventListener("click", function () {
@@ -1469,6 +1469,12 @@ window.DeafConnectPages = {
   latestText: function () {
     var session = activeChat(), turns = session ? session.turns : [];
     return turns.length ? turns[turns.length - 1].text : "";
+  },
+  // Câu nhanh ở màn lĩnh vực: hiện chữ lớn cho người đối diện và đọc ngay.
+  present: function (text, back) {
+    presenterBack = back;
+    presenterText = text; $("presenter-text").textContent = text;
+    showPage("presenter"); speakText(text);
   },
   startMic: startMic,
   stopMic: stopMic

@@ -179,15 +179,9 @@ function showSamples(list) {
 showSamples(SAMPLES);
 $("home-avatar").addEventListener("click", function () { show("home", ""); });
 $("show-signs").addEventListener("click", function () { show("conversation", pages.latestText().slice(0, 300)); });
-// Giữ ?camera=… và #token=… để quay về đúng chế độ của máy này.
-$("home-symptoms").addEventListener("click", function () {
-  try { sessionStorage.setItem("dcv_returning", "1"); } catch (e) { /* bị chặn lưu: hội thoại đang mở sẽ vào Lịch sử */ }
-  location.href = "/web/symptom.html" + location.search + location.hash;
-});
-
 fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (features) {
-  if (!features.extras) return;
-  $("home-extras").hidden = false;
+  if (!features.extras) { $("home-areas").hidden = true; return; }   // server không bật --extras: chỉ có Hội thoại
+  $("home-avatar").hidden = false;
   $("show-signs").hidden = false;
   if (features.edition === "demo") {
     $("avatar-subtitle").textContent = "Bản Demo · 5 ký hiệu";

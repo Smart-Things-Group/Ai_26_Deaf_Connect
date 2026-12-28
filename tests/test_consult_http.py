@@ -137,6 +137,25 @@ class ConsultHttpTest(unittest.TestCase):
         self.assertEqual((status, len(value["phrases"]), value["phrases"][0]["code"]), (200, 60, "TN01"))
         self.assertEqual(set(value["phrases"][0]), {"code", "group", "stage", "say"})
 
+    def test_police_area_phrases_and_clips(self):
+        self.start(extras=True, consult=ConsultRooms())
+        value = self.call("GET", "/v1/consult/phrases?area=police")[1]["phrases"]
+        self.assertEqual((value[0]["say"], value[0]["stage"]), ("Xin chào. Bạn tên là gì?", "tiếp nhận"))
+        status, value, _ = self.call("POST", "/v1/consult/open", {"client_id": "pc1", "area": "police"})
+        self.assertEqual((status, value["area"]), (201, "police"))
+        self.assertEqual(self.call("POST", "/v1/consult/open", {"client_id": "pc1", "area": 5})[0], 400)
+        # mọi hình động mà trang dùng đều có trong web/ và được phục vụ đúng kiểu
+        import re
+        used = set()
+        for name in ("areas.js", "report.js"):
+            text = (WEB / name).read_text(encoding="utf-8")
+            used |= set(re.findall(r'\["([a-z]+(?:_[a-z]+)+|roi|quen|tien|vi)", "', text)) | set(re.findall(r'\["\w+", "([a-z]+_[a-z]+)"', text))
+        self.assertGreaterEqual(len(used), 26)
+        self.assertEqual([n for n in sorted(used) if not (WEB / ("clip_%s.webp" % n)).is_file()], [])
+        status, _, response = self.call("GET", "/web/clip_vi.webp")
+        self.assertEqual((status, response.getheader("Content-Type")), (200, "image/webp"))
+        self.assertTrue(response.getheader("ETag"))
+
     def test_preview_returns_coverage(self):
         doc, pat = self.opened()
         before = self.call("GET", "/v1/consult/events?after=0&wait=0", token=doc)[1]["seq"]

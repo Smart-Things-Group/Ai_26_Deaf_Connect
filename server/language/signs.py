@@ -81,6 +81,8 @@ QUESTION = {code for code, (meaning, _) in LEXICON.items()
 EXTRA = json.loads(Path(__file__).with_name("sign_phrases.json").read_text(encoding="utf-8"))["phrases"]
 # Danh mục câu khám Nội (21-12-2026). Chưa có dữ liệu ký hiệu cho phần lớn từ nên khớp danh mục thì vẫn từ chối, kèm mã câu.
 CLINIC = json.loads(Path(__file__).with_name("clinic_phrases.json").read_text(encoding="utf-8"))["phrases"]
+# Câu hỏi nhanh của cán bộ ở phiên trình báo (DCV-107). Chỉ là chữ có sẵn: ký hiệu vẫn khớp theo từ như câu gõ tay.
+POLICE = json.loads(Path(__file__).with_name("police_phrases.json").read_text(encoding="utf-8"))["phrases"]
 _SLOT = r"\S+(?: \S+){0,3}"  # [tên], [số]: 1-4 từ
 
 

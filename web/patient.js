@@ -14,6 +14,17 @@ var makePlayer = window.__dcvSignPlayerFactory || function (canvas, handlers) {
   return import("/web/signs.js").then(function (m) { return m.createSignPlayer(canvas, handlers); });
 };
 
+// DCV-107: phiên trình báo công an dùng lại màn này; lĩnh vực do máy cán bộ chọn lúc mở phiên. T() đổi cách gọi.
+var area = "health", applyArea = C.areaSwitcher(document);
+function T(text) { return C.areaText(area, text); }
+function setArea(next) {
+  area = next === "police" ? "police" : "health";
+  applyArea(area);
+  $("open-symptoms").hidden = area === "police";
+  $("open-report").hidden = area !== "police";
+}
+var askedArea = /[?&]area=police(&|$)/.test(location.search || "") ? "police" : "health";
+
 var inRoom = false, current = null, review = null, editing = null;
 var player = null, loading = null, playing = null;   // playing: {seq, count} khi avatar đang ký
 var activity = { signing: false, cameraOk: true, paused: false }, sentStatus = "", statusTimer = null;
@@ -28,21 +39,23 @@ var client = C.createClient({
 function showWaiting(note, askCode) {
   $("patient-waiting").hidden = false;
   $("sign-page").hidden = true;
-  $("patient-waiting-note").textContent = note || "";
+  $("patient-waiting-note").textContent = T(note || "");
   $("pair-form").hidden = !askCode;
-  $("patient-waiting-title").textContent = askCode ? "Nhập mã của bác sĩ" : "Chờ bác sĩ mở phiên khám";
-  $("patient-waiting-hint").textContent = askCode ? "Bác sĩ đã mở phiên. Nhập mã 4 số đang hiện trên màn hình bác sĩ."
-    : "Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.";
+  if (!inRoom) setArea(askedArea);
+  $("patient-waiting-title").textContent = T(askCode ? "Nhập mã của bác sĩ" : "Chờ bác sĩ mở phiên khám");
+  $("patient-waiting-hint").textContent = T(askCode ? "Bác sĩ đã mở phiên. Nhập mã 4 số đang hiện trên màn hình bác sĩ."
+    : "Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.");
   if (askCode && $("pair-input").focus) $("pair-input").focus();
 }
 function enterRoom() {
   inRoom = true;
+  setArea(client.area());
   $("pair-input").value = "";
   $("pair-form").hidden = true;
   $("patient-waiting").hidden = true;
   $("patient-panel").hidden = false;
   $("patient-avatar-box").hidden = false;
-  if (!current) $("avatar-note").textContent = "Avatar sẽ ký câu của bác sĩ ở đây.";
+  if (!current) { $("avatar-note").textContent = T("Avatar sẽ ký câu của bác sĩ ở đây."); $("doctor-text").textContent = T("Chờ bác sĩ…"); }
   sign.start();
   sentStatus = "";
   reportStatus();
@@ -90,7 +103,7 @@ function handleState(state) {
 function handleEvents(events, info) {
   var peers = info.peers || {};
   if (inRoom && peers.doctor === false) {
-    $("doctor-offline").textContent = "Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.";
+    $("doctor-offline").textContent = T("Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.");
     $("doctor-offline").hidden = false;
   } else if (inRoom && peers.doctor) {
     $("doctor-offline").hidden = true;
@@ -353,7 +366,7 @@ function ack(value, button) {
   if (!current) return;
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
   if (button && button.classList) button.classList.add("chosen");
-  speak(ACK_SAY[value]);
+  speak(T(ACK_SAY[value]));
   send("ack", { message: current.seq, value: value });
 }
 $("ack-understood").addEventListener("click", function () { ack("understood", this); });
@@ -420,6 +433,13 @@ var QUICK = [
                "Tôi bị dị ứng thuốc."]],
   ["Kết thúc", ["Tôi đã hiểu, cảm ơn bác sĩ."]]
 ];
+var QUICK_POLICE = [
+  ["Trả lời", ["Có.", "Không.", "Tôi không nhớ."]],
+  ["Giao tiếp", ["Tôi là người Điếc.", "Tôi không nói được.", "Tôi chưa hiểu, vui lòng viết lại.", "Vui lòng chờ tôi một chút.",
+                 "Tôi cần phiên dịch viên ngôn ngữ ký hiệu."]],
+  ["Trình báo", ["Tôi bị mất đồ.", "Tôi không thấy người lấy.", "Tôi có thấy người lấy.", "Xin gọi người nhà giúp tôi."]],
+  ["Kết thúc", ["Tôi đã hiểu, cảm ơn cán bộ."]]
+];
 var toastTimer = null;
 function toast(text) {
   $("patient-toast").textContent = text;
@@ -430,7 +450,7 @@ function toast(text) {
 function renderQuick() {
   var list = $("quick-list");
   list.innerHTML = "";
-  QUICK.forEach(function (group) {
+  (area === "police" ? QUICK_POLICE : QUICK).forEach(function (group) {
     var head = document.createElement("h3");
     head.className = "quick-group";
     head.textContent = group[0];
@@ -449,7 +469,7 @@ function sendQuick(text) {
   $("quick-sheet").hidden = true;
   speak(text, "slow");
   send("phrase", { text: text }).then(function (seq) {
-    toast(typeof seq === "number" ? "Đã gửi cho bác sĩ: " + text : "Chưa gửi được. Kiểm tra kết nối rồi chọn lại.");
+    toast(typeof seq === "number" ? T("Đã gửi cho bác sĩ: ") + text : "Chưa gửi được. Kiểm tra kết nối rồi chọn lại.");
   });
 }
 $("open-quick").addEventListener("click", function () { renderQuick(); $("quick-sheet").hidden = false; });
@@ -458,6 +478,11 @@ $("quick-close").addEventListener("click", function () { $("quick-sheet").hidden
 $("open-symptoms").addEventListener("click", function () {
   try { sessionStorage.setItem("dcv_role", "patient"); } catch (e) { /* bỏ qua */ }
   send("status", { activity: "symptoms", camera: "off" }).then(function () { location.href = "/web/symptom.html"; });
+});
+
+$("open-report").addEventListener("click", function () {
+  try { sessionStorage.setItem("dcv_role", "patient"); } catch (e) { /* bỏ qua */ }
+  send("status", { activity: "report", camera: "off" }).then(function () { location.href = "/web/report.html"; });
 });
 
 $("pair-form").addEventListener("submit", function (event) {
@@ -469,6 +494,7 @@ $("pair-form").addEventListener("submit", function (event) {
   client.claim(code);
 });
 
+try { $("patient-home").href = sessionStorage.getItem("dcv_home") || "/?camera=browser"; } catch (e) { /* giữ mặc định */ }
 $("quick-sheet").hidden = true;
 $("patient-toast").hidden = true;
 showWaiting("");

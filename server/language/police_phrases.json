@@ -1,0 +1,197 @@
+{
+ "note": "Câu hỏi nhanh của cán bộ ở phiên trình báo công an (DCV-107, 29-12-2026). AI soạn theo bản thiết kế giao diện; cán bộ công an và người phiên dịch CHƯA duyệt.",
+ "phrases": [
+  {
+   "code": "CA01",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Xin chào. Bạn tên là gì?"
+  },
+  {
+   "code": "CA02",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Bạn có giấy tờ không?"
+  },
+  {
+   "code": "CA03",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Bạn mất đồ gì?"
+  },
+  {
+   "code": "CA04",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Bạn có bị thương không?"
+  },
+  {
+   "code": "CA05",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Bạn viết ra giúp tôi."
+  },
+  {
+   "code": "CA06",
+   "group": "Chung",
+   "stage": "tiếp nhận",
+   "say": "Số điện thoại người nhà?"
+  },
+  {
+   "code": "CA07",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Bạn mất đồ gì?"
+  },
+  {
+   "code": "CA08",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Đồ màu gì, hiệu gì?"
+  },
+  {
+   "code": "CA09",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Đồ có đặc điểm gì?"
+  },
+  {
+   "code": "CA10",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Trong túi có gì?"
+  },
+  {
+   "code": "CA11",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Bạn có ảnh của đồ không?"
+  },
+  {
+   "code": "CA12",
+   "group": "Chung",
+   "stage": "đồ bị mất",
+   "say": "Biển số xe là gì?"
+  },
+  {
+   "code": "CA13",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Bạn có thấy người lấy không?"
+  },
+  {
+   "code": "CA14",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Có mấy người?"
+  },
+  {
+   "code": "CA15",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Người đó mặc áo màu gì?"
+  },
+  {
+   "code": "CA16",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Người đó đi xe gì?"
+  },
+  {
+   "code": "CA17",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Họ chạy hướng nào?"
+  },
+  {
+   "code": "CA18",
+   "group": "Chung",
+   "stage": "người lấy",
+   "say": "Có ai nhìn thấy không?"
+  },
+  {
+   "code": "CA19",
+   "group": "Chung",
+   "stage": "nơi, lúc",
+   "say": "Bạn mất ở đâu?"
+  },
+  {
+   "code": "CA20",
+   "group": "Chung",
+   "stage": "nơi, lúc",
+   "say": "Bạn mất lúc nào?"
+  },
+  {
+   "code": "CA21",
+   "group": "Chung",
+   "stage": "nơi, lúc",
+   "say": "Bạn chỉ trên bản đồ giúp tôi."
+  },
+  {
+   "code": "CA22",
+   "group": "Chung",
+   "stage": "nơi, lúc",
+   "say": "Bạn ở đó một mình không?"
+  },
+  {
+   "code": "CA23",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Bạn có bị thương không?"
+  },
+  {
+   "code": "CA24",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Kẻ xấu còn ở đây không?"
+  },
+  {
+   "code": "CA25",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Bạn có cần cấp cứu không?"
+  },
+  {
+   "code": "CA26",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Có ai đi cùng bạn không?"
+  },
+  {
+   "code": "CA27",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Mời bạn ngồi xuống đây."
+  },
+  {
+   "code": "CA28",
+   "group": "Chung",
+   "stage": "khẩn cấp",
+   "say": "Chúng tôi đang giúp bạn."
+  },
+  {
+   "code": "CA29",
+   "group": "Chung",
+   "stage": "kết thúc",
+   "say": "Bạn đọc lại, có đúng không?"
+  },
+  {
+   "code": "CA30",
+   "group": "Chung",
+   "stage": "kết thúc",
+   "say": "Bạn ký tên ở đây."
+  },
+  {
+   "code": "CA31",
+   "group": "Chung",
+   "stage": "kết thúc",
+   "say": "Chúng tôi sẽ liên hệ với bạn."
+  },
+  {
+   "code": "CA32",
+   "group": "Chung",
+   "stage": "kết thúc",
+   "say": "Cảm ơn bạn. Bạn có thể về."
+  }
+ ]
+}

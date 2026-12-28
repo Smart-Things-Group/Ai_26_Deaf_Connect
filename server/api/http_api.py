@@ -38,7 +38,7 @@ SPEECH_RATES = range(8000, 48001)
 PREVIEW_BOUNDARY = "deafconnectframe"
 WEB_NAME = re.compile(r"[a-z0-9_-]+\.[a-z0-9]+")  # chỉ tên file phẳng, không có "/" hay ".."
 WEB_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
-             "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "png": "image/png",
+             "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "png": "image/png", "webp": "image/webp",
              "json": "application/json; charset=utf-8", "bin": "application/octet-stream", "vrm": "model/gltf-binary"}
 # Tệp lớn, ít đổi của avatar: trình duyệt giữ lại và chỉ hỏi "có đổi không" (ETag). Tệp khác luôn tải mới.
 WEB_CACHED = {"avatar.vrm", "signs.bin", "three.js", "threevrm.js", "gltfloader.js", "buffergeometryutils.js"}
@@ -368,10 +368,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if action == ("GET", "phrases"):
                 return self._json(200, {"phrases": [{k: p[k] for k in ("code", "group", "stage", "say")}
-                                                    for p in signs.CLINIC]})
+                                                    for p in (signs.POLICE if query.get("area") == ["police"] else signs.CLINIC)]})
             if action == ("POST", "open"):
                 body = self._consult_body()
-                return self._json(201, rooms.open(body.get("client_id"), body.get("takeover") is True), cache=False)
+                return self._json(201, rooms.open(body.get("client_id"), body.get("takeover") is True,
+                                                  body.get("area", "health")), cache=False)
             if action == ("POST", "patient"):
                 wait = _seconds(query.get("wait", ["20"])[0], 20)
                 body = self._consult_body()
@@ -480,7 +481,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.server.web_root / parts[1]
         if content_type is None or not path.is_file():
             raise ApiError(404, "not_found")
-        if parts[1] in WEB_CACHED:
+        if parts[1] in WEB_CACHED or parts[1].endswith(".webp"):
             info = path.stat()
             tag = '"%x-%x"' % (info.st_mtime_ns, info.st_size)
             fresh = {"ETag": tag, "Cache-Control": "no-cache"}
