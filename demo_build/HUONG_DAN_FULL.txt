@@ -69,10 +69,12 @@ CÁCH 2 - PHIÊN KHÁM TRÊN MỘT MÁY
 ----------------------------------------------------------------------
 Trình duyệt mở 2 cửa sổ. Kéo hai cửa sổ ra đặt cạnh nhau trên màn hình.
 1. Ở cửa sổ BÁC SĨ, bấm "Mở phiên khám". Màn hình hiện "Mã ghép đôi" gồm 4 số.
-2. Ở cửa sổ BỆNH NHÂN, nhập 4 số đó. Cửa sổ Bác sĩ báo bệnh nhân đã vào phiên.
+   Bấm "Mở phiên trình báo" nếu muốn thử phần công an.
+2. Cửa sổ BỆNH NHÂN mở ở Trang chủ. Chọn Y tế -> Khám với bác sĩ (hoặc Trình báo
+   công an -> Trình báo với cán bộ), rồi nhập 4 số đó.
 3. Bệnh nhân ký hiệu trước webcam. Câu vừa ký hiện ở mục "Câu bạn vừa ký",
-   bệnh nhân bấm Đúng, Sửa hoặc Bỏ. Bệnh nhân cũng có thể chọn thẻ triệu chứng
-   hoặc câu nhanh.
+   bệnh nhân bấm Đúng, Xem lại (nhân vật 3D ký lại câu đó) hoặc Bỏ. Bệnh nhân
+   cũng có thể chọn thẻ triệu chứng, câu nhanh hoặc Gõ chữ.
 4. Bác sĩ đọc câu ở mục "Diễn biến". Để trả lời, bác sĩ gõ vào ô "Nói với
    bệnh nhân" rồi bấm Gửi (hoặc Ctrl+Enter), hoặc bấm Mic để nói, hoặc chọn
    một câu trong "Câu khám nhanh".
@@ -96,8 +98,8 @@ camera của chính máy đó.
    Khi trình duyệt báo kết nối không riêng tư, chọn Nâng cao -> Tiếp tục.
    Chứng chỉ do chương trình tự tạo trên laptop nên trình duyệt chưa tin cậy,
    đây không phải lỗi.
-6. Cho phép camera trên máy tính bảng. Sau đó làm như cách 2: bác sĩ mở phiên,
-   bệnh nhân nhập mã 4 số.
+6. Cho phép camera trên máy tính bảng. Màn hình mở ở Trang chủ; sau đó làm như
+   cách 2: bác sĩ mở phiên, bệnh nhân chọn lĩnh vực rồi nhập mã 4 số.
 Lưu ý:
 - Trang Bệnh nhân được làm cho máy tính bảng để dọc. Điện thoại vẫn dùng được
   nhưng màn hình chật hơn.
@@ -147,13 +149,12 @@ cho biết TÌM THẤY hay KHÔNG thấy (kèm đường dẫn đã tìm) và Ge
 hay thiếu gì. Cùng thông tin có trong file log (xem mục F). Chỉ ghi tên biến,
 không bao giờ ghi giá trị khóa.
 
-Trong phiên khám, khi bác sĩ gõ câu có từ hai ký hiệu trở lên, dưới ô nhập hiện
-khung "Ký theo thứ tự NNKH": các ký hiệu được sắp lại theo ngữ pháp ngôn ngữ ký
+Trong phiên khám, khi bác sĩ gõ câu có từ hai ký hiệu trở lên, dòng "Sẽ ký" dưới
+ô nhập cho biết thứ tự avatar sẽ ký: các ký hiệu được sắp lại theo ngữ pháp ngôn ngữ ký
 hiệu (từ hỏi và phủ định làm cuối câu, tân ngữ trước động từ; theo tài liệu
 QIPEDC 2020). Phần này chạy được cả khi không có Gemini hay Internet; có Gemini
 thì AI đề xuất thêm theo câu mẫu của từ điển, nhưng thứ tự trái quy tắc bị bỏ.
-Bác sĩ xem trước; để tick thì avatar ký theo thứ tự NNKH, bỏ tick thì ký theo
-thứ tự câu tiếng Việt. Chỉ đổi thứ tự, không thêm hay bớt ký hiệu. Câu phủ định
+Thứ tự này tự áp dụng khi bấm Gửi. Chỉ đổi thứ tự, không thêm hay bớt ký hiệu. Câu phủ định
 có nhiều ý ("Không có sốt nhưng có ho") được giữ nguyên thứ tự: hãy tách thành
 các câu ngắn. Thứ tự này chưa được người dịch ngôn ngữ ký hiệu duyệt.
 Không có file .env thì chương trình chạy offline như bình thường.

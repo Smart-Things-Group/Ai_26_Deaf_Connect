@@ -26,6 +26,12 @@ function setArea(next) {
 }
 var askedArea = /[?&]area=police(&|$)/.test(location.search || "") ? "police" : "health";
 
+// Máy tính bảng mở thẳng địa chỉ /patient/ thì vào Trang chủ theo lĩnh vực trước (chủ dự án 29-12). Đi từ Trang chủ sang
+// (areas.js đã ghi dcv_home) hoặc đang ở trong phiên thì ở lại màn này.
+function openedDirectly(room) {
+  try { return !room && !sessionStorage.getItem("dcv_home") && !/[?&]fps=1/.test(location.search); } catch (e) { return false; }
+}
+
 var inRoom = false, current = null, review = null;
 var player = null, loading = null;
 // job: lượt avatar đang nạp hoặc đang ký {owner: "doctor" | "self", seq, count}; playing = job khi avatar thật sự đang ký.
@@ -38,6 +44,7 @@ var client = C.createClient({
   fetch: function (url, opts) { return fetch(url, opts); },
   onEvents: handleEvents, onState: handleState
 });
+if (openedDirectly(client.hasRoom())) { location.replace("/?camera=browser"); return; }
 
 // ---------- màn chờ / vào phiên ----------
 function showWaiting(note, askCode) {

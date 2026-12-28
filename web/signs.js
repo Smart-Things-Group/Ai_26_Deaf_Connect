@@ -4,7 +4,7 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./gltfloader.js";
 import { VRMLoaderPlugin, VRMUtils } from "./threevrm.js";
 
-const FOV = 28, SPAN = 1.08, HOLD_S = 0.15, PITCH_MIN = -0.35, PITCH_MAX = 1;   // SPAN: khoảng nhìn thấy (m) quanh ngực, đủ cho hai tay dang
+const FOV = 28, SPAN = 1.08, NEAR_WIDTH = 0.78, HOLD_S = 0.15, PITCH_MIN = -0.35, PITCH_MAX = 1;   // SPAN: chiều cao nhìn thấy (m) quanh ngực; NEAR_WIDTH: bề ngang nhỏ nhất ở khung dọc hẹp, câu dang tay rộng thì tự nới
 
 async function need(url, kind) {
   const response = await fetch(url);
@@ -119,13 +119,33 @@ export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () =
     placeCamera();
   }
   // ---- góc nhìn: chỉ dời camera quanh ngực, không đụng tới thời gian hay tư thế nên câu đang ký chạy tiếp ----
-  let yaw = 0, pitch = 0, drag = null;
+  let yaw = 0, pitch = 0, drag = null, width = NEAR_WIDTH;
   function placeCamera() {
-    const distance = SPAN * Math.max(1, 1 / camera.aspect) / (2 * Math.tan(FOV * Math.PI / 360));
+    const distance = Math.max(SPAN, width / camera.aspect) / (2 * Math.tan(FOV * Math.PI / 360));
     const up = Math.atan2(0.04, distance) + pitch, radius = Math.hypot(0.04, distance);   // mặc định: cao hơn ngực 4 cm
     camera.position.set(radius * Math.sin(yaw) * Math.cos(up), 1.17 + radius * Math.sin(up), radius * Math.cos(yaw) * Math.cos(up));
     camera.lookAt(0, 1.17, 0);
     if (!playing) draw();
+  }
+  // Bề ngang đủ thấy trọn hai tay của cả câu (29-12-2026): đo khuỷu, cổ tay, đầu ngón ở các tư thế sẽ ký. Giữ nguyên suốt câu.
+  const reach = [], spot = new THREE.Vector3();
+  for (const s of ["left", "right"]) for (const b of ["LowerArm", "Hand", "ThumbDistal", "IndexDistal", "MiddleDistal", "LittleDistal"]) {
+    const bone = vrm.humanoid.getRawBoneNode(s + b);
+    if (bone) reach.push(bone);
+  }
+  function fitWidth() {
+    const distance = SPAN / (2 * Math.tan(FOV * Math.PI / 360));
+    let half = 0;
+    for (const s of segs) for (let i = 0; i <= 8; i++) {
+      sample(s.start + (s.end - s.start) * Math.min(0.999, i / 8));
+      apply(pose);
+      vrm.scene.updateMatrixWorld(true);
+      for (const bone of reach) {
+        bone.getWorldPosition(spot);
+        half = Math.max(half, Math.abs(spot.x) * distance / (distance - spot.z));   // tay đưa ra trước trông rộng hơn
+      }
+    }
+    width = Math.max(NEAR_WIDTH, 2 * (half + 0.04));   // 4 cm: bề dày bàn tay và đốt ngón cuối
   }
   function turnTo(newYaw, newPitch) {
     yaw = newYaw; pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, newPitch));
@@ -166,7 +186,7 @@ export async function createSignPlayer(canvas, { onSign = () => {}, onEnd = () =
         add(head.joins[line[i] + ">" + line[i + 1]].T, { code: line[i], to: line[i + 1], index: i < codes.length ? i : -1 });
       }
       add(HOLD_S, { code: "REST", index: -1 });
-      time = 0; run();
+      time = 0; fitWidth(); placeCamera(); run();
     },
     replay() { if (segs.length) { time = 0; shown = -2; run(); } },
     pause() { playing = false; },

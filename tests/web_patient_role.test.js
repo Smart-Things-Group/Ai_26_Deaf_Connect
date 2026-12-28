@@ -79,11 +79,11 @@ function run(opts) {
       consult.audioPlayed++; setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
     URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
-    location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1" },
+    location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1", replace: (u) => { consult.replaced = u; } },
     navigator: { mediaDevices: { getUserMedia: async () => fakeStream, enumerateDevices: async () => [] } },
     performance: { now: () => Date.now() },
     localStorage: { getItem: (k) => storage[k] || null, setItem: (k, v) => { writes.push(k); storage[k] = String(v); }, removeItem() {} },
-    sessionStorage: (() => { const d = Object.assign({}, opts.session || {}); return { data: d, getItem: (k) => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; } }; })(),
+    sessionStorage: (() => { const d = Object.assign({}, opts.patient ? { dcv_home: "/?camera=browser" } : {}, opts.session || {}); if (opts.direct) delete d.dcv_home; return { data: d, getItem: (k) => (k in d ? d[k] : null), setItem: (k, v) => { d[k] = String(v); }, removeItem: (k) => { delete d[k]; } }; })(),
     setTimeout: (fn, ms) => { if (ms <= 5000) setImmediate(fn); return 1; }, clearTimeout() {},
     setInterval: () => 0, clearInterval() {}, confirm: () => true, alert() {},
     fetch: async (url, o) => {
@@ -348,6 +348,13 @@ async function chosenAckSurvivesReload() {
   assert.ok(!app.get("ack-not-understood").classList.contains("chosen"));
   assert.deepStrictEqual(kinds(app.consult.posts, "ack"), [], "không gửi lại phản hồi");
   app.window.DeafConnectSign.stop();
+}
+
+// 29-12 (chủ dự án): mở thẳng /patient/ thì vào Trang chủ theo lĩnh vực; đi từ Trang chủ sang thì ở lại chờ mã.
+{
+  const direct = run({ pathname: "/patient/", patient: true, direct: true });
+  assert.strictEqual(direct.consult.replaced, "/?camera=browser", "mở thẳng: về Trang chủ");
+  assert.strictEqual(run({ pathname: "/patient/", patient: true }).consult.replaced, undefined, "từ Trang chủ sang: ở lại");
 }
 
 // 23-12: màn bệnh nhân không hiện thông số FPS (chỉ khi đo: /patient/?fps=1); trang chủ giữ như cũ.

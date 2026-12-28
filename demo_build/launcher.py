@@ -2,7 +2,7 @@
 
 Hỏi cách chạy, rồi chạy server (--edition full|demo) và mở trình duyệt:
   1. Hội thoại trên máy này (webcam máy này).
-  2. Phiên khám trên một máy: hai cửa sổ Bác sĩ (/doctor/) và Bệnh nhân (/patient/).
+  2. Phiên khám trên một máy: hai cửa sổ Bác sĩ (/doctor/) và Bệnh nhân (Trang chủ theo lĩnh vực).
   3. Phiên khám với máy tính bảng qua WiFi: máy này là Bác sĩ, máy tính bảng mở https://<IP>:8443/patient/.
 Cấu hình, token, chứng chỉ HTTPS và log ghi vào %LOCALAPPDATA%\\DeafConnect<Full|Demo>, tạo trên chính máy này.
 Bản Full đọc khóa Gemini/NOVA từ file .env cạnh exe nếu người dùng tự đặt; exe không chứa khóa nào.
@@ -150,11 +150,12 @@ def main():
                  "--local-port", str(local)]
         pages = ["/doctor/"]
         notes = ["Máy tính bảng (cùng WiFi) mở: " + " hoặc ".join("https://%s:%d/patient/" % (ip, port) for ip in addresses),
+                 "Trên máy tính bảng: chọn Y tế -> Khám với bác sĩ, hoặc Trình báo công an -> Trình báo với cán bộ.",
                  "Trình duyệt máy tính bảng báo chứng chỉ chưa tin cậy: chọn Nâng cao -> Tiếp tục.",
                  "Nếu Windows hỏi tường lửa: cho phép mạng Riêng tư (Private)."]
     else:
         args += ["--host", "127.0.0.1", "--port", str(local)]
-        pages = ["/doctor/", "/patient/"] if mode == "2" else ["/?camera=browser"]
+        pages = ["/doctor/", "/?camera=browser"] if mode == "2" else ["/?camera=browser"]
     print("Đang mở (MediaPipe và model mất khoảng 10-30 giây)...", flush=True)
     sys.argv = [sys.argv[0]] + args
     threading.Thread(target=wait_ready, args=("http://127.0.0.1:%d" % local, pages, notes), daemon=True).start()

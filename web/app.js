@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-29-icons-clips";
+var WEB_BUILD = "2026-12-29-home-first";
 // Trang /patient/ (iPad bệnh nhân trong phiên khám, 22-12-2026): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/patient\/?$/.test(location.pathname || "") ? "patient" : "";

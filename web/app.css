@@ -391,6 +391,7 @@ button:active { transform: translateY(1px); }
 .role-patient .sign-panel { grid-area: sign; gap: 4px; min-width: 0; max-width: none; }
 .role-patient .patient-review { grid-area: review; }
 .role-patient .patient-actions { grid-area: symptoms; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; }
+.role-patient .android-button { text-transform: none; letter-spacing: 0; }
 .role-patient .patient-actions .android-button { margin: 0; }
 .role-patient .sign-panel .status { font-size: 15px; margin: 0; }
 .role-patient .sign-panel .sentence { font-size: 24px; min-height: 0; margin: 0; }

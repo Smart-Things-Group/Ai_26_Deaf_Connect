@@ -1,5 +1,5 @@
 // Trang chủ theo lĩnh vực và hai màn lĩnh vực đã dùng được: Y tế, Trình báo công an (DCV-107, 29-12-2026).
-// Theo bản thiết kế Báo cáo/OutPuts/Hinh_giao_dien_linh_vuc. Các lĩnh vực khác chỉ hiện ô "Sắp có".
+// Theo bản thiết kế Báo cáo/OutPuts/Hinh_giao_dien_linh_vuc. Các lĩnh vực khác chỉ hiện ô, chưa bấm được.
 (function () {
 "use strict";
 var pages = window.DeafConnectPages;
@@ -29,8 +29,7 @@ var AREAS = [
 $("home-areas").innerHTML = AREAS.map(function (a) {
   var ready = !!a[4];
   return '<button type="button" class="area' + (ready ? " big" : "") + '" style="background:' + a[3] + '"'
-    + (ready ? ' data-area="' + a[4] + '"' : " disabled") + ">" + (ready ? "" : "<em>Sắp có</em>")
-    + '<svg viewBox="0 0 120 100" aria-hidden="true">' + ART[a[0]] + "</svg><span><strong>" + a[1] + "</strong>" + a[2] + "</span></button>";
+    + (ready ? ' data-area="' + a[4] + '"' : " disabled") + '><svg viewBox="0 0 120 100" aria-hidden="true">' + ART[a[0]] + "</svg><span><strong>" + a[1] + "</strong>" + a[2] + "</span></button>";
 }).join("");
 
 // hình động ký hiệu, tên, mô tả, nơi mở
