@@ -5,6 +5,7 @@ Bộ quét không có đoạn "bị hủy" hay UNKNOWN, nên một mình nó kh�
 import math
 
 from .horizon_segmenter import STILL, Rejection
+from .hand_fill import SHOW_S, place
 from .landmarks import FRAME_SHAPE, HAND_SLICES, hand_present
 from .recognizer import Outcome, Recognizer
 from .rolling_decoder import LENGTHS_S, LOCKED, RollingDecoder, to_training_pose, to_training_view
@@ -12,6 +13,8 @@ from .segmenter import LOSS_MS, STALE_MS, Region, Sample
 
 # V11 chỉ được khóa và kiểm tra ở 7 và 10 mẫu/giây. MediaPipe vẫn theo dõi tay trên mọi ảnh.
 SAMPLE_MS = 100
+# Tùy chọn --sample-ms: nhịp dày hơn giúp khi ký nhanh (experiments/backlight_spike, 27-12-2026). Mặc định giữ 100.
+SAMPLE_CHOICES_MS = (50, 66, 100)
 # Bước có nhãn muộn tối đa bằng cửa sổ ngắn nhất thì cửa sổ đó vẫn chứa phần cuối của đoạn.
 REACH_MS = round(LENGTHS_S[0] * 1000)
 KEEP_MS = 10000
@@ -35,6 +38,7 @@ class RollingRecognizer(Recognizer):
         self._hidden = frozenset(getattr(classifier, "hidden", ()))
         self._decoder = RollingDecoder(classifier.probabilities, classifier.labels, self._on_step,
                                        config=getattr(classifier, "decoder_config", LOCKED), windowed=self._pose)
+        self._sample_ms = getattr(classifier, "sample_ms", None) or SAMPLE_MS
         self._steps = []
         self._samples = []      # các mẫu đã đưa vào bộ quét, để ghi mốc của từ
         self._due = None
@@ -44,6 +48,8 @@ class RollingRecognizer(Recognizer):
         self._unexplained = []  # đoạn có bằng chứng đang ký, chờ xem có từ nào khớp không
         self._gaps = []
         self._signs = []
+        self._last_hand = [None, None]  # mẫu gần nhất thấy tay (tọa độ ảnh), để vẽ tay đang bị che
+        self._last_pose = None
 
     @property
     def phase(self):
@@ -54,6 +60,17 @@ class RollingRecognizer(Recognizer):
         if self._hold:
             return "waiting_rest"
         return "in_motion" if self._decoder.pending or self._segmenter.is_active else "waiting_motion"
+
+    def overlay(self, at):
+        """Thêm "guessed": tay vừa bị che, vẽ theo cổ tay Pose (chỉ khi bật đoán tay)."""
+        snapshot = super().overlay(at)
+        if snapshot and self._last_pose is not None and self._decoder.config.fill_hidden_hands:
+            now, guessed = (at / 1000, None, None, self._last_pose), []
+            for side, last in enumerate(self._last_hand):
+                if last and not self.hands[side] and now[0] - last[0] <= SHOW_S:
+                    guessed.append(place(now, side, last, last, 0.).reshape(21, 3)[:, :2].tolist())
+            snapshot = dict(snapshot, guessed=guessed)
+        return snapshot
 
     def set_outcome(self, kind):
         self._outcome = (kind, self._segmenter.started)
@@ -91,6 +108,7 @@ class RollingRecognizer(Recognizer):
             self._gaps.append(LostSign(self._segmenter.started, reason, at, at, 0))
         self._unexplained, self._signs, self._samples, self._segments = [], [], [], {}
         self._decoder.reset()
+        self._last_hand, self._last_pose = [None, None], None
         needs_rest = self._segmenter.needs_rest
         self._segmenter.clear()
         self._segmenter.needs_rest = needs_rest
@@ -137,13 +155,18 @@ class RollingRecognizer(Recognizer):
         if self._due is not None and at < self._due:
             return None
         # Giữ nhịp cố định để ảnh đến lệch vài ms không làm mất thêm mẫu.
-        self._due = self._due + SAMPLE_MS if self._due is not None and at - self._due < 2 * SAMPLE_MS else at + SAMPLE_MS
+        step = self._sample_ms
+        self._due = self._due + step if self._due is not None and at - self._due < 2 * step else at + step
         # Hệ số đổi khung theo đúng cỡ ảnh: ngang 640x480 -> 2,37; dọc 480x640 -> 1,33 (như Android).
         height, width = getattr(self._tracker, "shape", None) or FRAME_SHAPE
         values = to_training_view(x, width, height)
         self._samples = [s for s in self._samples if at - s.at <= KEEP_MS] + [Sample(at, values, any(self.hands), math.nan)]
         if self._pose:
-            shown = self._decoder.add(at / 1000, values, to_training_pose(self._tracker.pose(at), width, height))
+            self._last_pose = pose = self._tracker.pose(at)
+            for side, seen in enumerate(self.hands):
+                if seen:
+                    self._last_hand[side] = (at / 1000, x, None, pose)
+            shown = self._decoder.add(at / 1000, values, to_training_pose(pose, width, height))
         else:
             shown = self._decoder.add(at / 1000, values)
         if not shown:

@@ -1,26 +1,191 @@
-DEAF CONNECT (BẢN ĐẦY ĐỦ) - DÙNG NỘI BỘ, KHÔNG PHÁT CHO NGƯỜI NGOÀI
+DEAF CONNECT - BẢN ĐẦY ĐỦ (giao diện Ear Connex) - HƯỚNG DẪN SỬ DỤNG
+DÙNG NỘI BỘ, KHÔNG PHÁT CHO NGƯỜI NGOÀI
 
 Bản thử nghiệm, chưa thẩm định. Không dùng cho cấp cứu hay khám chữa bệnh.
-Giống server Jetson 8443 hiện tại: model A6 16 từ, avatar 86 ký hiệu, mô tả triệu chứng
-đủ 25 vùng, phiên khám Bác sĩ - Bệnh nhân, Lịch sử, giọng đọc và nghe offline.
+Cùng giao diện với server Jetson 8443, phần nhận diện mới hơn: 16 từ, avatar 86 ký hiệu, mô tả
+triệu chứng đủ 25 vùng, 60 câu khám của bác sĩ, phiên khám Bác sĩ - Bệnh nhân,
+Lịch sử, giọng đọc và nghe offline.
 
-MỞ CHƯƠNG TRÌNH
-1. Mở DeafConnectFull.exe. Cửa sổ đen hỏi cách chạy, nhập số rồi Enter:
-   1 = Hội thoại trên máy này
-   2 = Phiên khám trên một máy (cửa sổ Bác sĩ + cửa sổ Bệnh nhân)
-   3 = Phiên khám với máy tính bảng qua WiFi (máy này là Bác sĩ)
-2. Cách 3: máy tính bảng cùng WiFi mở địa chỉ https://... hiện trong cửa sổ đen,
-   chọn Nâng cao -> Tiếp tục khi báo chứng chỉ; cho phép tường lửa mạng Riêng tư.
-3. Đóng cửa sổ đen để tắt.
+======================================================================
+A. CHUẨN BỊ
+======================================================================
+- Laptop Windows 10/11 64-bit, có webcam, có Chrome hoặc Edge.
+- Chạy được không cần Internet. Chỉ cần Internet khi bật Gemini/NOVA (mục E).
+- Cách 3 cần thêm một máy tính bảng hoặc điện thoại có camera, nối cùng WiFi
+  với laptop.
+- Chọn nơi đủ sáng, nền phía sau gọn, không có đèn chiếu thẳng vào camera.
 
-GEMINI (AI VIẾT CÂU) VÀ GIỌNG NOVA - TÙY CHỌN, CẦN INTERNET
-Exe không chứa khóa nào. Muốn bật, tạo file tên .env đặt CẠNH exe, nội dung:
+======================================================================
+B. MỞ VÀ TẮT CHƯƠNG TRÌNH
+======================================================================
+1. Mở DeafConnectFull.exe.
+   Nếu Windows báo "Windows protected your PC", chọn "More info" -> "Run anyway".
+   Windows báo vậy vì exe chưa có chữ ký số.
+2. Cửa sổ đen hỏi cách chạy. Nhập 1, 2 hoặc 3 rồi nhấn Enter.
+   Nhấn Enter mà không nhập gì thì chương trình chạy cách 1.
+3. Chờ 10-30 giây đến khi cửa sổ đen báo "đã sẵn sàng", trình duyệt sẽ tự mở.
+   Khi trình duyệt hỏi quyền dùng camera hoặc micro, chọn Cho phép.
+4. Muốn tắt chương trình thì đóng cửa sổ đen.
+   Trong lúc dùng, không được đóng cửa sổ đen vì đó chính là máy chủ.
+
+Trong cửa sổ đen có các dòng "Mở: http://127.0.0.1:...". Nếu lỡ đóng trình
+duyệt, chép địa chỉ ở dòng đó vào trình duyệt để mở lại.
+
+======================================================================
+C. BA CÁCH CHẠY
+======================================================================
+  Cách | Dùng khi                            | Trình duyệt mở ra         | WiFi
+  -----+-------------------------------------+---------------------------+------
+   1   | Một người dùng trên laptop          | Trang Hội thoại           | Không
+   2   | Trình bày phiên khám chỉ bằng 1 máy | Cửa sổ Bác sĩ + Bệnh nhân | Không
+   3   | Bác sĩ ở laptop, bệnh nhân ở máy    | Cửa sổ Bác sĩ             | Có
+       | tính bảng hoặc điện thoại           |                           |
+
+Nếu chưa biết chọn cách nào, hãy chọn cách 2. Cách này chạy ổn định nhất mà
+vẫn trình bày đủ ý tưởng bác sĩ - bệnh nhân.
+
+----------------------------------------------------------------------
+CÁCH 1 - HỘI THOẠI TRÊN MÁY NÀY
+----------------------------------------------------------------------
+Trang chủ có các nút sau:
+- Bắt đầu hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
+    Chốt               chốt câu từ các ký hiệu đã nhận
+    Dùng câu này       xác nhận câu, máy đọc câu thành tiếng
+    Sửa câu            sửa chữ trước khi dùng
+    Bỏ ký hiệu cuối    xóa ký hiệu vừa bị nhận sai
+    Bỏ kết quả         bỏ cả câu
+    Phát               đọc lại câu
+    Đối diện           hiện câu cho người đối diện xem
+  Ngoài ký hiệu, có thể gõ chữ, hoặc bấm Mic để máy nghe tiếng Việt và hiện chữ.
+- Câu nhanh: chọn câu soạn sẵn theo bối cảnh Đời sống, Bệnh viện, Nhà hàng,
+  Giao thông, Trường học, hoặc thêm câu của riêng mình.
+- Lịch sử: xem lại các câu đã dùng.
+- Mô tả triệu chứng: chạm vào một vùng cơ thể rồi chọn thẻ triệu chứng.
+- Chữ -> Ký hiệu: gõ chữ hoặc chọn câu mẫu, avatar sẽ ký câu đó (86 ký hiệu).
+  Có nút Ký chậm, Tạm dừng và có thể đổi góc nhìn.
+
+----------------------------------------------------------------------
+CÁCH 2 - PHIÊN KHÁM TRÊN MỘT MÁY
+----------------------------------------------------------------------
+Trình duyệt mở 2 cửa sổ. Kéo hai cửa sổ ra đặt cạnh nhau trên màn hình.
+1. Ở cửa sổ BÁC SĨ, bấm "Mở phiên khám". Màn hình hiện "Mã ghép đôi" gồm 4 số.
+2. Ở cửa sổ BỆNH NHÂN, nhập 4 số đó. Cửa sổ Bác sĩ báo bệnh nhân đã vào phiên.
+3. Bệnh nhân ký hiệu trước webcam. Câu vừa ký hiện ở mục "Câu bạn vừa ký",
+   bệnh nhân bấm Đúng, Sửa hoặc Bỏ. Bệnh nhân cũng có thể chọn thẻ triệu chứng
+   hoặc câu nhanh.
+4. Bác sĩ đọc câu ở mục "Diễn biến". Để trả lời, bác sĩ gõ vào ô "Nói với
+   bệnh nhân" rồi bấm Gửi (hoặc Ctrl+Enter), hoặc bấm Mic để nói, hoặc chọn
+   một câu trong "Câu khám nhanh".
+5. Bên Bệnh nhân hiện chữ câu của bác sĩ và avatar ký câu đó. Bệnh nhân bấm
+   Đã hiểu, Chưa hiểu hoặc Ký lại.
+6. Khi khám xong, bác sĩ bấm "Kết thúc phiên".
+
+----------------------------------------------------------------------
+CÁCH 3 - PHIÊN KHÁM VỚI MÁY TÍNH BẢNG/ĐIỆN THOẠI QUA WIFI
+----------------------------------------------------------------------
+Laptop là máy Bác sĩ. Máy tính bảng hoặc điện thoại là máy Bệnh nhân và dùng
+camera của chính máy đó.
+1. Nối laptop và máy tính bảng vào CÙNG MỘT mạng WiFi.
+2. Mở exe, chọn 3. Nếu Windows hỏi về tường lửa, cho phép mạng Riêng tư
+   (Private).
+3. Trình duyệt trên laptop tự mở cửa sổ Bác sĩ.
+4. Cửa sổ đen in ra dòng:
+     Máy tính bảng (cùng WiFi) mở: https://192.168.x.x:8443/patient/
+   Địa chỉ IP có thể đổi giữa các lần chạy, nên lần nào cũng phải xem lại.
+5. Trên máy tính bảng, mở Chrome rồi gõ đúng địa chỉ đó, gõ cả "https://".
+   Khi trình duyệt báo kết nối không riêng tư, chọn Nâng cao -> Tiếp tục.
+   Chứng chỉ do chương trình tự tạo trên laptop nên trình duyệt chưa tin cậy,
+   đây không phải lỗi.
+6. Cho phép camera trên máy tính bảng. Sau đó làm như cách 2: bác sĩ mở phiên,
+   bệnh nhân nhập mã 4 số.
+Lưu ý:
+- Trang Bệnh nhân được làm cho máy tính bảng để dọc. Điện thoại vẫn dùng được
+  nhưng màn hình chật hơn.
+- WiFi công cộng (trường học, hội trường) thường chặn các máy kết nối với nhau.
+  Dùng WiFi riêng hoặc phát WiFi từ điện thoại thì chắc hơn. Nếu vẫn không vào
+  được, chuyển sang cách 2.
+
+======================================================================
+D. KÝ HIỆU THẾ NÀO ĐỂ MÁY NHẬN ĐÚNG
+======================================================================
+- Đứng hoặc ngồi cách camera khoảng 1-1,5 m, sao cho camera thấy đầu, vai và
+  cả hai tay.
+- Ký rõ từng từ. Xong một từ thì hạ tay hoặc giữ tay yên một nhịp rồi mới ký
+  từ tiếp theo. Nghỉ tay khoảng 1,3 giây thì máy coi là hết câu.
+- Máy nhận sai thì bấm "Bỏ ký hiệu cuối" rồi ký lại.
+- Ngược sáng (đèn hoặc cửa sổ ở sau lưng người ký): chương trình tự tìm lại bàn
+  tay và máy tính bảng tự tăng sáng nếu camera cho phép. Khi màn hình Bệnh nhân
+  báo "Ngược sáng · khó thấy tay" thì xoay máy hoặc tắt đèn phía sau. Kết quả
+  tốt nhất vẫn là có ánh sáng ở phía trước người ký. Phần này mới thử trên
+  video mô phỏng và làm laptop chạy nặng hơn khi ngược sáng.
+- Tám từ ký bằng hai tay chỉ hiện khi camera thấy cả hai tay: Giúp đỡ, Cấp cứu,
+  Nguy hiểm, Chảy máu, Bác sĩ, Ốm đau, Tiêu chảy, Mệt mỏi. Hãy đứng đủ xa để hai
+  tay nằm trong khung hình.
+- "Tôi": chỉ vào ngực một lần là đủ, không cần giữ tay.
+- Tay bị che trong chốc lát (dưới 1 giây): máy tự đoán vị trí tay và vẽ bằng nét
+  đứt màu cam. Tay chưa từng hiện ra trước camera thì máy không đoán được.
+
+Bản đầy đủ nhận được 16 ký hiệu:
+    Tôi, Giúp đỡ, Cấp cứu, Nguy hiểm, Gọi điện, Chảy máu, Bác sĩ, Đau mắt,
+    Đau bụng, Ốm đau, Khó thở, Nôn ói, Ho, Tiêu chảy, Sổ mũi, Mệt mỏi.
+
+======================================================================
+E. GEMINI (AI VIẾT CÂU) VÀ GIỌNG NOVA - TÙY CHỌN, CẦN INTERNET
+======================================================================
+Exe không chứa khóa nào. Muốn bật, tạo một file tên đúng là .env (không có
+phần tên phía trước, không có đuôi .txt) đặt CÙNG THƯ MỤC với exe, nội dung:
   GEMINI_API_KEY=...
   GEMINI_MODEL=...
   GEMINI_DATA_PROCESSING_APPROVED=true
   OPENAI_API_KEY=...
   NOVA_TTS_DATA_PROCESSING_APPROVED=true
-Khi bật, câu được gửi tới dịch vụ đó qua Internet. Không có file .env thì chạy offline.
-KHÔNG gửi file .env cho người khác (lộ khóa).
+Chỉ cần Gemini thì ghi 3 dòng đầu. Sau đó đóng exe rồi mở lại.
+Khi đã bật, câu sẽ được gửi tới dịch vụ đó qua Internet.
 
-Cấu hình, nhật ký, chứng chỉ nằm ở %LOCALAPPDATA%\DeafConnectFull.
+Kiểm tra đã nạp chưa: ngay khi mở exe, cửa sổ đen có một dòng "Tệp .env: ..."
+cho biết TÌM THẤY hay KHÔNG thấy (kèm đường dẫn đã tìm) và Gemini, giọng NOVA đủ
+hay thiếu gì. Cùng thông tin có trong file log (xem mục F). Chỉ ghi tên biến,
+không bao giờ ghi giá trị khóa.
+
+Trong phiên khám, khi bác sĩ gõ câu có từ hai ký hiệu trở lên, dưới ô nhập hiện
+khung "Ký theo thứ tự NNKH": các ký hiệu được sắp lại theo ngữ pháp ngôn ngữ ký
+hiệu (từ hỏi và phủ định làm cuối câu, tân ngữ trước động từ; theo tài liệu
+QIPEDC 2020). Phần này chạy được cả khi không có Gemini hay Internet; có Gemini
+thì AI đề xuất thêm theo câu mẫu của từ điển, nhưng thứ tự trái quy tắc bị bỏ.
+Bác sĩ xem trước; để tick thì avatar ký theo thứ tự NNKH, bỏ tick thì ký theo
+thứ tự câu tiếng Việt. Chỉ đổi thứ tự, không thêm hay bớt ký hiệu. Câu phủ định
+có nhiều ý ("Không có sốt nhưng có ho") được giữ nguyên thứ tự: hãy tách thành
+các câu ngắn. Thứ tự này chưa được người dịch ngôn ngữ ký hiệu duyệt.
+Không có file .env thì chương trình chạy offline như bình thường.
+KHÔNG gửi file .env cho người khác, vì làm vậy là lộ khóa.
+
+======================================================================
+F. KHI GẶP SỰ CỐ
+======================================================================
+- Trình duyệt không tự mở: chép địa chỉ ở dòng "Mở: ..." trong cửa sổ đen vào
+  Chrome hoặc Edge.
+- Không thấy hình camera: bấm biểu tượng bên trái thanh địa chỉ, chọn
+  Camera -> Cho phép, rồi tải lại trang. Tắt các ứng dụng khác đang dùng webcam
+  (Zoom, Meet, Camera).
+- Không nghe thấy tiếng: kiểm tra loa của Windows. Ở cửa sổ Bác sĩ, xem nút
+  "Âm thanh" đang Bật hay Tắt.
+- Mic không nghe được: cho phép Micro trong trình duyệt và kiểm tra micro trong
+  cài đặt Windows.
+- Nhập sai mã nhiều lần: chờ 30 giây, màn hình bác sĩ sẽ hiện mã mới.
+- Muốn đổi sang máy tính bảng khác: ở cửa sổ Bác sĩ, bấm "Đổi máy tính bảng".
+- Gemini không bật: đọc dòng "Tệp .env: ..." trong cửa sổ đen. Nếu báo KHÔNG
+  thấy: kiểm tra tên file đúng là .env (Windows hay tự thêm .txt vào cuối; exe sẽ
+  nhắc nếu thấy .env.txt) và file nằm cùng thư mục với exe. Nếu báo thiếu: bổ
+  sung đúng biến được nêu tên, nhớ dòng ..._APPROVED=true.
+- File log: %LOCALAPPDATA%\DeafConnectFull\logs\server.log (dán vào thanh địa
+  chỉ của File Explorer). Tìm các dòng bắt đầu bằng ".env:" và "Gemini config".
+- Cửa sổ đen báo lỗi và dừng: chụp lại màn hình lỗi, nhấn Enter để đóng, rồi
+  mở lại exe.
+- Máy chạy chậm: đóng bớt các chương trình khác và cắm sạc cho laptop.
+
+======================================================================
+G. DỮ LIỆU LƯU TRÊN MÁY
+======================================================================
+Cấu hình, nhật ký và chứng chỉ HTTPS được lưu ở:
+    %LOCALAPPDATA%\DeafConnectFull
+Xóa thư mục này để làm sạch máy. Lần mở sau chương trình sẽ tự tạo lại.

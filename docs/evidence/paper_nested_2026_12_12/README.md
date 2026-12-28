@@ -48,3 +48,7 @@ python -X utf8 jetson/docs/evidence/paper_nested_2026_12_12/run.py status
 Supervisor cập nhật `execution_status.json` mỗi 30 giây. Khi tính xong, nó cập nhật phụ lục trạng thái và bản HTML, nhưng giữ bảng kết quả chính để rà soát trước khi thay bằng số mới. Trạng thái `COMPUTE_FINISHED_REVIEW_REQUIRED` nghĩa là tính xong, chưa phải bài báo đã được duyệt.
 
 Trước khi ghi số mới vào [bản thảo](../../../../docs/project/vsl-research-paper.md), cần đủ 110 model qua chặn, 220 file ghi, 11 bộ ngưỡng cho mỗi nhánh và bảng điểm outer hoàn chỉnh. Kết quả pilot hoặc độ đúng trên train không thay thế kết quả này.
+
+
+## Dọn dữ liệu trung gian 26-12-2026
+Theo yêu cầu chủ dự án (giải phóng ổ D), đã xóa `tensors/` (13 GB), `feature_cache/` (8,9 GB) và `cache_io_test_*`. Giữ `nested_result.json`, `records/`, `checkpoints/`, `thresholds/`, `calibration/`, `training_results/`, log và khóa giao thức. Muốn chạy lại hoặc đối chiếu toàn bộ phải tạo lại tensor bằng `run.py` (nhiều giờ).

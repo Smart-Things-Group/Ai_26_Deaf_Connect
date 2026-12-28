@@ -5,11 +5,12 @@ Mọi hằng số phải khớp models/k12_v11/selection_lock.json (tests/test_r
 Luật tay (canonical, chấm hai chiều) nằm trong Classifier.probabilities().
 """
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from .classifier import UNKNOWN
+from .hand_fill import fill
 from .landmarks import HAND_SLICES, hand_present
 
 STEP_S = .15
@@ -29,6 +30,14 @@ NEXT_SAMPLE_GAP_S, LOST_HAND_GAP_S = .25, .15
 TRAIN_ASPECT = 9 / 16
 EPS = 1e-6
 MODES = ("mean", "max", "second")
+# --live-signing (chủ dự án duyệt 27-12-2026, experiments/backlight_spike mục 9). Video train luôn có đủ hai tay trong
+# khung, nên khi chỉ thấy một tay model vẫn cho điểm rất cao vào từ hai tay (nhiều nhất là Chảy máu).
+TWO_HAND_LABELS = ("K02", "K03", "K04", "K06", "K07", "K11", "K15", "K17")
+TWO_HAND_FRACTION, LIVE_SETTLE = .3, 3
+# Nghỉ tay chừng này thì đóng câu (mặc định 2,0 s). Log exe: hai từ của cùng một người cách nhau trung vị 2,9 s.
+LIVE_PAUSE_S = 1.3
+# "Tôi" chỉ ngực một lần dưới 0,3 s: chỉ cửa sổ ngắn khớp, trung bình cả cửa sổ dài thì dưới ngưỡng.
+QUICK_LABELS, QUICK_THRESHOLD, QUICK_WINDOWS = ("K01",), .9, 2
 
 
 @dataclass(frozen=True)
@@ -47,6 +56,15 @@ class DecoderConfig:
     max_length_s: float = LENGTHS_S[-1]
     # Ngưỡng riêng: (("K10", .5), ...). Lớp không có trong đây dùng threshold. V11: rỗng (0,7 cho mọi lớp).
     class_thresholds: tuple = ()
+    # Nối tọa độ khi tay mất không quá mức này (V11: 0,15 s; --low-light: 0,40 s).
+    lost_hand_gap_s: float = LOST_HAND_GAP_S
+    # Từ hai tay: cửa sổ có dưới mức này số mẫu thấy đủ hai tay thì không tính điểm cho từ đó. V11: không có luật này.
+    two_hand_labels: tuple = ()
+    two_hand_fraction: float = 0.0
+    # Từ ngắn: thêm cách tính bằng 2 cửa sổ liền kề cao nhất, ngưỡng QUICK_THRESHOLD. V11: không dùng.
+    quick_labels: tuple = ()
+    # Đoán tay bị che theo cổ tay Pose trước khi chấm (hand_fill.py). V11: không dùng.
+    fill_hidden_hands: bool = False
     name: str = field(default="v11_locked", compare=False)
 
     def __post_init__(self):
@@ -61,6 +79,13 @@ class DecoderConfig:
 
 
 LOCKED = DecoderConfig()
+
+
+def live_signing(config):
+    return replace(config, settle=LIVE_SETTLE, two_hand_labels=TWO_HAND_LABELS, two_hand_fraction=TWO_HAND_FRACTION,
+                   quick_labels=QUICK_LABELS, fill_hidden_hands=True)
+
+
 # Ứng viên THỬ (04-12-2026), CHƯA kiểm chứng độc lập: V11 + bỏ cửa sổ có dưới 80% mẫu thấy tay.
 # Rút ra sau khi xem kết quả chọn lại bộ quét (phương án A KHÔNG ĐẠT trần 5% khi đánh giá lồng nhau);
 # trên chính dữ liệu đó: đúng 225|228/299 (15|30 ảnh/s), UNKNOWN thành từ 10|9/210.
@@ -104,7 +129,7 @@ def to_training_pose(pose, width, height):
     return out
 
 
-def resample(samples):
+def resample(samples, lost_hand_gap_s=LOST_HAND_GAP_S):
     """30 mốc đều nhau từ [(t, values, (thấy Left, thấy Right))]; khác k12_sampler: luôn nội suy, không bám ảnh."""
     x = np.zeros((30, 126), np.float32)
     target = np.linspace(samples[0][0], samples[-1][0], 30)
@@ -116,7 +141,7 @@ def resample(samples):
                 x[row, hand] = samples[ok[k]][1][hand]
             elif 0 < k < len(ok):
                 gap = times[k] - times[k - 1]
-                limit = NEXT_SAMPLE_GAP_S if ok[k] == ok[k - 1] + 1 else LOST_HAND_GAP_S
+                limit = NEXT_SAMPLE_GAP_S if ok[k] == ok[k - 1] + 1 else lost_hand_gap_s
                 if gap <= limit + EPS:
                     w = (q - times[k - 1]) / gap
                     x[row, hand] = (1 - w) * samples[ok[k - 1]][1][hand] + w * samples[ok[k]][1][hand]
@@ -155,6 +180,8 @@ class RollingDecoder:
         self._near_misses = []  # giữ qua reset(): server lấy bằng take_near_misses()
         self._near = None
         self._signs = [label for label in labels if label != UNKNOWN]
+        self._two_hand = [i for i, label in enumerate(self._signs) if label in config.two_hand_labels]
+        self._quick = [i for i, label in enumerate(self._signs) if label in config.quick_labels]
         if tuple(labels) != tuple(self._signs) + (UNKNOWN,):
             raise ValueError("unexpected label order for the rolling decoder")
         # Luật ký hiệu ghép chỉ dùng khi model có từ ghép đó (model Demo 5 từ không có K12).
@@ -261,12 +288,21 @@ class RollingDecoder:
             hands = sum(1 for s in window if any(s[2])) / len(window)
             if hands > 0 and hands + EPS >= config.min_hand_fraction:
                 if not self._windowed:
-                    scores.append((length, self._score(resample(window)), hands))
+                    scores.append((length, self._checked(self._score(resample(window, config.lost_hand_gap_s)), window), hands))
                     continue
-                p = self._score(resample(window), window)
+                # Tỉ lệ thấy tay và luật hai tay vẫn tính trên mẫu thấy thật.
+                used = fill(window) if config.fill_hidden_hands else window
+                p = self._score(resample(used, config.lost_hand_gap_s), used)
                 if p is not None:
-                    scores.append((length, p, hands))
+                    scores.append((length, self._checked(p, window), hands))
         return scores
+
+    def _checked(self, p, window):
+        """Bỏ điểm của từ hai tay khi cửa sổ hầu như chỉ thấy một tay."""
+        if self._two_hand and sum(1 for s in window if all(s[2])) / len(window) < self.config.two_hand_fraction:
+            p = np.array(p)
+            p[self._two_hand] = 0
+        return p
 
     def _label(self, scores):
         """Nhãn của một bước; None nếu không có ký hiệu nào đủ ngưỡng."""
@@ -280,6 +316,11 @@ class RollingDecoder:
             mean = table.max(axis=0)
         else:  # "second": giá trị lớn thứ hai, cần ít nhất 2 cửa sổ cùng đồng ý
             mean = np.sort(table, axis=0)[-min(2, len(table))]
+        for index in self._quick:
+            column, n = table[:, index], min(QUICK_WINDOWS, len(table))
+            quick = max(float(column[i:i + n].mean()) for i in range(len(column) - n + 1))
+            if quick >= QUICK_THRESHOLD:
+                mean[index] = max(mean[index], quick)
         for label in self._compound:
             index = self._signs.index(label)
             best = max((float(p[index]) for length, p, _ in scores if length >= COMPOUND_LENGTH_S), default=0.0)

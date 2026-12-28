@@ -39,7 +39,7 @@ function makeElement(id) {
 }
 
 function run(opts) {
-  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], audioPlayed: 0 };
+  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], voiceBodies: [], audioPlayed: 0 };
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const storage = Object.assign({}, opts.saved || {});
@@ -51,7 +51,9 @@ function run(opts) {
   const document = {
     readyState: "complete", activeElement: null, body,
     getElementById: get, querySelector: () => get("__q"), querySelectorAll: () => [],
-    createElement: () => makeElement("new"), createTextNode: (t) => ({ textContent: t }), addEventListener() {},
+    createElement: () => makeElement("new"), createTextNode: (t) => ({ textContent: t }), listeners: {},
+    addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); },
+    fire(name) { (this.listeners[name] || []).forEach((fn) => fn({ type: name })); },
   };
   const window = { addEventListener() {}, crypto: require("crypto").webcrypto, DcvSignReview: { removeLastSign: (p) => p }, isSecureContext: true };
   const track = { addEventListener() {}, stop() {} };
@@ -63,7 +65,9 @@ function run(opts) {
     return { ok: true, status: 200, json: async () => s };
   };
   const ctx = {
-    Audio: function () { this.pause = () => {}; this.play = () => { consult.audioPlayed++; setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
+    Audio: function () { this.pause = () => {}; this.play = () => {
+      if (consult.blockPlay) return Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
+      consult.audioPlayed++; setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
     URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
     location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1" },
@@ -76,7 +80,7 @@ function run(opts) {
     fetch: async (url, o) => {
       const method = (o && o.method) || "GET";
       calls.push(method + " " + String(url).split("?")[0]);
-      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); if (opts.voiceDelay) await new Promise((r) => setTimeout(r, opts.voiceDelay)); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
+      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); consult.voiceBodies.push(JSON.parse(o.body)); if (opts.voiceDelay) await new Promise((r) => setTimeout(r, opts.voiceDelay)); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
       if (String(url) === "/v1/phone-sessions") return { ok: true, status: 201, json: async () => ({ session_id: "p1", session_token: "tk" }) };
       if (String(url).indexOf("/v1/sessions/p1/") === 0) return reply();
       if (String(url).indexOf("/v1/consult/") === 0) {
@@ -116,7 +120,7 @@ function run(opts) {
     vm.runInContext(fs.readFileSync(path.join(WEB, "consult.js"), "utf8"), ctx);
     vm.runInContext(fs.readFileSync(path.join(WEB, "patient.js"), "utf8"), ctx);
   }
-  return { get, body, writes, calls, push: (s) => states.push(s), window, consult, session: ctx.sessionStorage };
+  return { get, body, writes, calls, push: (s) => states.push(s), window, document, consult, session: ctx.sessionStorage };
 }
 
 // Ảnh được chụp theo thời gian thật (trần ~30 ảnh/s), nên chờ theo mili giây chứ không theo lượt.
@@ -365,6 +369,8 @@ async function quickPhraseSendsToDoctor() {
   pick.dispatch("click");
   await wait(80);
   assert.deepStrictEqual(kinds(app.consult.posts, "phrase").map((p) => p.text), ["Tôi cần đi vệ sinh."]);
+  // 28-12 (giám sát): câu nhanh đọc chậm hơn; server đổi tốc độ theo "pace", các câu khác giữ tốc độ gốc.
+  assert.deepStrictEqual(app.consult.voiceBodies, [{ text: "Tôi cần đi vệ sinh.", pace: "slow" }], "câu nhanh gửi pace slow");
   assert.strictEqual(app.get("quick-sheet").hidden, true, "gửi xong thì đóng bảng");
   assert.strictEqual(app.get("patient-toast").hidden, false);
   assert.ok(app.get("patient-toast").textContent.indexOf("Đã gửi cho bác sĩ") >= 0, app.get("patient-toast").textContent);
@@ -383,6 +389,25 @@ async function patientCameraErrorDoesNotMentionCode() {
 
 // 23-12 (chủ dự án): máy tính bảng phát tiếng những gì bệnh nhân gửi bác sĩ (giọng trên máy, /v1/voice/offline):
 // câu ký, câu nhanh, phản hồi. Mỗi thứ một lần.
+// 28-12 (chủ dự án): câu ký xong tự phát cho người đối diện nghe, không có nút "Chạm để nghe". Trình duyệt chặn tự phát
+// (trang tự tải lại) và máy không có giọng Việt: câu được giữ lại và tự phát ở lần chạm kế tiếp bất kỳ trên màn hình.
+async function blockedAutoplayPlaysAtNextTouchWithoutButton() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.blockPlay = true;
+  const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Đau bụng"], age_ms: 5 };
+  app.push(state([sentence]));
+  await wait(400);
+  assert.strictEqual(app.consult.audioPlayed, 0, "bị chặn: chưa phát");
+  app.consult.blockPlay = false;
+  app.document.fire("pointerdown");
+  await wait(200);
+  assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng.", "Tôi đau bụng."], "lần chạm kế tiếp: tự phát lại đúng câu");
+  assert.strictEqual(app.consult.audioPlayed, 1, "played after touch; voice=" + JSON.stringify(app.consult.voice));
+  app.document.fire("pointerdown");
+  await wait(100);
+  assert.strictEqual(app.consult.voice.length, 2, "chạm thêm không đọc lại");
+  app.window.DeafConnectSign.stop();
+}
 async function tabletSpeaksWhatPatientSends() {
   const app = run({ pathname: "/patient/", patient: true });
   const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Đau bụng"], age_ms: 5 };
@@ -434,6 +459,7 @@ async function speechQueueClearedWhenRoomCloses() {
   await quickPhraseSendsToDoctor();
   await patientCameraErrorDoesNotMentionCode();
   await tabletSpeaksWhatPatientSends();
+  await blockedAutoplayPlaysAtNextTouchWithoutButton();
   await speechQueueClearedWhenRoomCloses();
   console.log("PASS web_patient_role");
   process.exit(0);

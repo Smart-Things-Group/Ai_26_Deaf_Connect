@@ -1,0 +1,9 @@
+{
+ "sentences": 130,
+ "order_differs": 87,
+ "inverted_pairs": 172,
+ "pairs": 973,
+ "with_expression": 66,
+ "matched_glosses": 529,
+ "glosses": 583
+}

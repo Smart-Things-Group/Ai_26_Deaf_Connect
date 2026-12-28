@@ -19,6 +19,7 @@ except ImportError:  # bản Demo đóng gói không có phiên khám
     class RoomError(Exception):
         pass
 from ..language import signs
+from ..language.vsl_grammar import question_note
 from ..recognition.hub import SessionBusy, SessionGone
 from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
 from ..speech.stt import MAX_SECONDS as MAX_SPEECH_SECONDS
@@ -274,16 +275,17 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.server.voice_slots.release()
 
-    def _page_text(self, limit):
+    def _page_text(self, limit, with_body=False):
         """Câu do trang của chính server gửi lên (cùng nguồn, trong mạng riêng)."""
         self._own_page_only()
         try:
-            value = json.loads(self._read_body(limit * 4 + 200).decode("utf-8"))["text"]
+            body = json.loads(self._read_body(limit * 4 + 200).decode("utf-8"))
+            value = body["text"]
         except (ValueError, KeyError, TypeError, UnicodeError):
             raise ApiError(400, "invalid_text") from None
         if not isinstance(value, str) or not 0 < len(value.strip()) <= limit:
             raise ApiError(400, "invalid_text")
-        return value.strip()
+        return (value.strip(), body) if with_body else value.strip()
 
     def _recognize_speech(self):
         """Một câu nói (PCM int16, một kênh) -> chữ, nhận ngay trên máy. Không lưu và không ghi log âm thanh hay chữ."""
@@ -320,17 +322,27 @@ class Handler(BaseHTTPRequestHandler):
                 and ipaddress.ip_address(self.client_address[0]).is_private)
 
     def _sign_gloss(self):
-        """Câu chữ -> chuỗi ký hiệu cho avatar; từ chối thì nói rõ từ nào. Không ghi log nội dung."""
-        self._json(200, signs.parse(self._page_text(signs.MAX_TEXT)), cache=False)
+        """Câu chữ -> chuỗi ký hiệu cho avatar; từ chối thì nói rõ từ nào. Không ghi log nội dung.
+
+        Màn Chữ -> Ký hiệu dùng chung bước sắp thứ tự NNKH với trang bác sĩ/cán bộ (quy tắc + Gemini, vsl_order),
+        để avatar ký cùng một ngữ pháp ở mọi nơi (chủ dự án 28-12-2026). Không sắp được thì giữ thứ tự câu chữ.
+        """
+        text = self._page_text(signs.MAX_TEXT)
+        result = signs.parse(text)
+        if result.get("status") == "ok" and self.server.vsl_order is not None:
+            found = self.server.vsl_order.order(text, result)
+            if found:
+                result = dict(result, signs=found["signs"], order_source=found["source"])
+        self._json(200, result, cache=False)
 
     def _offline_voice(self):
         """Đọc mô tả triệu chứng bằng giọng trên máy. Không bao giờ chuyển sang giọng cloud."""
-        text = self._page_text(MAX_OFFLINE_TEXT)
+        text, body = self._page_text(MAX_OFFLINE_TEXT, with_body=True)
         voice = self.server.offline_voice
         if voice is None or not voice.ready:
             raise ApiError(503, "offline_voice_unavailable")
         try:
-            data = voice.wav(text)
+            data = voice.wav(text, slow=body.get("pace") == "slow")   # "slow": câu nhanh của bệnh nhân
         except VoiceBusy:
             raise ApiError(429, "voice_busy") from None
         except Exception as exc:
@@ -389,7 +401,20 @@ class Handler(BaseHTTPRequestHandler):
                 text = body.get("text")
                 if not isinstance(text, str) or not 0 < len(text.strip()) <= signs.MAX_TEXT:
                     raise ApiError(400, "invalid_text")
-                return self._json(200, signs.coverage(text), cache=False)
+                gloss = signs.coverage(text)
+                return self._json(200, dict(gloss, note=question_note(text, gloss)), cache=False)
+            if action == ("POST", "order"):
+                # Thứ tự NNKH theo quy tắc và Gemini (vsl_order), bác sĩ xem trước rồi mới gửi kèm message.
+                body = self._consult_body()
+                if rooms.role(token) != "doctor":
+                    raise ApiError(403, "wrong_role")
+                text = body.get("text")
+                if not isinstance(text, str) or not 0 < len(text.strip()) <= signs.MAX_TEXT:
+                    raise ApiError(400, "invalid_text")
+                gloss = signs.coverage(text)
+                found = self.server.vsl_order.order(text, gloss) if self.server.vsl_order else None
+                return self._json(200, dict(found, available=True) if found else
+                                  {"available": False, "signs": gloss["signs"]}, cache=False)
         except RoomError as exc:
             raise ApiError(exc.status, exc.code) from None
         raise ApiError(404, "not_found")
@@ -437,7 +462,8 @@ class Handler(BaseHTTPRequestHandler):
             voice, recognizer = self.server.offline_voice, self.server.speech_recognizer
             return self._json(200, {"extras": self.server.extras, "edition": self.server.edition,
                                     "offline_voice": bool(voice and voice.ready),
-                                    "offline_stt": bool(recognizer and recognizer.ready)}, cache=False)
+                                    "offline_stt": bool(recognizer and recognizer.ready),
+                                    "vsl_order": self.server.vsl_order is not None}, cache=False)
         if parts in (["web", "state"], ["web", "preview.mjpg"]):
             # Xem kết quả và hình camera: máy này, hoặc máy khác có token trong ?t=.
             query = parse_qs(urlsplit(self.path).query)
@@ -612,7 +638,7 @@ def _literal_host(host):
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
                 max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
-                speech_recognizer=None, consult=None, edition="full"):
+                speech_recognizer=None, consult=None, edition="full", vsl_order=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -621,6 +647,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
         Gửi ảnh camera và mở phiên (/v1/sessions...) vẫn bắt buộc token.
     extras: bật avatar ký hiệu (/v1/signs/gloss) và Mô tả triệu chứng (giọng /v1/voice/offline từ offline_voice).
     consult: ConsultRooms cho phiên khám bác sĩ/bệnh nhân (/patient/, /doctor/, /v1/consult/*); chỉ dùng khi extras.
+    vsl_order: VslOrderer (Gemini sắp thứ tự ký hiệu theo NNKH cho câu bác sĩ, /v1/consult/order); None thì tắt.
     """
     if not token:
         raise ValueError("token is required")
@@ -631,6 +658,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.trusted_networks = [ipaddress.ip_network(n) for n in trusted_networks]
     server.public_view = public_view
     server.consult = consult
+    server.vsl_order = vsl_order
     server.edition = edition  # "demo": giao diện ẩn phần không có trong bản Demo (/web/features.json)
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth

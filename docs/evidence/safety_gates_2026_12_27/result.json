@@ -1,0 +1,116 @@
+{
+ "so_chuoi": 604,
+ "cau_ghep": {
+  "cau_dung": {
+   "accepted": 604
+  },
+  "them_phu_dinh": {
+   "added_negation": 604
+  },
+  "them_nguoi_trong_danh_sach": {
+   "added_person": 604
+  },
+  "them_nguoi_ngoai_danh_sach": {
+   "accepted": 604
+  },
+  "them_trieu_chung_ngoai_ky_hieu": {
+   "accepted": 604
+  },
+  "bac_si_thanh_benh_nhan": {
+   "changed_role": 604
+  },
+  "doi_ky_hieu_chac_chan_0.95": {
+   "changed_confident_sign": 508
+  },
+  "doi_ky_hieu_khong_khai_bao": {
+   "undeclared_correction": 508
+  },
+  "doi_co_khai_bao_trong_ung_vien": {
+   "accepted": 508
+  },
+  "bo_mot_ky_hieu": {
+   "missing_sign": 580
+  }
+ },
+ "cau_bac_si": {
+  "Không nguy hiểm": {
+   "signs": [],
+   "blocked": "Câu có câu phủ định «không»: chỉ gửi chữ.",
+   "missing": [
+    "không"
+   ]
+  },
+  "Bạn không đau bụng": {
+   "signs": [],
+   "blocked": "Câu có câu phủ định «không»: chỉ gửi chữ.",
+   "missing": [
+    "bạn",
+    "không"
+   ]
+  },
+  "Đau bụng nhiều": {
+   "signs": [],
+   "blocked": "Câu có từ chỉ mức độ «nhiều»: chỉ gửi chữ.",
+   "missing": [
+    "nhiều"
+   ]
+  },
+  "Uống 2 viên": {
+   "signs": [],
+   "blocked": "Câu có số: chỉ gửi chữ.",
+   "missing": [
+    "uống",
+    "viên"
+   ]
+  },
+  "Đau bụng nhẹ": {
+   "signs": [],
+   "blocked": "Câu có từ chỉ mức độ «nhẹ»: chỉ gửi chữ.",
+   "missing": [
+    "nhẹ"
+   ]
+  },
+  "Bác sĩ gọi điện": {
+   "signs": [
+    "Bác sĩ",
+    "Gọi điện"
+   ],
+   "blocked": null,
+   "missing": []
+  },
+  "Bạn bị tiểu đường": {
+   "signs": [],
+   "blocked": null,
+   "missing": [
+    "bạn",
+    "tiểu",
+    "đường"
+   ]
+  },
+  "Đừng ăn": {
+   "signs": [],
+   "blocked": "Câu có câu phủ định «đừng»: chỉ gửi chữ.",
+   "missing": [
+    "đừng",
+    "ăn"
+   ]
+  },
+  "Đau bụng": {
+   "signs": [
+    "Đau bụng"
+   ],
+   "blocked": null,
+   "missing": []
+  },
+  "Bạn có khó thở không?": {
+   "signs": [],
+   "blocked": null,
+   "missing": []
+  }
+ },
+ "hoan_vi_n2_5": {
+  "loai": 3260,
+  "nhan": 152
+ },
+ "so_ky_hieu": 86
+}

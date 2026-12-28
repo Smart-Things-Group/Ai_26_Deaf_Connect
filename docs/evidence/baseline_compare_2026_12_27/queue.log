@@ -1,0 +1,24 @@
+OK   raw_tensors.py S01 1 s 
+OK   raw_tensors.py S04 102 s 
+OK   raw_tensors.py S03 104 s 
+OK   raw_tensors.py S05 104 s 
+OK   raw_tensors.py S02 108 s 
+OK   raw_tensors.py S06 111 s 
+OK   raw_tensors.py S08 110 s 
+OK   raw_tensors.py S07 110 s 
+OK   raw_tensors.py S09 110 s 
+OK   raw_tensors.py S10 394 s 
+OK   raw_tensors.py S11 401 s 
+OK   windows.py S01 1 4 1211 s 
+OK   windows.py S01 0 4 1226 s 
+OK   windows.py S01 3 4 853 s 
+OK   windows.py S01 2 4 916 s 
+OK   windows.py S02 0 4 302 s 
+OK   windows.py S02 1 4 311 s 
+OK   windows.py S02 2 4 304 s 
+OK   windows.py S02 3 4 252 s 
+OK   windows.py S03 0 4 106 s 
+OK   windows.py S03 1 4 100 s 
+OK   windows.py S03 2 4 104 s 
+OK   windows.py S03 3 4 108 s 
+OK   windows.py S04 0 4 100 s 

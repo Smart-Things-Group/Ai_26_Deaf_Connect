@@ -83,3 +83,7 @@ Hai frame thuộc cùng người U-A. Có 4 frame U-A trong 10 frame UNKNOWN đ�
 | Jetson tay + Pose + ONNX | Chưa có thiết bị kết nối trong lượt này | — | NOT_RUN |
 
 Không đổi `criteria.md`, model V11, runtime, Android hoặc gate. Không tạo checkpoint hay tuyên bố A2 đạt. Điểm kiểm tra này chỉ đánh giá landmark trên ảnh mẫu; không thay thế đánh giá ký liên tục.
+
+
+## Dọn dữ liệu trung gian 26-12-2026
+Theo yêu cầu chủ dự án, đã xóa `tensors/`, `tensors_a4/`, `tensors_a5/` và `archive_bug_shoulder_clock_2026_12_06/` (~3 GB). Phép `check_a5` trong `round6_2026_12_10/build_tensors.py` (so tensor vòng 6 với `tensors_a5` từng bit) không chạy lại được nữa; tensor vòng 6 trong `AI_edge/dataset/VSL_2011_12g_5p/outputs/round6_2026_12_10/` vẫn giữ.

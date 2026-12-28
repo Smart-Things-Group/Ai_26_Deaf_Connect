@@ -73,6 +73,7 @@ class AudioStore:
         self._fixed_todo = deque(self._fixed)
         self._next_retry = 0.0
         self._stopping = False
+        self._unavailable = False      # thiếu hẳn gói giọng (exe không đóng gói Edge): thử lại cũng vô ích
 
     def start(self):
         threading.Thread(target=self._run, name="tts", daemon=True).start()
@@ -139,6 +140,16 @@ class AudioStore:
                     failed = []
                     self._next_retry = time.monotonic() + self._retry_s
 
+    def _missing_module(self, exc):
+        """Gói giọng không có trong bản đang chạy: ghi MỘT dòng, bỏ hàng chờ âm thanh cố định, không thử lại mỗi phút
+        (trước đây 64 dòng cảnh báo mỗi phút làm log đầy và đẩy mất các dòng khởi động như .env)."""
+        with self._condition:
+            first, self._unavailable = not self._unavailable, True
+            self._fixed_todo.clear()
+        if first:
+            log.warning("tts_unavailable: module %s is not installed, so pre-made sentence audio is off; "
+                        "text, signing and offline voice still work", getattr(exc, "name", None) or "?")
+
     def _create(self, text):
         data = self._synthesize(text)
         if not is_mp3(data):
@@ -147,9 +158,12 @@ class AudioStore:
 
     def _make_sentence(self, name, text):
         data = None
-        for _ in range(SENTENCE_ATTEMPTS):
+        for _ in range(0 if self._unavailable else SENTENCE_ATTEMPTS):
             try:
                 data = self._create(text)
+                break
+            except ModuleNotFoundError as exc:
+                self._missing_module(exc)
                 break
             except Exception as exc:
                 log.warning("tts_failed id=%s type=%s; text still works", name[:8], type(exc).__name__)
@@ -177,6 +191,9 @@ class AudioStore:
             with self._condition:
                 self._fixed_ready[name] = data
             return True
+        except ModuleNotFoundError as exc:
+            self._missing_module(exc)
+            return True   # không phải lỗi tạm thời: không xếp vào hàng thử lại
         except Exception as exc:
             log.warning("tts_failed id=%s type=%s; text still works", name[:8], type(exc).__name__)
             return False

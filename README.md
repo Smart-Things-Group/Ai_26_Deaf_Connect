@@ -309,6 +309,9 @@ Hai thiết bị, một phiên khám, chỉ chạy trên server 8443 (`--extras`
 - Màn bệnh nhân không hiện thông số FPS; khi cần đo tốc độ nhận diện thì mở `/patient/?fps=1`. Trang bác sĩ ghi giờ từng mục và giờ bắt đầu phiên (theo đồng hồ máy bác sĩ).
 - Kiểm tra trên laptop 22-12-2026: xem [`consult_2026_12_22`](docs/evidence/consult_2026_12_22/result.md). **NOT_RUN:** Galaxy Tab S11 thật, máy tính bác sĩ thật, Jetson, FPS khi đặt dọc, buổi khám thử 30 phút, nhập mã ghép đôi trên Tab S11.
 
+### Thứ tự NNKH cho câu bác sĩ (27-12-2026)
+Khi server có Gemini (`server/.env`, hoặc `.env` cạnh exe bản Full), trang Bác sĩ hiện thêm khung "Ký theo thứ tự NNKH": Gemini sắp lại các ký hiệu đã tìm được theo 130 câu mẫu "Dịch nghĩa theo NNKH" (`server/language/vsl_sentences.json`, cập nhật bằng `python -m server.tools.import_vsl_sentences`). Chỉ đổi thứ tự, không thêm/bớt ký hiệu; bác sĩ bỏ tick thì ký theo thứ tự câu tiếng Việt. Log khi chạy: `NNKH word order for doctor messages: Gemini, 130 example sentences`. Không có Gemini thì khung này không hiện. Chưa được người dịch VSL duyệt; xem [thiết kế mục 9a](../docs/project/design/vsl-avatar-cau-giao-tiep-noi-khoa.md).
+
 ## Lỗi và việc còn mở (cập nhật 07-12-2026)
 
 Danh sách hiện hành; mục nào xong thì xoá ở đây và ghi kết quả vào phần tương ứng. NOT_RUN = chưa chạy, không phải lỗi đã loại trừ.
@@ -526,3 +529,18 @@ Chủ dự án đã duyệt chuyển động của 70 từ lấy từ tudienngon
   - 8 tệp test Node đạt.
   - Chrome 1366×768: avatar mở trong 1,7 s; ký đúng 4 câu có từ điển; từ chối «Tôi bị buồn nôn» và «Tôi đau tai»; không có lỗi JS.
 - **NOT_RUN:** Jetson (tải 6,3 MB qua WiFi, FPS), máy tính bảng thật, người Điếc và người dịch VSL đánh giá.
+
+## Luật hai tay và ký nhanh: `--live-signing` (27-12-2026, mặc định tắt)
+
+Chỉ dùng với `k16_a6`. Từ hai tay cần ít nhất 30% mẫu thấy đủ hai tay; "Tôi" được nhận bằng cửa sổ ngắn (điểm từ 0,9); chờ 3 bước thay vì 5 trước khi hiện từ; chỉ có một tay ở ô trái thì đưa về ô phải như lúc train. Exe Đầy đủ bật sẵn, tắt bằng `DEAFCONNECT_LIVE_SIGNING=0`.
+
+Thêm 28-12-2026, cùng tùy chọn này:
+- **Ba model cùng quyết định:** cần `server/models/k16_live/mot_tay.onnx` và `doi_vai.onnx` (SHA256 khóa trong `server/recognition/classifier.py`). `doi_vai` chọn từ, A6 và hai model kia bỏ phiếu có phải ký hiệu không. Ngưỡng 0,7 (K04 0,8) giữ nguyên.
+- **Đoán tay bị che** (`server/recognition/hand_fill.py`): tối đa 0,8 s khi tay đã hiện lại, 0,3 s khi còn bị che; màn hình vẽ nét đứt màu cam.
+- **Hết câu sau 1,3 s nghỉ tay** thay vì 2,0 s.
+
+Số đo: [backlight_spike](../experiments/backlight_spike/README.md).
+
+## Ngược sáng: `--low-light` (27-12-2026, mặc định tắt)
+
+`python -m server ... --model k16_a6 --low-light` lấy lại bàn tay khi người ký ngược sáng, lấy mẫu 50 ms và nối lúc mất tay tới 0,40 s. Cần `server/models/hand_rescue/mp_landmark_dark.onnx` (28-12: học lại trên ảnh tối, tạo bằng `experiments/backlight_spike/dark_hand.py`) và `rtmw_m.onnx` (SHA256 trong `server/recognition/hand_rescue.py`); thiếu hoặc sai file thì server dừng ngay lúc khởi động. Tải nhiều CPU hơn khi ngược sáng; chưa đo trên Jetson. Số đo và giới hạn: [backlight_spike](../experiments/backlight_spike/README.md).

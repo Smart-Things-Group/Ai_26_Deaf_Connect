@@ -188,6 +188,16 @@ class RollingRecognizerTest(unittest.TestCase):
             self.feed(recognizer, frames)
             self.assertEqual(len(seen), len(frames))
 
+    def test_sample_interval_can_be_set_and_defaults_to_the_locked_100_ms(self):
+        for sample_ms, per_second in ((None, 10), (100, 10), (50, 20)):
+            classifier = PositionClassifier()
+            classifier.sample_ms = sample_ms
+            recognizer = RollingRecognizer(ScriptedTracker(), classifier)
+            taken, add = [], recognizer._decoder.add
+            recognizer._decoder.add = lambda t, *rest: taken.append(t) or add(t, *rest)
+            self.feed(recognizer, hold(1000, .2, 5000))
+            self.assertAlmostEqual(len(taken) / 5, per_second, delta=.7, msg=str(sample_ms))
+
     def test_hidden_sign_is_never_shown_and_counts_as_a_movement_without_a_word(self):
         recognizer = self.make()
         self.classifier.hidden = ("K01",)  # như K12 của model Demo k5_demo

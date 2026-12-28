@@ -109,6 +109,11 @@ button.sound.off { color: var(--muted); background: #f1f4f3; }
 .preview .signed { color: var(--accent); font-weight: 700; }
 .preview .missing { color: var(--muted); }
 .preview .blocked { color: var(--amber); font-weight: 700; }
+.preview .nnkh { margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; }
+.preview .nnkh-pick { display: block; font-size: 15px; cursor: pointer; }
+.preview .nnkh-pick input { width: 18px; height: 18px; vertical-align: -3px; }
+.preview .nnkh-note { color: var(--amber); font-size: 13px; }
+.preview .nnkh-wait { color: var(--muted); font-style: italic; }
 .hint { margin: 0; background: #fff4e5; color: var(--amber); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .actions button { flex: 1; min-height: 46px; font-size: 16px; }

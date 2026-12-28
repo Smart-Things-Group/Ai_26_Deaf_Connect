@@ -198,6 +198,23 @@ class AudioStoreTest(unittest.TestCase):
             self.assertTrue(wait_until(lambda: self.ready(store, "A") and self.ready(store, "B")))
         self.assertEqual(self.calls.count("A"), 3)
 
+    def test_missing_voice_module_is_reported_once_and_never_retried(self):
+        # Exe không đóng gói giọng Edge: trước đây 64 cảnh báo mỗi phút, mãi mãi (log đầy, mất dòng khởi động).
+        def synthesize(text):
+            self.calls.append(text)
+            raise ModuleNotFoundError("No module named 'edge_tts'", name="edge_tts")
+
+        with self.assertLogs("server.speech.tts", "WARNING") as logs:
+            store = self.store(synthesize, fixed=("A", "B", "C"), retry_s=0.02)
+            store.request("Câu mới.")
+            self.assertTrue(wait_until(lambda: store.size == 0 and self.calls))
+            time.sleep(0.3)    # nhiều lần chờ thử lại (0,02 s) nếu vẫn còn xếp hàng
+        self.assertEqual(len(self.calls), 1, self.calls)
+        self.assertEqual(len(logs.output), 1, logs.output)
+        self.assertIn("tts_unavailable", logs.output[0])
+        self.assertIn("edge_tts", logs.output[0])
+        self.assertNotIn("Câu mới", logs.output[0])
+
     def test_failed_sentence_is_given_up_and_its_text_is_not_logged(self):
         def synthesize(text):
             self.calls.append(text)

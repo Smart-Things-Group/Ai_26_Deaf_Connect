@@ -26,13 +26,13 @@ HERE = Path(__file__).resolve().parent
 DEMO_SIGNS = ("K01", "K03", "K07", "K10", "K15")
 SYMPTOM_REGIONS = ("head", "abdomen", "whole", "unknown")
 PIPER = ("vi_VN-vais1000-medium.onnx", "vi_VN-vais1000-medium.onnx.json")
-MODELS = {"full": {"k16_a6": None, "mediapipe": None, "piper": PIPER, "zipformer-vi-30M-int8": None},
+MODELS = {"full": {"k16_a6": None, "k16_live": None, "mediapipe": None, "hand_rescue": None, "piper": PIPER, "zipformer-vi-30M-int8": None},
           "demo": {"k5_demo": None, "mediapipe": None, "piper": PIPER, "zipformer-vi-30M-int8": None}}
 SERVER_SKIP = {"tools", "models", "__pycache__", ".env", "config.local.json", "requirements.txt"}
-DEMO_SKIP = {"gemini.py", "nova.py"}  # bản Demo không gọi dịch vụ ngoài
+DEMO_SKIP = {"gemini.py", "nova.py", "vsl_order.py", "vsl_sentences.json"}  # bản Demo không gọi dịch vụ ngoài
 FORBIDDEN = re.compile(r"(\.env$|config\.local\.json|\.key$|\.pem$|\.crt$|/private/|dataset|\.pt$|\.pyc$|/tools/)", re.I)
-DEMO_FORBIDDEN = re.compile(r"(gemini|nova\.py)", re.I)
-OWN_JS = ("app.js", "avatar.js", "mic.js", "mic_worklet.js", "sign_review.js", "skeleton.js", "consult.js",
+DEMO_FORBIDDEN = re.compile(r"(gemini|nova\.py|vsl_order)", re.I)
+OWN_JS = ("app.js", "avatar.js", "mic.js", "mic_worklet.js", "sign_review.js", "skeleton.js", "exposure.js", "consult.js",
           "patient.js", "doctor.js", "signs.js", "symptom.js", "symptom_body.js", "symptom_icons.js", "symptom_shape.js")
 DATA_PACKAGES = ("mediapipe", "piper_tts", "sherpa_onnx", "onnxruntime")
 RUNTIME_DLLS = ("mediapipe/tasks/c/libmediapipe.dll", "sherpa_onnx/lib/onnxruntime.dll",
@@ -143,15 +143,20 @@ def check_stage(stage, edition):
     return [{"path": n[1:], "bytes": p.stat().st_size, "sha256": sha(p)} for n, p in zip(names, files)]
 
 
-def build_nuitka(stage, out, exe_name):
+def build_nuitka(stage, out, exe_name, work):
     cmd = [sys.executable, "-m", "nuitka", "--onefile", "--assume-yes-for-downloads", "--mingw64", "--jobs=8",
-           "--output-dir=%s" % (out / "build"), "--output-filename=%s" % exe_name, "--remove-output",
+           "--output-dir=%s" % work, "--output-filename=%s" % exe_name, "--remove-output",
            "--include-package=server", "--include-module=dc_build",
            "--include-data-dir=%s=web" % (stage / "web"),
            "--include-data-dir=%s=server/models" % (stage / "server" / "models"),
            "--include-data-dir=%s=server/language" % (stage / "server" / "language"),
            "--windows-console-mode=force", "--onefile-tempdir-spec={TEMP}/DeafConnect-{PID}",
            "--product-name=%s" % exe_name[:-4], "--file-version=1.0.0.0", "--product-version=1.0.0.0"]
+    # --include-data-dir của Nuitka tự bỏ tệp .bin (coi là mã nhị phân): web/signs.bin (động tác avatar) phải ghi rõ,
+    # thiếu nó trang Bệnh nhân báo "Máy này chưa hiện được avatar" (lỗi đã gặp 26-12).
+    for top in ("web", "server/models", "server/language"):
+        for path in sorted((stage / top).rglob("*.bin")):
+            cmd.append("--include-data-files=%s=%s" % (path, path.relative_to(stage).as_posix()))
     cmd += ["--include-package-data=%s" % p for p in DATA_PACKAGES]
     # DLL nạp bằng ctypes lúc chạy: Nuitka không tự thấy và không gom theo package data.
     site = Path(__import__("mediapipe").__file__).parents[1]
@@ -163,12 +168,12 @@ def build_nuitka(stage, out, exe_name):
     cmd += ["--nofollow-import-to=%s" % ",".join(NO_FOLLOW)]
     cmd.append(str(stage / "launcher.py"))
     subprocess.run(cmd, check=True, cwd=stage, env=dict(__import__("os").environ, PYTHONPATH=str(stage)))
-    shutil.move(str(out / "build" / exe_name), str(out / exe_name))
+    shutil.move(str(work / exe_name), str(out / exe_name))
 
 
-def build_pyinstaller(stage, out, exe_name):
+def build_pyinstaller(stage, out, exe_name, work):
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--console",
-           "--name", exe_name[:-4], "--distpath", str(out), "--workpath", str(out / "build"), "--specpath", str(out),
+           "--name", exe_name[:-4], "--distpath", str(out), "--workpath", str(work), "--specpath", str(out),
            "--paths", str(stage), "--collect-submodules", "server", "--hidden-import", "dc_build"]
     for p in DATA_PACKAGES + ("piper",):
         cmd += ["--collect-all", p]
@@ -187,9 +192,11 @@ def main():
     parser.add_argument("--stage-only", action="store_true")
     parser.add_argument("--no-minify", action="store_true")
     parser.add_argument("--packer", default="nuitka", choices=("nuitka", "pyinstaller"))
+    parser.add_argument("--work", help="thư mục tạm cho stage và build (ổ khác khi ổ dự án đầy); exe vẫn ra dist/")
     args = parser.parse_args()
     out = ROOT / "dist" / args.edition
-    stage = out / "stage"
+    base = Path(args.work) / args.edition if args.work else out
+    stage = base / "stage"
     exe_name = "DeafConnect%s.exe" % args.edition.capitalize()
     if stage.exists():
         shutil.rmtree(stage)
@@ -199,7 +206,7 @@ def main():
     files = check_stage(stage, args.edition)
     report = {"edition": args.edition, "packer": args.packer, "minified_js": not args.no_minify, "files": files}
     if not args.stage_only:
-        (build_nuitka if args.packer == "nuitka" else build_pyinstaller)(stage, out, exe_name)
+        (build_nuitka if args.packer == "nuitka" else build_pyinstaller)(stage, out, exe_name, base / "build")
         report["exe"] = {"name": exe_name, "bytes": (out / exe_name).stat().st_size, "sha256": sha(out / exe_name)}
         shutil.copy2(HERE / ("HUONG_DAN_%s.txt" % args.edition.upper()), out / "HUONG_DAN.txt")
     (out / "manifest.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")

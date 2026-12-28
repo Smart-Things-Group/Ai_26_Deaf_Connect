@@ -24,9 +24,10 @@ function el(tag, className, text) {
 var MAX_TEXT = 500;
 var messages = {}, signs = {}, spokenSeqs = new Set(), joined = false, peers = {}, status = null;
 var phrases = [], previewTimer = null, previewTurn = 0, mic = null, recognition = null, features = {};
+var nnkh = null;   // {text, order} thứ tự NNKH (Gemini) cho câu đang soạn, bác sĩ tick thì gửi kèm
 var speechQueue = Promise.resolve();
 // 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần (giữ trong tab).
-var soundOn = false;
+var soundOn = false;   // 23-12 (chủ dự án): máy tính bảng phát tiếng; máy bác sĩ tắt sẵn, bác sĩ bật khi cần
 try { soundOn = sessionStorage.getItem("dcv_doctor_sound") === "on"; } catch (e) { /* bỏ qua */ }
 
 var client = C.createClient({
@@ -180,7 +181,7 @@ function addMessage(event) {
   item.appendChild(el("p", "text", view.text));
   var how = event.mode !== "sign" ? "Đã gửi chữ"
     : view.blocked ? "Đã gửi chữ · " + view.blocked
-    : view.avatar ? "Ký hiệu: " + view.meanings.join(", ")
+    : view.avatar ? "Ký hiệu: " + capList(view.meanings)
     : "Đã gửi chữ · chưa có ký hiệu cho câu này";
   item.appendChild(el("small", "how", how));
   var progress = item.appendChild(el("small", "progress", ""));
@@ -262,10 +263,10 @@ function browserSpeak(text) {
 function playBlob(blob) {
   return new Promise(function (resolve) {
     var url = URL.createObjectURL(blob), audio = new Audio(url), done = false;
-    function finish() { if (done) return; done = true; URL.revokeObjectURL(url); resolve(); }
-    audio.onended = finish; audio.onerror = finish;
+    function finish(ok) { if (done) return; done = true; URL.revokeObjectURL(url); resolve(ok === true); }
+    audio.onended = function () { finish(true); }; audio.onerror = function () { finish(false); };
     setTimeout(finish, 30000);
-    Promise.resolve(audio.play()).catch(finish);
+    Promise.resolve(audio.play()).catch(function () { finish(false); });
   });
 }
 function speak(text) {
@@ -278,13 +279,18 @@ function speak(text) {
         return res.blob();
       })
       .then(playBlob)
+      .then(function (played) { if (played === false) throw new Error("play_blocked"); })
       .catch(function () {
-        if (!browserSpeak(text)) setComposerStatus("Chưa phát được tiếng trên máy này. Hãy đọc câu trên màn hình.");
+        if (!browserSpeak(text)) setComposerStatus("Chưa phát được tiếng: bấm nút Nghe cạnh câu, hoặc đọc câu trên màn hình.");
       });
   });
 }
 // Lần chạm đầu (Mở phiên khám) mở khóa âm thanh của trình duyệt cho các câu đọc tự động về sau.
 function unlockSpeech() {
+  try {   // phát một đoạn im lặng để trình duyệt cho phép tự phát tiếng ở các câu về sau
+    var a = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+    a.volume = 0; Promise.resolve(a.play()).catch(function () { /* bỏ qua */ });
+  } catch (e) { /* bỏ qua */ }
   try {
     var synth = window.speechSynthesis;
     if (synth && window.SpeechSynthesisUtterance) { var u = new window.SpeechSynthesisUtterance(""); u.volume = 0; synth.speak(u); }
@@ -319,10 +325,29 @@ async function preview() {
   if (view.blocked) box.appendChild(el("p", "blocked", view.blocked));
   else if (!view.avatar) box.appendChild(el("p", "blocked", "Chưa có ký hiệu cho câu này: Gửi sẽ chỉ gửi chữ."));
   else {
-    box.appendChild(el("p", "signed", "Sẽ ký: " + view.meanings.join(", ")));
+    box.appendChild(el("p", "signed", "Sẽ ký: " + capList(view.meanings)));
     if (view.missing.length) box.appendChild(el("p", "missing", "Chưa có ký hiệu: " + view.missing.join(", ")));
   }
+  if (view.avatar && gloss.note) box.appendChild(el("p", "blocked", gloss.note));
   if (view.hint) { $("hint").textContent = view.hint; $("hint").hidden = false; }
+  nnkh = null;
+  if (features.vsl_order && view.avatar && !view.blocked && view.codes.length >= 2) previewOrder(text, turn, box);
+}
+// Thứ tự NNKH (chủ dự án 28-12): không hiện khung chọn nữa. Server sắp lại các ký hiệu theo quy tắc ngữ pháp,
+// dòng "Sẽ ký" đổi sang đúng thứ tự avatar sẽ ký, và thứ tự này tự gửi kèm khi bác sĩ bấm Gửi ký hiệu.
+function cap(word) { word = String(word || ""); return word.charAt(0).toUpperCase() + word.slice(1); }
+function capList(list) { return list.map(cap).join(", "); }
+async function previewOrder(text, turn, box) {
+  var found;
+  try {
+    var res = await client.call("POST", "/v1/consult/order", { text: text.slice(0, MAX_TEXT) });
+    found = res.ok ? await res.json() : null;
+  } catch (e) { found = null; }
+  if (turn !== previewTurn) return;
+  if (!found || !found.available) return;   // không sắp được: giữ thứ tự câu tiếng Việt như dòng "Sẽ ký" đang hiện
+  nnkh = { text: text, order: found.order };
+  var line = box.querySelector(".signed");
+  if (line) line.textContent = "Sẽ ký: " + capList(found.signs.map(function (s) { return s.meaning; }));
 }
 async function send(mode) {
   var text = textNow();
@@ -331,7 +356,10 @@ async function send(mode) {
   $("send-sign").disabled = $("send-text").disabled = true;
   setComposerStatus("Đang gửi…");
   try {
-    await client.send("message", { text: text, mode: mode });
+    var payload = { text: text, mode: mode };
+    if (mode === "sign" && nnkh && nnkh.text === text) payload.order = nnkh.order;
+    await client.send("message", payload);
+    nnkh = null;
     $("message-text").value = "";
     $("preview").innerHTML = "";
     $("hint").hidden = true;

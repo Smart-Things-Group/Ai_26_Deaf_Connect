@@ -1,5 +1,6 @@
 """Khởi động server trên laptop: python -m server"""
 import argparse
+import dataclasses
 import logging
 import logging.handlers
 import socket
@@ -19,6 +20,7 @@ from .recognition.hub import Hub
 from .recognition.session_pool import LockedClassifier, SessionPool
 from .recognition.record import RecognitionLog
 from .recognition.rolling_decoder import SCANNERS
+from .recognition.rolling_recognizer import SAMPLE_CHOICES_MS, SAMPLE_MS
 from .recognition.landmarks import HandPoseTracker, HandTracker
 from .speech.tts import AudioStore, edge_synthesize_retry
 from .speech.offline import MODEL_NAME as OFFLINE_MODEL, OfflineVoice
@@ -78,6 +80,15 @@ def main():
     parser.add_argument("--scanner", default=config.get("scanner", "v11"), choices=sorted(SCANNERS),
                         help="rolling-window settings for K12 V11 models (v11 = locked demo settings); "
                              "k12_a5 always uses its own locked thresholds")
+    parser.add_argument("--sample-ms", type=int, default=config.get("sample_ms", SAMPLE_MS), choices=SAMPLE_CHOICES_MS,
+                        help="how often the scanner takes a landmark sample (100 = locked settings; 50 helps fast signing "
+                             "but runs Pose twice as often)")
+    parser.add_argument("--low-light", action="store_true", default=config.get("low_light", False),
+                        help="recover hands under backlight; also samples every 50 ms and bridges "
+                             "short hand losses. Needs models/hand_rescue and a hands + Pose model")
+    parser.add_argument("--live-signing", action="store_true", default=config.get("live_signing", False),
+                        help="two-handed signs need both hands in view, a quick K01 is accepted, and words are shown "
+                             "0.3 s sooner. Needs k16_a6")
     parser.add_argument("--llm", default=config.get("llm_mode", "strict"), choices=("strict", "assist"),
                         help="strict: Gemini only rephrases; assist: Gemini may correct a sign to one of the "
                              "recognizer's own candidates, declared and checked (owner decision 04-12-2026)")
@@ -108,6 +119,27 @@ def main():
     if classifier.rolling and not classifier.uses_pose:
         classifier.decoder_config = SCANNERS[args.scanner]
         log.info("Scanner %s: %s", args.scanner, classifier.decoder_config)
+    if args.low_light:
+        if not classifier.uses_pose:
+            parser.error("--low-light needs a hands + Pose model")
+        from .recognition.hand_rescue import LOST_HAND_GAP_S, SAMPLE_MS as LOW_LIGHT_MS, LowLightTracker
+        LowLightTracker(task_path(MODELS_PATH), pose_task_path(MODELS_PATH), MODELS_PATH).close()  # thiếu/sai model: dừng ngay
+        args.sample_ms = min(args.sample_ms, LOW_LIGHT_MS)
+        classifier.decoder_config = dataclasses.replace(classifier.decoder_config, lost_hand_gap_s=LOST_HAND_GAP_S)
+        log.info("Low-light mode on: hand rescue, lost-hand gap %.2f s", LOST_HAND_GAP_S)
+    if args.live_signing:
+        if args.model != "k16_a6":
+            parser.error("--live-signing was only measured with k16_a6")
+        from .recognition.classifier import LIVE_CHOOSER, LIVE_FOLDER, LIVE_MODELS
+        from .recognition.rolling_decoder import LIVE_PAUSE_S, live_signing
+        classifier.decoder_config = live_signing(classifier.decoder_config)
+        classifier.single_hand = True
+        classifier.add_voters(MODELS_PATH / LIVE_FOLDER, LIVE_MODELS, LIVE_CHOOSER)
+        config["phrase_pause_s"] = min(config["phrase_pause_s"], LIVE_PAUSE_S)
+        log.info("Live signing on: two-hand rule, quick K01, hidden-hand prediction, %d voting models, sentence after %.1f s",
+                 len(LIVE_MODELS), config["phrase_pause_s"])
+    classifier.sample_ms = args.sample_ms
+    log.info("Scanner sample interval: %d ms", args.sample_ms)
     log.info("preflight PASS: model=%s, SHA256, metadata, MediaPipe; max error %.3g", args.model, error)
 
     task = task_path(MODELS_PATH)
@@ -116,12 +148,17 @@ def main():
         log.info("Model %s: hands + Pose Lite, thresholds %s", args.model, classifier.decoder_config)
 
         def make_tracker():
+            if args.low_light:
+                return LowLightTracker(task, pose_task, MODELS_PATH)
             return HandPoseTracker(task, pose_task)
     else:
         def make_tracker():
             return HandTracker(task)
     writer, composer_factory, fixed = None, None, list(classifier.texts.values())
     settings = None
+    if args.edition != "demo":
+        from .envcheck import log_report
+        log_report(log, ENV_PATH)   # tìm thấy .env hay chưa, thiếu gì; không ghi giá trị khóa
     if classifier.composes:
         if not args.no_gemini:
             from .language.gemini import GeminiWriter, load_settings
@@ -176,12 +213,21 @@ def main():
                 time.sleep(60)
                 consult.sweep()
         threading.Thread(target=sweep_consult, name="consult-sweep", daemon=True).start()
+    vsl_order = None
+    if consult is not None and args.edition != "demo":
+        # Bác sĩ -> avatar: thứ tự theo quy tắc QIPEDC; có Gemini thì tham khảo thêm câu mẫu (chủ dự án 27 và 28-12-2026).
+        from .language.gemini import load_settings as load_gemini_settings
+        from .language.vsl_order import VslOrderer, load_examples
+        order_settings, examples = None if args.no_gemini else load_gemini_settings(ENV_PATH), load_examples()
+        vsl_order = VslOrderer(*(order_settings or (None, None)), examples)
+        log.info("NNKH word order for doctor messages: grammar rules%s",
+                 " + Gemini, %d example sentences" % len(examples) if order_settings and examples else " only")
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
                          nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                          voice_name="nova" if nova_voice else "edge",
                          extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                         consult=consult, edition=args.edition)
+                         consult=consult, edition=args.edition, vsl_order=vsl_order)
     log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
              else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:
@@ -196,7 +242,7 @@ def main():
                             nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                             voice_name="nova" if nova_voice else "edge",
                             extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                            consult=consult, edition=args.edition)
+                            consult=consult, edition=args.edition, vsl_order=vsl_order)
         threading.Thread(target=local.serve_forever, name="local-http", daemon=True).start()
         log.info("Also serving http://127.0.0.1:%d (this computer only)", args.local_port)
     if not args.multi_session:

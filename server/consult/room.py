@@ -19,6 +19,7 @@ COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 MAX_TEXT = 500
 MAX_WORDS = 16
 MAX_WORD = 40
+MAX_ORDER = 64  # số vị trí tối đa trong thứ tự NNKH bác sĩ gửi kèm
 MAX_ITEMS = 20
 MAX_FIELD = 120
 MAX_ITEM_TEXT = 800
@@ -68,7 +69,14 @@ def _payload(kind, body):
     if not isinstance(body, dict):
         raise _bad("body")
     if kind == "message":
-        return {"text": _text(body.get("text")), "mode": _choice(body.get("mode"), "mode", ("sign", "text"))}
+        out = {"text": _text(body.get("text")), "mode": _choice(body.get("mode"), "mode", ("sign", "text"))}
+        order = body.get("order")
+        if order is not None:  # thứ tự NNKH bác sĩ đã xem trước (vsl_order); kiểm là hoán vị khi tạo gloss
+            if (out["mode"] != "sign" or not isinstance(order, list) or len(order) > MAX_ORDER
+                    or not all(isinstance(n, int) and not isinstance(n, bool) for n in order)):
+                raise _bad("order")
+            out["order"] = order
+        return out
     if kind == "sign":
         words = body.get("words")
         if not isinstance(words, list) or len(words) > MAX_WORDS or not all(
@@ -302,7 +310,14 @@ class ConsultRooms:
                     return room.seq
                 room.status = state
             elif kind == "message" and body["mode"] == "sign":
-                body["gloss"] = signs.coverage(body["text"])
+                gloss = signs.coverage(body["text"])
+                order = body.pop("order", None)
+                if order is not None:
+                    if sorted(order) != list(range(len(gloss["signs"]))):
+                        raise _bad("order")
+                    gloss = dict(gloss, signs=[gloss["signs"][n] for n in order],
+                                 order_source="nnkh_ai" if order != sorted(order) else "unchanged")
+                body["gloss"] = gloss
             elif kind == "sign":
                 body["status"] = "unconfirmed"
             seq = self._add(room, kind, role, body)

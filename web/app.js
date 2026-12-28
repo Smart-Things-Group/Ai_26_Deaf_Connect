@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-22-consult";
+var WEB_BUILD = "2026-12-27-patient-exposure";
 // Trang /patient/ (iPad bệnh nhân trong phiên khám, 22-12-2026): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/patient\/?$/.test(location.pathname || "") ? "patient" : "";
@@ -15,7 +15,7 @@ var skeleton = window.SignSkeleton ? window.SignSkeleton.create(document.getElem
   var h = CLIENT_MODE ? media.naturalHeight : media.videoHeight;
   if (!w || !h) return null;
   return { width: media.clientWidth, height: media.clientHeight, sourceWidth: w, sourceHeight: h,
-    cropped: !CLIENT_MODE, mirrored: CLIENT_MODE || !media.classList.contains("rear") };
+    cropped: !CLIENT_MODE, cover: ROLE === "patient", mirrored: CLIENT_MODE || !media.classList.contains("rear") };
 }) : { clear: function () {}, update: function () {} };
 var SEND_FPS = 30;
 var JPEG_QUALITY = 0.8;
@@ -164,9 +164,26 @@ var facing = "user";          // camera đang dùng khi trình duyệt/điện t
 var cameraSwitch = null;      // Promise khi đang đổi camera: vòng gửi ảnh chờ xong mới mở lại
 function cameraConstraints(face, exact) {
   var mode = exact ? { exact: face } : face;
+  // Máy tính bảng bệnh nhân (27-12): camera trả khung ngang 640x480 thì vùng 3:4 gửi đi chỉ còn 360x480 rồi bị phóng to.
+  // Xin khung lớn hơn (ideal, không bắt buộc) để vùng cắt đủ điểm ảnh; ảnh gửi server vẫn 480x640.
+  if (ROLE === "patient") return { audio: false, video:
+    { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } } };
   return { audio: false, video: PHONE_MODE
     ? { facingMode: mode, width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } }
     : { facingMode: mode, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } };
+}
+// Ngược sáng (27-12): chỉ trang /patient/. Đo sáng ở người ký mỗi 0,7 s trên ảnh sắp gửi, xem web/exposure.js.
+var exposure = null, exposureAt = 0, exposureCanvas = null, lastPose = null;
+var BACKLIT = ["wait", "Ngược sáng · khó thấy tay", "Đèn hoặc cửa sổ ở sau lưng người ký. Xoay máy hoặc tắt đèn phía sau."];
+function checkExposure(canvas) {
+  if (!exposure || now() - exposureAt < 700) return;
+  exposureAt = now();
+  try {
+    if (!exposureCanvas) { exposureCanvas = document.createElement("canvas"); exposureCanvas.width = 48; exposureCanvas.height = 64; }
+    var small = exposureCanvas.getContext("2d", { willReadFrequently: true });
+    small.drawImage(canvas, 0, 0, 48, 64);
+    exposure.step(small.getImageData(0, 0, 48, 64), lastPose);
+  } catch (e) { exposure = null; }   // không đo được thì thôi, không ảnh hưởng việc gửi ảnh
 }
 async function useStream(next, face) {
   stream = next;
@@ -179,6 +196,7 @@ async function useStream(next, face) {
   $("video-empty").hidden = true;
   setCameraNote(null);
   var track = stream.getVideoTracks()[0];
+  exposure = ROLE === "patient" && window.SignExposure ? window.SignExposure.create(track) : null;
   track.addEventListener("ended", function () {
     if (stream !== next) return;   // luồng cũ bị dừng do đổi camera
     setCameraNote("Camera bị ngắt · đang thử mở lại");
@@ -254,6 +272,7 @@ function capture() {
   var canvasW = canvas.width, canvasH = canvas.height, ratio = canvasW / canvasH;
   if (w / h > ratio) sw = Math.round(h * ratio); else sh = Math.round(w / ratio);
   ctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, canvasW, canvasH);
+  checkExposure(canvas);
   var at = Math.max(Math.round(now()), lastCapture + 1);
   lastCapture = at;
   return new Promise(function (resolve) {
@@ -387,9 +406,12 @@ async function loop(id) {
 
 function handleState(state, roundTrip, session) {
   skeleton.update(state.skeleton, roundTrip * 1000);
+  lastPose = state.skeleton && state.skeleton.pose && state.skeleton.pose.length ? state.skeleton.pose : null;
   session = session || sessionId;
   if (running && !leaving) {
-    showReady(linkProblem || (pausedNow() ? PAUSED : readyFor(state.phase, state.hands_visible)));
+    var ready = readyFor(state.phase, state.hands_visible);
+    if (exposure && exposure.warning() && ready[0] === "ready") ready = BACKLIT;
+    showReady(linkProblem || (pausedNow() ? PAUSED : ready));
     showFps(state);
   }
   var events = state.events || [];

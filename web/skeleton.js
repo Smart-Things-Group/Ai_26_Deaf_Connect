@@ -12,7 +12,8 @@
     }
     var x = (w - sw) / 2 + p[0] * sw, y = (h - sh) / 2 + p[1] * sh;
     if (view.mirrored) x = w - x;
-    var scale = Math.min(view.width / w, view.height / h);
+    // cover: video phủ kín khung (cắt giữa), như màn bệnh nhân; mặc định contain (hiện đủ khung).
+    var scale = (view.cover ? Math.max : Math.min)(view.width / w, view.height / h);
     return [(view.width - w * scale) / 2 + x * scale, (view.height - h * scale) / 2 + y * scale];
   }
   function create(canvas, getView) {
@@ -25,7 +26,8 @@
       var ratio = window.devicePixelRatio || 1;
       canvas.width = Math.round(view.width * ratio); canvas.height = Math.round(view.height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      function bones(points, edges, color) {
+      function bones(points, edges, color, guessed) {
+        if (guessed) { ctx.globalAlpha = .55; ctx.setLineDash([5, 5]); }  // luôn vẽ sau cùng; đổi cỡ canvas mỗi khung tự đặt lại nét
         var mapped = points.map(function (p) { return project(p, frame, view); });
         ctx.strokeStyle = color; ctx.fillStyle = "#ffe083"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
         ctx.shadowColor = "#102326"; ctx.shadowBlur = 2;
@@ -38,6 +40,8 @@
       }
       bones(frame.pose || [], BODY, "#58ded4");
       (frame.hands || []).forEach(function (hand) { bones(hand, HAND, "#8fff92"); });
+      // Tay đang bị che: vị trí do server đoán, vẽ nét đứt để phân biệt với tay thấy thật.
+      (frame.guessed || []).forEach(function (hand) { bones(hand, HAND, "#ffb84d", true); });
     }
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(draw).observe(canvas.parentElement);
     return { clear: clear, update: function (value, transportMs) {

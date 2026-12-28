@@ -177,48 +177,113 @@ function stopAvatar(report) {
 // của bệnh nhân này không phát cho người dùng máy tiếp theo (rà soát bảo mật 23-12).
 var speechQueue = Promise.resolve(), speechEpoch = 0, speechAudio = null, speechAbort = null;
 var ACK_SAY = { understood: "Bệnh nhân đã hiểu.", not_understood: "Bệnh nhân chưa hiểu.", replay: "Bệnh nhân xin ký lại." };
-function localVoice(text) {
+function localVoice(text, pace) {
   var synth = window.speechSynthesis;
-  if (!synth || !window.SpeechSynthesisUtterance) return;
+  if (!synth || !window.SpeechSynthesisUtterance) return false;
   var voice = synth.getVoices().filter(function (v) { return /^vi/i.test(v.lang) && v.localService === true; })[0];
-  if (!voice) return;
+  if (!voice) return false;
   var u = new window.SpeechSynthesisUtterance(text);
   u.lang = "vi-VN";
   u.voice = voice;
+  if (pace === "slow") u.rate = 0.8;
   synth.speak(u);
+  return true;
+}
+// Tự phát tiếng, không bắt ai chạm (chủ dự án 28-12): lần chạm "Vào phiên khám" mở một AudioContext; trình duyệt (kể cả
+// Chrome Android, Safari) cho AudioContext đã mở trong lúc chạm phát tiếp mọi câu về sau mà không cần chạm thêm.
+// Thẻ <audio> chỉ là đường dự phòng. Trang tự tải lại thì AudioContext chưa mở được: bất kỳ lần chạm nào trên màn hình
+// (ký xong, Đúng/Sửa/Bỏ, Câu nhanh) cũng mở lại, và câu chưa phát được sẽ tự phát ngay, không cần nút riêng.
+var audioCtx = null, mutedSpeech = null;
+function unlockAudio() {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  try {
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended" && audioCtx.resume) audioCtx.resume();
+      var src = audioCtx.createBufferSource();
+      src.buffer = audioCtx.createBuffer(1, 1, 22050);
+      src.connect(audioCtx.destination); src.start(0);
+    }
+  } catch (e) { audioCtx = null; }
+  if (mutedSpeech) { var again = mutedSpeech; mutedSpeech = null; speak(again.text, again.pace); }
+}
+["pointerdown", "touchstart", "keydown"].forEach(function (name) {
+  document.addEventListener(name, function () {
+    if (mutedSpeech || !audioCtx || audioCtx.state !== "running") unlockAudio();
+  }, true);
+});
+function decodeWav(buffer) {
+  return new Promise(function (resolve, reject) {
+    var p = audioCtx.decodeAudioData(buffer, resolve, reject);   // Safari cũ chỉ có dạng callback
+    if (p && p.then) p.then(resolve, reject);
+  });
+}
+function playContext(blob) {
+  return blob.arrayBuffer().then(decodeWav).then(function (buffer) {
+    return new Promise(function (resolve) {
+      var src = audioCtx.createBufferSource(), done = false;
+      function finish(ok) { if (done) return; done = true; if (speechAudio && speechAudio.src === src) speechAudio = null; resolve(ok === true); }
+      src.buffer = buffer; src.connect(audioCtx.destination);
+      src.onended = function () { finish(true); };
+      speechAudio = { src: src, audio: { pause: function () { try { src.stop(); } catch (e) { /* bỏ qua */ } } }, finish: finish };
+      src.start(0);
+      setTimeout(function () { finish(true); }, buffer.duration * 1000 + 2000);
+    });
+  });
 }
 function playBlob(blob) {
+  if (audioCtx && audioCtx.state === "running" && blob && blob.arrayBuffer) {
+    return playContext(blob).catch(function () { return playElement(blob); });
+  }
+  return playElement(blob);
+}
+function playElement(blob) {
   return new Promise(function (resolve) {
     var url = URL.createObjectURL(blob), audio = new Audio(url), done = false;
-    function finish() {
+    function finish(ok) {
       if (done) return;
       done = true;
       URL.revokeObjectURL(url);
       if (speechAudio && speechAudio.audio === audio) speechAudio = null;
-      resolve();
+      resolve(ok === true);
     }
     speechAudio = { audio: audio, finish: finish };
-    audio.onended = finish; audio.onerror = finish;
+    audio.onended = function () { finish(true); }; audio.onerror = function () { finish(false); };
     setTimeout(finish, 30000);
-    Promise.resolve(audio.play()).catch(finish);
+    Promise.resolve(audio.play()).catch(function () { finish(false); });
   });
 }
-function speak(text) {
+// pace "slow": câu nhanh của bệnh nhân đọc chậm hơn để bác sĩ nghe kịp (server đổi length_scale của giọng Piper).
+function speak(text, pace) {
   if (!text || !inRoom) return;
   var epoch = speechEpoch;
   speechQueue = speechQueue.then(function () {
     if (epoch !== speechEpoch) return null;
     speechAbort = typeof AbortController === "function" ? new AbortController() : null;
     return fetch("/v1/voice/offline", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
-                                        body: JSON.stringify({ text: String(text).slice(0, 800) }),
+                                        body: JSON.stringify(pace === "slow" ? { text: String(text).slice(0, 800), pace: "slow" } : { text: String(text).slice(0, 800) }),
                                         signal: speechAbort ? speechAbort.signal : undefined })
       .then(function (res) { if (!res.ok) throw new Error("voice_" + res.status); return res.blob(); })
-      .then(function (blob) { return epoch === speechEpoch ? playBlob(blob) : null; })
-      .catch(function () { if (epoch === speechEpoch) localVoice(text); });
+      .then(function (blob) { return epoch === speechEpoch ? playBlob(blob) : true; })
+      .catch(function (e) {   // giọng bận (429) hoặc chưa sẵn sàng (503) lúc nhận dạng đang chạy: chờ 1,5 giây rồi thử lại một lần
+        if (!/voice_(429|503)/.test(String(e && e.message)) || epoch !== speechEpoch) throw e;
+        return new Promise(function (r) { setTimeout(r, 1500); }).then(function () {
+          if (epoch !== speechEpoch) return true;
+          return fetch("/v1/voice/offline", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+                                              body: JSON.stringify(pace === "slow" ? { text: String(text).slice(0, 800), pace: "slow" } : { text: String(text).slice(0, 800) }) })
+            .then(function (res) { if (!res.ok) throw new Error("voice_" + res.status); return res.blob(); })
+            .then(function (blob) { return epoch === speechEpoch ? playBlob(blob) : true; });
+        });
+      })
+      .then(function (played) { if (played === false && epoch === speechEpoch) throw new Error("play_blocked"); })
+      .catch(function () {   // bị chặn và máy không có giọng Việt: giữ câu, lần chạm kế tiếp trên màn hình tự phát
+        if (epoch === speechEpoch && !localVoice(text, pace)) mutedSpeech = { text: text, pace: pace };
+      });
   });
 }
 function stopSpeech() {
   speechEpoch++;
+  mutedSpeech = null;   // câu của bệnh nhân này không được để lại cho người dùng máy tiếp theo
   if (speechAbort) { try { speechAbort.abort(); } catch (e) { /* bỏ qua */ } speechAbort = null; }
   if (speechAudio) {
     var current = speechAudio;
@@ -315,21 +380,31 @@ function send(kind, payload) {
 }
 
 // ---------- vùng ảnh gửi đi ----------
-// iPad ngang: chỉ khung 3:4 dọc ở giữa được gửi đi nhận diện (cùng cách cắt với capture() của app.js); hai bên làm mờ.
+// Chỉ khung 3:4 dọc ở giữa được gửi đi nhận diện (capture() của app.js). Trước 27-12 màn hình hiện cả khung ngang
+// thu nhỏ rồi làm mờ hai bên, nên vùng nhận diện chỉ còn một ô nhỏ. Nay video và khung xương chiếm ô 3:4 lớn nhất
+// vừa khung camera, video phủ kín (object-fit: cover, cắt giữa) => thấy đúng và đủ vùng được nhận diện.
 function updateCropGuide() {
-  var video = sign.video, guide = $("crop-guide");
+  var video = sign.video, skel = $("skeleton"), canvas = $("canvas");
   var box = video && video.parentNode;
-  if (!video || !box || !video.videoWidth || video.videoWidth <= video.videoHeight * 0.75 + 1) { guide.hidden = true; return; }
-  var bw = box.clientWidth, bh = box.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
-  var scale = Math.min(bw / vw, bh / vh), shownW = vw * scale, shownH = vh * scale;
-  var band = (shownW - vh * 0.75 * scale) / 2, x = (bw - shownW) / 2, y = (bh - shownH) / 2;
-  var left = guide.children[0], right = guide.children[1];
-  [left, right].forEach(function (el) { el.style.width = band + "px"; el.style.top = y + "px"; el.style.bottom = y + "px"; });
-  left.style.left = x + "px";
-  right.style.right = x + "px";
-  guide.hidden = false;
+  $("crop-guide").hidden = true;
+  if (!video || !box || !canvas) return;
+  var bw = box.clientWidth, bh = box.clientHeight, ratio = canvas.width / canvas.height;
+  if (!bw || !bh) return;
+  var w = bw, h = bw / ratio;
+  if (h > bh) { h = bh; w = bh * ratio; }
+  [video, skel].forEach(function (el) {
+    if (!el) return;
+    el.style.inset = "auto";
+    el.style.left = Math.round((bw - w) / 2) + "px"; el.style.top = Math.round((bh - h) / 2) + "px";
+    el.style.width = Math.round(w) + "px"; el.style.height = Math.round(h) + "px";
+  });
 }
 setInterval(updateCropGuide, 1000);
+if (typeof ResizeObserver !== "undefined" && sign.video && sign.video.parentNode) {
+  new ResizeObserver(updateCropGuide).observe(sign.video.parentNode);
+}
+if (sign.video) sign.video.addEventListener("loadedmetadata", updateCropGuide);
+updateCropGuide();
 
 // ---------- câu nhanh ----------
 // Câu mẫu giao tiếp chung, chưa được chuyên gia y tế / người Điếc duyệt (ghi trong README).
@@ -368,7 +443,7 @@ function renderQuick() {
 }
 function sendQuick(text) {
   $("quick-sheet").hidden = true;
-  speak(text);
+  speak(text, "slow");
   send("phrase", { text: text }).then(function (seq) {
     toast(typeof seq === "number" ? "Đã gửi cho bác sĩ: " + text : "Chưa gửi được. Kiểm tra kết nối rồi chọn lại.");
   });
@@ -386,6 +461,7 @@ $("pair-form").addEventListener("submit", function (event) {
   var code = String($("pair-input").value || "").replace(/\D/g, "");
   if (code.length !== 4) { $("patient-waiting-note").textContent = "Mã gồm 4 chữ số."; return; }
   $("patient-waiting-note").textContent = "Đang kiểm tra mã…";
+  unlockAudio();   // lần chạm này mở khóa âm thanh cho các câu đọc tự động về sau
   client.claim(code);
 });
 

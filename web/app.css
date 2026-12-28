@@ -434,6 +434,8 @@ button:active { transform: translateY(1px); }
 .role-patient .sign-panel .foot { display: none !important; }
 .patient-foot { display: none; }
 .role-patient .patient-foot { display: block; grid-area: foot; margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+/* Bệnh nhân: video chỉ hiện vùng 3:4 được gửi đi nhận diện, phóng to hết khung (kích thước do patient.js đặt). */
+.role-patient .camera video { object-fit: cover; }
 .crop-guide i { position: absolute; top: 0; bottom: 0; width: 0; background: rgba(0, 0, 0, .55); pointer-events: none; }
 .crop-guide .left { left: 0; }
 .crop-guide .right { right: 0; }

@@ -127,11 +127,17 @@ def main():
     os.environ["DEAFCONNECT_DATA"] = str(DATA)
     if EDITION == "full":
         os.environ["DEAFCONNECT_ENV"] = str(Path(sys.argv[0]).resolve().parent / ".env")
+        from server.envcheck import console_line
+        print(console_line(os.environ["DEAFCONNECT_ENV"]), flush=True)   # chỉ tên biến, không in khóa
     print("%s. Bản thử nghiệm, chưa thẩm định. Không dùng cho cấp cứu hay khám chữa bệnh.\n" % NAME, flush=True)
     mode = os.environ.get("DEAFCONNECT_MODE") or choose_mode()
     args = ["--edition", EDITION, "--extras", "--multi-session", "--max-sessions", "3"]
     if EDITION == "full":
         args += ["--model", "k16_a6", "--llm", "assist"]
+        if os.environ.get("DEAFCONNECT_LOW_LIGHT") != "0":  # chủ dự án duyệt bật 27-12-2026; đặt 0 để so với cách cũ
+            args.append("--low-light")
+        if os.environ.get("DEAFCONNECT_LIVE_SIGNING") != "0":  # chủ dự án duyệt 27-12-2026: luật hai tay, ký nhanh
+            args.append("--live-signing")
     local = free_port(LOCAL_PORTS, "127.0.0.1")
     notes = []
     if mode == "3":

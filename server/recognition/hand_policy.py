@@ -44,6 +44,26 @@ def canonical(x):
     return x.copy()
 
 
+def single_hand(x, wrists):
+    """Chỉ có một tay và nó ở ô Left (tay phải ngoài khung hoặc bị gán nhầm): đưa về ô Right như lúc train.
+
+    wrists: (n, 2, 3) x, y, độ tin cổ tay Pose (Left, Right) của các mẫu trong cửa sổ, cùng khung tọa độ với x.
+    Trả (tensor, đã lật gương); None nếu cửa sổ không thuộc trường hợp này. Chỉ --live-signing dùng.
+    """
+    left, right = _valid(x)
+    if left.sum() < 3 or right.sum() > 2:
+        return None
+    y = x.copy()
+    y[:, HAND_SLICES[1]] = 0
+    hand = np.median(x[left][:, HAND_SLICES[0]].reshape(-1, 21, 3)[:, 0, :2], axis=0)
+    gaps = [np.median(np.linalg.norm(w[w[:, 2] >= .5][:, :2] - hand, axis=1)) if (w[:, 2] >= .5).any() else np.inf
+            for w in np.asarray(wrists, np.float64).transpose(1, 0, 2)]
+    if gaps[1] < .5 * gaps[0]:  # nằm ở cổ tay phải của Pose: MediaPipe gán nhầm bên, chỉ đổi ô
+        y[:, HAND_SLICES[1]], y[:, HAND_SLICES[0]] = x[:, HAND_SLICES[0]], 0
+        return y, False
+    return mirror(y), True      # tay trái thật: lật gương thành người ký tay phải
+
+
 def two_handed(x):
     heights = _wrist_heights(x)
     return heights is not None and all(y < REST_Y for y in heights)

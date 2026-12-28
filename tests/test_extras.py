@@ -17,7 +17,11 @@ TESTSET = ROOT.parent / "experiments" / "avatar_spike" / "gloss_testset.json"
 
 
 class FakePiper:
-    def synthesize_wav(self, text, out):
+    def __init__(self):
+        self.scales = []
+
+    def synthesize_wav(self, text, out, syn_config=None):
+        self.scales.append(None if syn_config is None else syn_config.length_scale)
         out.setnchannels(1), out.setsampwidth(2), out.setframerate(22050)
         out.writeframes(b"\1\0" * len(text))
 
@@ -49,7 +53,7 @@ class ExtrasTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.start()
-        self.assertEqual(json.loads(self.call("GET", "/web/features.json")[2]), {"extras": False, "edition": "full", "offline_voice": False, "offline_stt": False})
+        self.assertEqual(json.loads(self.call("GET", "/web/features.json")[2]), {"extras": False, "edition": "full", "offline_voice": False, "offline_stt": False, "vsl_order": False})
         self.assertEqual(self.page("/v1/signs/gloss", "Tôi bị ho")[0], 401)
         self.assertEqual(self.page("/v1/voice/offline", "Tôi bị ho.")[0], 401)
 
@@ -62,12 +66,43 @@ class ExtrasTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/v1/signs/gloss", {"text": "ho"}, X_Requested_With="DeafConnect")[0], 403)
         self.assertEqual(self.call("POST", "/v1/signs/gloss", {"text": "ho"}, Origin="http://evil.example", X_Requested_With="DeafConnect")[0], 403)
 
+    def test_text_to_sign_screen_uses_the_same_nnkh_order_as_the_doctor_page(self):
+        # Chủ dự án 28-12-2026: màn Chữ -> Ký hiệu dùng chung bước sắp thứ tự NNKH (quy tắc + Gemini) với trang bác sĩ.
+        from server.language.vsl_order import VslOrderer
+        self.start(extras=True, vsl_order=VslOrderer(None, None, []))   # không có Gemini: sắp theo quy tắc
+        result = json.loads(self.page("/v1/signs/gloss", "Gọi điện cho bác sĩ.")[2])
+        self.assertEqual([s["code"] for s in result["signs"]], ["K07", "K05"], "tân ngữ trước động từ")
+        self.assertEqual(result["order_source"], "rules")
+        one = json.loads(self.page("/v1/signs/gloss", "Ho")[2])
+        self.assertNotIn("order_source", one, "một ký hiệu: không cần sắp")
+
     def test_offline_voice(self):
         self.start(extras=True, offline_voice=ready_voice())
         status, response, data = self.page("/v1/voice/offline", "Tôi bị đau ở bụng.")
         self.assertEqual((status, response.getheader("Content-Type"), data[:4]), (200, "audio/wav", b"RIFF"))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
         self.assertEqual(self.page("/v1/voice/offline", "a" * 801)[0], 400)
+
+    def test_quick_phrases_are_read_slower_only_when_the_page_asks(self):
+        voice = ready_voice()
+        self.start(extras=True, offline_voice=voice)
+
+        def say(**extra):
+            return self.call("POST", "/v1/voice/offline", dict({"text": "Tôi bị đau."}, **extra),
+                             X_Requested_With="DeafConnect", Origin="http://127.0.0.1:%d" % self.port)[0]
+        self.assertEqual([say(), say(pace="slow"), say(pace="fast"), say(pace=1.5)], [200] * 4)
+        self.assertEqual(voice._voice.scales, [None, None, 1.5, None, None])   # đầu tiên là lần đọc khởi động
+
+    def test_slow_scale_can_be_set_and_is_clamped(self):
+        import os
+        from server.speech import offline
+        for value, expected in (("1.3", 1.3), ("9", 2.0), ("0.2", 1.0), ("abc", 1.5), ("", 1.5)):
+            os.environ["DEAFCONNECT_SLOW_LENGTH_SCALE"] = value
+            try:
+                self.assertEqual(offline._slow_scale(), expected, value)
+            finally:
+                del os.environ["DEAFCONNECT_SLOW_LENGTH_SCALE"]
+        self.assertEqual(offline._slow_scale(), 1.5)
 
     def test_missing_voice_never_uses_the_cloud_voice(self):
         called = []

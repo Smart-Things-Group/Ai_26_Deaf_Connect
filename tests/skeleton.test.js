@@ -29,3 +29,15 @@ test("overlay clears when no landmarks arrive, including network loss", async ()
   assert.equal(lines, 0);
   overlay.update(null);
 });
+
+test("a guessed (hidden) hand is drawn dashed, seen hands are not", () => {
+  let dashed = 0, lines = 0;
+  const ctx = { clearRect() {}, setTransform() {}, beginPath() {}, moveTo() {}, lineTo() { lines++; }, stroke() {}, arc() {}, fill() {}, setLineDash() { dashed++; } };
+  const overlay = create({ getContext: () => ctx }, () => ({ width: 400, height: 400, sourceWidth: 640, sourceHeight: 480 }));
+  const hand = Array.from({ length: 21 }, () => [.5, .5]);
+  overlay.update({ width: 640, height: 480, hands: [hand], pose: [], guessed: [] }, 0);
+  assert.equal(dashed, 0); assert.equal(lines, 21);
+  overlay.update({ width: 640, height: 480, hands: [], pose: [], guessed: [hand] }, 0);
+  assert.equal(dashed, 1); assert.equal(lines, 42);
+  overlay.clear();
+});

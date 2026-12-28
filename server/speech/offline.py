@@ -5,6 +5,7 @@ Cài: pip install -r requirements-voice.txt, rồi python -m server.tools.setup_
 """
 import io
 import logging
+import os
 import wave
 
 from .worker import THREADS, SpeechBusy, SpeechWorker
@@ -12,6 +13,15 @@ from .worker import THREADS, SpeechBusy, SpeechWorker
 log = logging.getLogger(__name__)
 MODEL_NAME = "vi_VN-vais1000-medium.onnx"
 MAX_TEXT = 800
+
+
+def _slow_scale():
+    """Câu nhanh của bệnh nhân đọc chậm hơn (chủ dự án 28-12-2026). 1,0 = tốc độ gốc của giọng; đổi bằng
+    DEAFCONNECT_SLOW_LENGTH_SCALE (từ 1,0 đến 2,0)."""
+    try:
+        return min(2.0, max(1.0, float(os.environ.get("DEAFCONNECT_SLOW_LENGTH_SCALE", "1.5"))))
+    except ValueError:
+        return 1.5
 
 
 VoiceBusy = SpeechBusy
@@ -40,14 +50,28 @@ class OfflineVoice:
         except Exception as exc:
             log.warning("Offline voice unavailable (%s); text still works", type(exc).__name__)
 
-    def wav(self, text):
-        return self._worker.run(_synthesize, self._voice, text)
+    def wav(self, text, slow=False):
+        return self._worker.run(_synthesize, self._voice, text, _slow_scale() if slow else None)
 
 
-def _synthesize(voice, text):
+def _config(length_scale):
+    try:
+        from piper_tts import SynthesisConfig
+    except ImportError:
+        try:
+            from piper import SynthesisConfig
+        except ImportError:   # chưa cài Piper (chỉ gặp khi chạy test với giọng giả)
+            from types import SimpleNamespace as SynthesisConfig
+    return SynthesisConfig(length_scale=length_scale)
+
+
+def _synthesize(voice, text, length_scale=None):
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as out:
-        voice.synthesize_wav(text, out)
+        if length_scale is None:
+            voice.synthesize_wav(text, out)
+        else:
+            voice.synthesize_wav(text, out, syn_config=_config(length_scale))
     return buffer.getvalue()
 
 

@@ -9,7 +9,7 @@ from typing import Callable
 import numpy as np
 
 from . import k12_sampler, resampler
-from .hand_policy import canonical, mirror, two_handed
+from .hand_policy import canonical, mirror, single_hand, two_handed
 
 log = logging.getLogger(__name__)
 TASK_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
@@ -94,6 +94,13 @@ MODELS = {
 }
 
 
+# --live-signing: hai bản học thêm bên cạnh A6, cùng đầu vào và nhãn: mot_tay (chỉ thấy một tay, mất tay) và doi_vai
+# (hai tay đổi vai trò). Số đo trên người không học: experiments/backlight_spike/README.md mục 12.
+LIVE_FOLDER, LIVE_CHOOSER = "k16_live", "doi_vai.onnx"
+LIVE_MODELS = {"mot_tay.onnx": "620d507bdd70c9a8187fc41a72476b79cc6a090d62161189a61de7dd22335ca1",
+               "doi_vai.onnx": "d3010305746ff58c2a9ec9817af024b6a239e8e94db40425d4318534dc1a0b1d"}
+
+
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -110,6 +117,17 @@ def softmax(logits):
     logits = np.asarray(logits, np.float32)
     exp = np.exp(logits - logits.max())
     return exp / exp.sum()
+
+
+def vote(word, voters):
+    """Từ theo `word`; tổng xác suất "là ký hiệu" = trung bình 1 - UNKNOWN của mọi model. UNKNOWN là lớp cuối."""
+    known = 1 - float(np.mean([p[-1] for p in voters]))
+    signs = float(word[:-1].sum())
+    if signs <= 1e-6:
+        return word
+    out = word * (known / signs)
+    out[-1] = 1 - known
+    return out
 
 
 def choose(probabilities):
@@ -157,6 +175,7 @@ class Classifier:
         self.texts = {label: meanings[label] for label in self.labels if label != UNKNOWN and label not in self.hidden}
         self.hand_rules = spec.hand_rules
         self.uses_pose = spec.pose
+        self.single_hand = False  # --live-signing: chỉ có một tay ở ô Left thì đưa về ô Right như lúc train
         if spec.pose:
             from .rolling_decoder import DecoderConfig
 
@@ -177,6 +196,7 @@ class Classifier:
             self.threshold = meta["rejection_threshold_on_max_known_probability"]
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
+        self._options, self._voters, self._chooser = options, {}, None
         self._session = ort.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
         if self._session.get_outputs()[0].shape[-1] != len(self.labels):
             raise HandoffError("model output size does not match its labels")
@@ -184,6 +204,29 @@ class Classifier:
     def logits(self, tensor):
         batch = np.asarray(tensor, np.float32).reshape(1, 30, self._spec.input_size)
         return self._session.run(["logits"], {"input": batch})[0][0]
+
+    def add_voters(self, folder, files, chooser):
+        """Thêm model cùng đầu vào/nhãn: `chooser` chọn từ, tất cả (kể cả A6) bỏ phiếu có phải ký hiệu không. files: {tên: SHA256}."""
+        import onnxruntime as ort
+
+        for name, digest in files.items():
+            data = (Path(folder) / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise HandoffError("%s: SHA256 does not match the locked version" % name)
+            session = ort.InferenceSession(data, sess_options=self._options, providers=["CPUExecutionProvider"])
+            if session.get_outputs()[0].shape[-1] != len(self.labels):
+                raise HandoffError("%s: output size does not match the labels" % name)
+            self._voters[name] = session
+        self._chooser = list(files).index(chooser)
+
+    def _decide(self, features):
+        """Xác suất của model chính; có model bỏ phiếu thì gộp bằng vote()."""
+        own = softmax(self.logits(features))
+        if not self._voters:
+            return own
+        batch = np.asarray(features, np.float32)[None]
+        extra = [softmax(session.run(["logits"], {"input": batch})[0][0]) for session in self._voters.values()]
+        return vote(extra[self._chooser], [own] + extra)
 
     def probabilities(self, tensor, window=None):
         if self.uses_pose:
@@ -207,10 +250,13 @@ class Classifier:
             from .pose_a5 import window_features
 
         x = np.asarray(tensor, np.float32)
-        hands = canonical(x)
         poses = [np.zeros((33, 5), np.float32) if sample[3] is None else sample[3] for sample in window]
-        features = window_features(hands, [sample[0] for sample in window], poses, not np.array_equal(hands, x))
-        return None if features is None else softmax(self.logits(features))
+        fixed = single_hand(x, np.stack(poses)[:, 15:17][:, :, [0, 1, 3]]) if self.single_hand else None
+        if fixed is None:
+            hands = canonical(x)
+            fixed = hands, not np.array_equal(hands, x)
+        features = window_features(fixed[0], [sample[0] for sample in window], poses, fixed[1])
+        return None if features is None else self._decide(features)
 
     def predict(self, rows, tensor):
         """None khi quá ít mẫu có tay (khác với UNKNOWN do model trả về)."""

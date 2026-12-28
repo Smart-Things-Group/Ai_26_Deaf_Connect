@@ -1,0 +1,788 @@
+{
+ "source": "tudienngonngukyhieu.com, mục Câu: \"Dịch nghĩa theo Ngôn Ngữ Ký Hiệu\"",
+ "imported": "2026-12-27",
+ "note": "Câu mẫu do từ điển công bố, chưa được người dịch VSL của dự án duyệt. Dùng làm ví dụ ngữ pháp cho Gemini sắp thứ tự ký hiệu (server/language/vsl_order.py).",
+ "count": 130,
+ "sentences": [
+  {
+   "id": 1,
+   "vi": "Ở VN, lũ lụt xảy ra nhiều nhất ở đâu ?",
+   "nnkh": "Việt Nam | lũ lụt | nhiều | nhất | ở đâu | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/o-vn-lu-lut-xay-ra-nhieu-nhat-o-dau--1"
+  },
+  {
+   "id": 2,
+   "vi": "Việt Nam có lũ lụt không?",
+   "nnkh": "Việt Nam | lũ lụt | có | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/viet-nam-co-lu-lut-khong-2"
+  },
+  {
+   "id": 3,
+   "vi": "Việt Nam có động đất không?",
+   "nnkh": "Việt Nam | động đất | có | biểu cảm.",
+   "url": "https://tudienngonngukyhieu.com/cau/viet-nam-co-dong-dat-khong-3"
+  },
+  {
+   "id": 4,
+   "vi": "Tôi thích mùa mưa nhất.",
+   "nnkh": "Tôi | mùa | mưa | thích | nhất.",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-mua-mua-nhat-4"
+  },
+  {
+   "id": 5,
+   "vi": "Tôi thích mùa mưa nhất vì thời tiết mát mẻ.",
+   "nnkh": "Tôi | mùa | mưa | thích | nhất | vì | thời tiết | mát mẻ",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-mua-mua-nhat-vi-thoi-tiet-mat-me-5"
+  },
+  {
+   "id": 6,
+   "vi": "Tại sao bạn thích mùa mưa nhất?",
+   "nnkh": "Bạn | mùa | mưa | thích | nhất | tại sao | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/tai-sao-ban-thich-mua-mua-nhat-6"
+  },
+  {
+   "id": 7,
+   "vi": "1 năm có mấy mùa?",
+   "nnkh": "1 | năm | mùa | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-nam-co-may-mua-7"
+  },
+  {
+   "id": 8,
+   "vi": "1 năm có 4 mùa: Xuân, Hạ, Thu, Đông.",
+   "nnkh": "1 | năm | mùa | 4 | Xuân | Hạ | Thu | Đông.",
+   "url": "https://tudienngonngukyhieu.com/cau/1-nam-co-4-mua-xuan-ha-thu-dong-8"
+  },
+  {
+   "id": 9,
+   "vi": "Miền Nam Việt Nam có mấy mùa?",
+   "nnkh": "miền Nam VN | mùa | mấy",
+   "url": "https://tudienngonngukyhieu.com/cau/mien-nam-viet-nam-co-may-mua-9"
+  },
+  {
+   "id": 10,
+   "vi": "Miền Nam VN có 2 mùa: mùa khô và mùa mưa.",
+   "nnkh": "Miền Nam Việt Nam | mùa | 2 | khô | mưa",
+   "url": "https://tudienngonngukyhieu.com/cau/mien-nam-vn-co-2-mua-mua-kho-va-mua-mua-10"
+  },
+  {
+   "id": 11,
+   "vi": "Miền Bắc VN có mấy mùa?",
+   "nnkh": "Miền Bắc Việt Nam | mùa | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/mien-bac-vn-co-may-mua-11"
+  },
+  {
+   "id": 12,
+   "vi": "Tôi không thích sông.",
+   "nnkh": "Tôi | sông | không thích.",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-thich-song-12"
+  },
+  {
+   "id": 13,
+   "vi": "Miền Bắc VN có 4 mùa: Xuân, Hạ, Thu, Đông.",
+   "nnkh": "Miền Bắc Việt Nam | mùa | 4 | Xuân | Hạ | Thu | Đông",
+   "url": "https://tudienngonngukyhieu.com/cau/mien-bac-vn-co-4-mua-xuan-ha-thu-dong-13"
+  },
+  {
+   "id": 14,
+   "vi": "Bạn thích mùa gì nhất?",
+   "nnkh": "Bạn | mùa | thích | nhất | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-mua-gi-nhat-14"
+  },
+  {
+   "id": 15,
+   "vi": "Tuần trước, bạn đi từ SG đến HN bằng gì?",
+   "nnkh": "Tuần | trước | bạn | Sài Gòn | Hà Nội | bằng | gì?|",
+   "url": "https://tudienngonngukyhieu.com/cau/tuan-truoc-ban-di-tu-sg-den-hn-bang-gi-15"
+  },
+  {
+   "id": 16,
+   "vi": "Tôi thích xe hơi. Tôi nghĩ mọi người cũng thích xe hơi.",
+   "nnkh": "Tôi | xe hơi | thích. | Tôi | nghĩ | xe hơi | mọi người | thích.|",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-xe-hoi-toi-nghi-moi-nguoi-cung-thich-xe-hoi-16"
+  },
+  {
+   "id": 17,
+   "vi": "Tôi không có xe máy nhưng có xe đạp.",
+   "nnkh": "Tôi | xe máy | không | xe đạp | có.",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-co-xe-may-nhung-co-xe-dap-17"
+  },
+  {
+   "id": 18,
+   "vi": "Tôi biết lái xe hơi nhưng không có xe.",
+   "nnkh": "Tôi | lái | biết | nhưng | xe hơi | không |",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-biet-lai-xe-hoi-nhung-khong-co-xe-18"
+  },
+  {
+   "id": 19,
+   "vi": "Nhà của bạn có xe hơi không?",
+   "nnkh": "Nhà | của bạn | xe hơi | có | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-cua-ban-co-xe-hoi-khong-19"
+  },
+  {
+   "id": 20,
+   "vi": "Nhà của bạn có xe đạp không?",
+   "nnkh": "Nhà | của bạn | xe đạp | có | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-cua-ban-co-xe-dap-khong-20"
+  },
+  {
+   "id": 21,
+   "vi": "Nhà của bạn có bao nhiêu xe máy?",
+   "nnkh": "Nhà | của bạn | xe máy | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-cua-ban-co-bao-nhieu-xe-may-21"
+  },
+  {
+   "id": 22,
+   "vi": "Bạn thích chạy xe đạp không?",
+   "nnkh": "Bạn | chạy xe đạp | thích | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-chay-xe-dap-khong-22"
+  },
+  {
+   "id": 23,
+   "vi": "Bạn có xe máy không?",
+   "nnkh": "Bạn | xe máy | có | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-co-xe-may-khong-23"
+  },
+  {
+   "id": 24,
+   "vi": "Bạn có thích xe hơi không?",
+   "nnkh": "Bạn | xe hơi | thích | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-co-thich-xe-hoi-khong-24"
+  },
+  {
+   "id": 25,
+   "vi": "Tôi thích mèo.",
+   "nnkh": "Tôi | mèo | thích",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-meo-25"
+  },
+  {
+   "id": 26,
+   "vi": "Tôi thích con dê nhất.",
+   "nnkh": "Tôi | con dê | thích | nhất",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-con-de-nhat-26"
+  },
+  {
+   "id": 27,
+   "vi": "Bạn biết lái xe hơi không?",
+   "nnkh": "Bạn | lái xe hơi | biết | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-biet-lai-xe-hoi-khong-27"
+  },
+  {
+   "id": 28,
+   "vi": "Ai biết bơi?",
+   "nnkh": "Bơi | biết | ai | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ai-biet-boi-28"
+  },
+  {
+   "id": 29,
+   "vi": "Ai thích nhìn thác nước?",
+   "nnkh": "Thác nước | nhìn | thích | ai | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ai-thich-nhin-thac-nuoc-29"
+  },
+  {
+   "id": 30,
+   "vi": "Bạn thích bơi ở sông hay biển?",
+   "nnkh": "Bạn | thích | bơi | ở | sông | hay | ở | biển | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-boi-o-song-hay-bien-30"
+  },
+  {
+   "id": 31,
+   "vi": "Có đại dương, sông suối và ao cá.",
+   "nnkh": "Đại | dương | sông | suối | và | ao | cá | có.",
+   "url": "https://tudienngonngukyhieu.com/cau/co-dai-duong-song-suoi-va-ao-ca-31"
+  },
+  {
+   "id": 32,
+   "vi": "Đây là núi hay đồi?",
+   "nnkh": "Đây | núi | hay | đồi?",
+   "url": "https://tudienngonngukyhieu.com/cau/day-la-nui-hay-doi-32"
+  },
+  {
+   "id": 33,
+   "vi": "Nhà ai gần biển?",
+   "nnkh": "Nhà | gần | biển | ai | biểu cảm\"",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-ai-gan-bien-33"
+  },
+  {
+   "id": 34,
+   "vi": "Có rừng, cây, suối và động vật.",
+   "nnkh": "Rừng | cây | suối | và | động vật | có",
+   "url": "https://tudienngonngukyhieu.com/cau/co-rung-cay-suoi-va-dong-vat-34"
+  },
+  {
+   "id": 35,
+   "vi": "Người yêu của chị tôi xấu, dữ, cao và mập.",
+   "nnkh": "Chị | của tôi | bồ | của | xấu | dữ | cao | mập",
+   "url": "https://tudienngonngukyhieu.com/cau/nguoi-yeu-cua-chi-toi-xau-du-cao-va-map-35"
+  },
+  {
+   "id": 36,
+   "vi": "Em gái của tôi đã lập gia đình.",
+   "nnkh": "Em | gái | của tôi | lập gia đình | đã",
+   "url": "https://tudienngonngukyhieu.com/cau/em-gai-cua-toi-da-lap-gia-dinh-36"
+  },
+  {
+   "id": 37,
+   "vi": "Tôi không thích rắn.",
+   "nnkh": "Tôi | rắn | không thích",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-thich-ran-37"
+  },
+  {
+   "id": 38,
+   "vi": "Ở sông có cá, tôm, cua.",
+   "nnkh": "Cá | tôm | cua | sông | có",
+   "url": "https://tudienngonngukyhieu.com/cau/o-song-co-ca-tom-cua-38"
+  },
+  {
+   "id": 39,
+   "vi": "Trong rừng có cọp, sư tử và hươu cao cổ.",
+   "nnkh": "Cọp | sư tử | hươu cao cổ | rừng | có",
+   "url": "https://tudienngonngukyhieu.com/cau/trong-rung-co-cop-su-tu-va-huou-cao-co-39"
+  },
+  {
+   "id": 40,
+   "vi": "Ở biển có cá heo và cá mập.",
+   "nnkh": "Cá | heo | cá mập | biển | có",
+   "url": "https://tudienngonngukyhieu.com/cau/o-bien-co-ca-heo-va-ca-map-40"
+  },
+  {
+   "id": 41,
+   "vi": "Nhà tôi có nuôi chó, mèo.",
+   "nnkh": "Nhà | của tôi | mèo | chó | có",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-toi-co-nuoi-cho-meo-41"
+  },
+  {
+   "id": 42,
+   "vi": "Nhà bạn có nuôi con gì?",
+   "nnkh": "Nhà | của bạn | động vật | có | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-ban-co-nuoi-con-gi-42"
+  },
+  {
+   "id": 43,
+   "vi": "Con mèo ăn gì?",
+   "nnkh": "Mèo | ăn | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-meo-an-gi-43"
+  },
+  {
+   "id": 44,
+   "vi": "Con mèo ăn cá.",
+   "nnkh": "Mèo | ăn | cá.",
+   "url": "https://tudienngonngukyhieu.com/cau/con-meo-an-ca-44"
+  },
+  {
+   "id": 45,
+   "vi": "Con gà ăn thóc.",
+   "nnkh": "Con gà | ăn | thóc",
+   "url": "https://tudienngonngukyhieu.com/cau/con-ga-an-thoc-45"
+  },
+  {
+   "id": 46,
+   "vi": "Con gà ăn gì?",
+   "nnkh": "Con gà | ăn | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-ga-an-gi-46"
+  },
+  {
+   "id": 47,
+   "vi": "Con vật gì sống ở sông?",
+   "nnkh": "Sống | ở | sông | động vật | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-vat-gi-song-o-song-47"
+  },
+  {
+   "id": 48,
+   "vi": "Con vật gì sống ở rừng?",
+   "nnkh": "Rừng | động vật | có | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-vat-gi-song-o-rung-48"
+  },
+  {
+   "id": 49,
+   "vi": "Con vật gì sống dưới biển?",
+   "nnkh": "Sống | ở | biển | động vật | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-vat-gi-song-duoi-bien-49"
+  },
+  {
+   "id": 50,
+   "vi": "Con gì biết bay?",
+   "nnkh": "Động vật | bay | biết | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/con-gi-biet-bay-50"
+  },
+  {
+   "id": 51,
+   "vi": "Bạn thích nhất con vật gì?",
+   "nnkh": "Bạn | động vật | thích | nhất | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-nhat-con-vat-gi-51"
+  },
+  {
+   "id": 52,
+   "vi": "Bạn thích con vật gì?",
+   "nnkh": "Bạn | động vật | thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-con-vat-gi-52"
+  },
+  {
+   "id": 53,
+   "vi": "Bạn không thích con vật gì?",
+   "nnkh": "Bạn | động vật | không thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-khong-thich-con-vat-gi-53"
+  },
+  {
+   "id": 54,
+   "vi": "Trường của tôi có 3 tầng.",
+   "nnkh": "Trường | của tôi | tầng | 3",
+   "url": "https://tudienngonngukyhieu.com/cau/truong-cua-toi-co-3-tang-54"
+  },
+  {
+   "id": 56,
+   "vi": "Trường của tôi có 1 hiệu trưởng, 2 hiệu phó, 20 giáo viên và 200 học sinh.",
+   "nnkh": "Trường | của tôi | hiệu trưởng | 1 | hiệu phó | 2 | giáo viên | 20 | học sinh | 200",
+   "url": "https://tudienngonngukyhieu.com/cau/truong-cua-toi-co-1-hieu-truong-2-hieu-pho-20-giao-vien-va-200-hoc-sinh-56"
+  },
+  {
+   "id": 57,
+   "vi": "Tôi thích môn Hóa.",
+   "nnkh": "Tôi | môn | Hóa | thích",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-mon-hoa-57"
+  },
+  {
+   "id": 58,
+   "vi": "Tôi không có bút chì.",
+   "nnkh": "Tôi | bút chì | không",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-co-but-chi-58"
+  },
+  {
+   "id": 59,
+   "vi": "Tôi học lớp 12",
+   "nnkh": "Tôi | học | lớp | 12",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-hoc-lop-12-59"
+  },
+  {
+   "id": 60,
+   "vi": "Tôi học 5 môn: Toán, Văn, Lý, Hóa, Sinh",
+   "nnkh": "Tôi | học | môn | 5: Toán | Văn | Lý | Hóa | Sinh",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-hoc-5-mon-toan-van-ly-hoa-sinh-60"
+  },
+  {
+   "id": 61,
+   "vi": "Tôi học 4 môn.",
+   "nnkh": "Tôi | học | môn | 4",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-hoc-4-mon-61"
+  },
+  {
+   "id": 62,
+   "vi": "Tòa nhà cao, to.",
+   "nnkh": "Tòa nhà | cao | to",
+   "url": "https://tudienngonngukyhieu.com/cau/toa-nha-cao-to-62"
+  },
+  {
+   "id": 63,
+   "vi": "Ngày mai thứ 3 ngày 23 tháng 7 năm 2013",
+   "nnkh": "Ngày mai | thứ 3 | ngày | 23 | tháng | 7 | năm | 2013",
+   "url": "https://tudienngonngukyhieu.com/cau/ngay-mai-thu-3-ngay-23-thang-7-nam-2013-63"
+  },
+  {
+   "id": 64,
+   "vi": "1 tháng có 30 hoặc 31 ngày.",
+   "nnkh": "1 | tháng | ngày | 30 | hoặc | 31",
+   "url": "https://tudienngonngukyhieu.com/cau/1-thang-co-30-hoac-31-ngay-64"
+  },
+  {
+   "id": 65,
+   "vi": "1 tuần có 7 ngày.",
+   "nnkh": "1 | tuần | ngày | 7",
+   "url": "https://tudienngonngukyhieu.com/cau/1-tuan-co-7-ngay-65"
+  },
+  {
+   "id": 66,
+   "vi": "1 năm có 12 tháng.",
+   "nnkh": "1 | năm | 12 | tháng",
+   "url": "https://tudienngonngukyhieu.com/cau/1-nam-co-12-thang-66"
+  },
+  {
+   "id": 67,
+   "vi": "Lớp của tôi có 50 hs: 1 lớp trưởng và 2 lớp phó.",
+   "nnkh": "Lớp | của tôi | học sinh | 50 | lớp trưởng | 1 | lớp phó | 2",
+   "url": "https://tudienngonngukyhieu.com/cau/lop-cua-toi-co-50-hs-1-lop-truong-va-2-lop-pho-67"
+  },
+  {
+   "id": 68,
+   "vi": "Hôm qua chủ nhật ngày 21 tháng 7 năm 2013.",
+   "nnkh": "Hôm qua | chủ nhật | ngày | 21 | tháng | 7 | năm | 2013",
+   "url": "https://tudienngonngukyhieu.com/cau/hom-qua-chu-nhat-ngay-21-thang-7-nam-2013-68"
+  },
+  {
+   "id": 69,
+   "vi": "Hôm nay thứ 2 ngày 22 tháng 7 năm 2013.",
+   "nnkh": "Hôm nay | thứ 2 | ngày | 22 | tháng 7 | năm | 2013",
+   "url": "https://tudienngonngukyhieu.com/cau/hom-nay-thu-2-ngay-22-thang-7-nam-2013-69"
+  },
+  {
+   "id": 70,
+   "vi": "Hiệu trưởng trường tôi 50 tuổi, hiền, tốt.",
+   "nnkh": "Hiệu trưởng | của tôi | nữ | tuổi | 50 | hiền | tốt",
+   "url": "https://tudienngonngukyhieu.com/cau/hieu-truong-truong-toi-50-tuoi-hien-tot-70"
+  },
+  {
+   "id": 71,
+   "vi": "1 năm có mấy tháng?",
+   "nnkh": "1 | năm | tháng | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-nam-co-may-thang-71"
+  },
+  {
+   "id": 72,
+   "vi": "1 năm có 12 tháng",
+   "nnkh": "1 | năm | tháng | 12",
+   "url": "https://tudienngonngukyhieu.com/cau/1-nam-co-12-thang-72"
+  },
+  {
+   "id": 73,
+   "vi": "1 tháng có mấy tuần?",
+   "nnkh": "1 | tháng | tuần | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-thang-co-may-tuan-73"
+  },
+  {
+   "id": 74,
+   "vi": "1 giờ có bao nhiêu phút?",
+   "nnkh": "1 | giờ | phút | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-gio-co-bao-nhieu-phut-74"
+  },
+  {
+   "id": 75,
+   "vi": "1 tháng có bao nhiêu ngày?",
+   "nnkh": "1 | tháng | ngày | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-thang-co-bao-nhieu-ngay-75"
+  },
+  {
+   "id": 76,
+   "vi": "1 tuần có mấy ngày?",
+   "nnkh": "1 | tuần | ngày | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-tuan-co-may-ngay-76"
+  },
+  {
+   "id": 77,
+   "vi": "1 ngày có bao nhiêu giờ?",
+   "nnkh": "1 | ngày | giờ | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-ngay-co-bao-nhieu-gio-77"
+  },
+  {
+   "id": 78,
+   "vi": "1 phút có bao nhiêu giây?",
+   "nnkh": "1 | phút | giây | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/1-phut-co-bao-nhieu-giay-78"
+  },
+  {
+   "id": 79,
+   "vi": "Người ngoài kia là lớp trưởng",
+   "nnkh": "Ngoài kia | lớp trưởng",
+   "url": "https://tudienngonngukyhieu.com/cau/nguoi-ngoai-kia-la-lop-truong-79"
+  },
+  {
+   "id": 80,
+   "vi": "Bây giờ là mấy giờ?",
+   "nnkh": "Bây giờ | giờ | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/bay-gio-la-may-gio-80"
+  },
+  {
+   "id": 81,
+   "vi": "Bây giờ là 7 giờ.",
+   "nnkh": "Bây giờ | 7 | giờ",
+   "url": "https://tudienngonngukyhieu.com/cau/bay-gio-la-7-gio-81"
+  },
+  {
+   "id": 82,
+   "vi": "Bạn thích học môn học nào nhất?",
+   "nnkh": "Bạn | học | môn | thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-hoc-mon-hoc-nao-nhat-82"
+  },
+  {
+   "id": 83,
+   "vi": "Bạn học lớp mấy?",
+   "nnkh": "Bạn | học | lớp | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-hoc-lop-may-83"
+  },
+  {
+   "id": 84,
+   "vi": "Bạn học mấy môn?",
+   "nnkh": "Bạn | học | môn | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-hoc-may-mon-84"
+  },
+  {
+   "id": 85,
+   "vi": "Bạn có bút chì không?",
+   "nnkh": "Bạn | bút chì | có | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-co-but-chi-khong-85"
+  },
+  {
+   "id": 87,
+   "vi": "Ai là lớp trưởng?",
+   "nnkh": "Lớp trưởng | ai",
+   "url": "https://tudienngonngukyhieu.com/cau/ai-la-lop-truong-87"
+  },
+  {
+   "id": 89,
+   "vi": "Ăn xoài như thế nào?",
+   "nnkh": "Xoài | ăn | như thế nào | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/an-xoai-nhu-the-nao-89"
+  },
+  {
+   "id": 90,
+   "vi": "Tôi thích dâu, sầu riêng.",
+   "nnkh": "Tôi | dâu | sầu riêng | thích",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-dau-sau-rieng-90"
+  },
+  {
+   "id": 91,
+   "vi": "Tôi không thích sầu riêng vì nó hôi.",
+   "nnkh": "Tôi | sầu riêng | không thích | vì | nó | hôi | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-thich-sau-rieng-vi-no-hoi-91"
+  },
+  {
+   "id": 92,
+   "vi": "Ăn nho như thế nào?",
+   "nnkh": "Nho | ăn | như thế nào | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/an-nho-nhu-the-nao-92"
+  },
+  {
+   "id": 93,
+   "vi": "Nho có chua không?",
+   "nnkh": "Nho | chua | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nho-co-chua-khong-93"
+  },
+  {
+   "id": 94,
+   "vi": "Mít thì ngọt.",
+   "nnkh": "Mít | ngọt",
+   "url": "https://tudienngonngukyhieu.com/cau/mit-thi-ngot-94"
+  },
+  {
+   "id": 95,
+   "vi": "Dưa hấu có vỏ xanh lá, ruột đỏ, hột nhiều.",
+   "nnkh": "Dưa hấu | vỏ | màu xanh lá cây | bên trong | màu đỏ | hột | nhiều",
+   "url": "https://tudienngonngukyhieu.com/cau/dua-hau-co-vo-xanh-la-ruot-do-hot-nhieu-95"
+  },
+  {
+   "id": 97,
+   "vi": "Ăn cam như thế nào?",
+   "nnkh": "Cam | ăn | như thế nào | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/an-cam-nhu-the-nao-97"
+  },
+  {
+   "id": 98,
+   "vi": "Bạn thích trái cây gì?",
+   "nnkh": "Bạn | trái cây | thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-trai-cay-gi-98"
+  },
+  {
+   "id": 99,
+   "vi": "Bạn thích sầu riêng không?",
+   "nnkh": "Bạn | sầu riêng | thích | biểu cảm|",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-sau-rieng-khong-99"
+  },
+  {
+   "id": 100,
+   "vi": "Tôi thích nhất màu trắng.",
+   "nnkh": "Tôi | màu trắng | thích | nhất",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-thich-nhat-mau-trang-100"
+  },
+  {
+   "id": 101,
+   "vi": "Tôi không thích màu cam, hồng.",
+   "nnkh": "Tôi | màu cam | màu hồng | không thích | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-thich-mau-cam-hong-101"
+  },
+  {
+   "id": 102,
+   "vi": "Tôi không thích màu tím đậm.",
+   "nnkh": "Tôi | màu tím | đậm | không thích | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-khong-thich-mau-tim-dam-102"
+  },
+  {
+   "id": 103,
+   "vi": "Tôi có 10 cây bút chì màu vàng.",
+   "nnkh": "Tôi | bút chì | màu vàng | 10 | có",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-co-10-cay-but-chi-mau-vang-103"
+  },
+  {
+   "id": 104,
+   "vi": "Tôi có 1 chiếc áo đỏ nhạt.",
+   "nnkh": "Tôi | áo | đỏ | nhạt | 1 | có",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-co-1-chiec-ao-do-nhat-104"
+  },
+  {
+   "id": 105,
+   "vi": "Cái này có mấy màu?",
+   "nnkh": "Cái này | màu | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/cai-nay-co-may-mau-105"
+  },
+  {
+   "id": 106,
+   "vi": "Bạn thích màu gì?",
+   "nnkh": "Bạn | màu | thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-mau-gi-106"
+  },
+  {
+   "id": 107,
+   "vi": "Bạn thích nhất màu gì?",
+   "nnkh": "Bạn | màu | thích | nhất | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-thich-nhat-mau-gi-107"
+  },
+  {
+   "id": 108,
+   "vi": "Bạn không thích màu gì?",
+   "nnkh": "Bạn | màu | không thích | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-khong-thich-mau-gi-108"
+  },
+  {
+   "id": 109,
+   "vi": "Áo của tôi có 3 màu: đỏ, đen, trắng.",
+   "nnkh": "Áo | của tôi | màu | 3 | đỏ | đen | trắng",
+   "url": "https://tudienngonngukyhieu.com/cau/ao-cua-toi-co-3-mau-do-den-trang-109"
+  },
+  {
+   "id": 110,
+   "vi": "Áo của bạn có mấy màu?",
+   "nnkh": "Áo | của bạn | màu | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ao-cua-ban-co-may-mau-110"
+  },
+  {
+   "id": 111,
+   "vi": "Áo của ai có nhiều màu nhất?",
+   "nnkh": "Áo | màu | nhiều | nhất | ai | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ao-cua-ai-co-nhieu-mau-nhat-111"
+  },
+  {
+   "id": 112,
+   "vi": "Ai mặc áo đỏ?",
+   "nnkh": "Áo | đỏ | ai",
+   "url": "https://tudienngonngukyhieu.com/cau/ai-mac-ao-do-112"
+  },
+  {
+   "id": 113,
+   "vi": "Trong nhà, bạn thương ai nhất?",
+   "nnkh": "Trong | gia đình | bạn | thương | nhất | ai | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/trong-nha-ban-thuong-ai-nhat-113"
+  },
+  {
+   "id": 114,
+   "vi": "Ông ngoại bạn khỏe không?",
+   "nnkh": "Ông | ngoại | của bạn | khỏe | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ong-ngoai-ban-khoe-khong-114"
+  },
+  {
+   "id": 115,
+   "vi": "Mẹ tôi 50 tuổi, đẹp và hiền.",
+   "nnkh": "Mẹ | của tôi | tuổi | 50 | đẹp | hiền",
+   "url": "https://tudienngonngukyhieu.com/cau/me-toi-50-tuoi-dep-va-hien-115"
+  },
+  {
+   "id": 117,
+   "vi": "Gia đình tôi có 3 người.",
+   "nnkh": "Gia đình | của tôi | người | 3",
+   "url": "https://tudienngonngukyhieu.com/cau/gia-dinh-toi-co-3-nguoi-117"
+  },
+  {
+   "id": 118,
+   "vi": "Gia đình tôi có 3 người: ba, mẹ và tôi.",
+   "nnkh": "Gia đình | của tôi | người | 3 | ba | mẹ | tôi",
+   "url": "https://tudienngonngukyhieu.com/cau/gia-dinh-toi-co-3-nguoi-ba-me-va-toi-118"
+  },
+  {
+   "id": 119,
+   "vi": "Nhà bạn có mấy người?",
+   "nnkh": "Gia đình | của bạn | người | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/nha-ban-co-may-nguoi-119"
+  },
+  {
+   "id": 120,
+   "vi": "Chú của tôi 50 tuổi, thấp.",
+   "nnkh": "Chú | của tôi | tuổi | 50 | thấp",
+   "url": "https://tudienngonngukyhieu.com/cau/chu-cua-toi-50-tuoi-thap-120"
+  },
+  {
+   "id": 121,
+   "vi": "Chị của bạn đẹp không?",
+   "nnkh": "Chị | của bạn | đẹp | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/chi-cua-ban-dep-khong-121"
+  },
+  {
+   "id": 122,
+   "vi": "Bồ của tôi vừa người.",
+   "nnkh": "Bồ | của tôi | mập | vừa vừa | cao | vừa vừa",
+   "url": "https://tudienngonngukyhieu.com/cau/bo-cua-toi-vua-nguoi-122"
+  },
+  {
+   "id": 123,
+   "vi": "Bé trai tên An 5 tuổi và lớn chừng này.",
+   "nnkh": "Bé An | con trai | tuổi | 5 | lớn tới đây|",
+   "url": "https://tudienngonngukyhieu.com/cau/be-trai-ten-an-5-tuoi-va-lon-chung-nay-123"
+  },
+  {
+   "id": 124,
+   "vi": "Bà nội của tôi già rồi.",
+   "nnkh": "Bà nội | của tôi | già | rồi",
+   "url": "https://tudienngonngukyhieu.com/cau/ba-noi-cua-toi-gia-roi-124"
+  },
+  {
+   "id": 125,
+   "vi": "Ba của tôi tốt bụng.",
+   "nnkh": "Ba | của tôi | bụng | tốt",
+   "url": "https://tudienngonngukyhieu.com/cau/ba-cua-toi-tot-bung-125"
+  },
+  {
+   "id": 126,
+   "vi": "Bạn của bạn bao nhiêu tuổi?",
+   "nnkh": "Ba | của bạn | tuổi | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-cua-ban-bao-nhieu-tuoi-126"
+  },
+  {
+   "id": 127,
+   "vi": "Anh của bạn có cao không?",
+   "nnkh": "Anh | của bạn | cao ?| biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/anh-cua-ban-co-cao-khong-127"
+  },
+  {
+   "id": 128,
+   "vi": "Tôi 19 tuổi.",
+   "nnkh": "Tôi | tuổi | 19",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-19-tuoi-128"
+  },
+  {
+   "id": 130,
+   "vi": "Tôi tên là Hiếu.",
+   "nnkh": "Tôi | tên | Hiếu",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-ten-la-hieu-130"
+  },
+  {
+   "id": 131,
+   "vi": "Tôi sinh năm 1994.",
+   "nnkh": "Tôi | sinh | năm | 1994",
+   "url": "https://tudienngonngukyhieu.com/cau/toi-sinh-nam-1994-131"
+  },
+  {
+   "id": 132,
+   "vi": "Tên ký hiệu của bạn là gì?",
+   "nnkh": "Tên | ký hiệu | của bạn | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ten-ky-hieu-cua-ban-la-gi-132"
+  },
+  {
+   "id": 133,
+   "vi": "Tên ký hiệu của bạn là gì?",
+   "nnkh": "Bạn | tên | ký hiệu | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ten-ky-hieu-cua-ban-la-gi-133"
+  },
+  {
+   "id": 134,
+   "vi": "Bạn tên gì?",
+   "nnkh": "Bạn | tên | gì | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-ten-gi-134"
+  },
+  {
+   "id": 135,
+   "vi": "Bạn sinh năm bao nhiêu?",
+   "nnkh": "Bạn | sinh | năm | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-sinh-nam-bao-nhieu-135"
+  },
+  {
+   "id": 137,
+   "vi": "Bạn bao nhiêu tuổi?",
+   "nnkh": "Bạn | tuổi | mấy | biểu cảm",
+   "url": "https://tudienngonngukyhieu.com/cau/ban-bao-nhieu-tuoi-137"
+  }
+ ]
+}

@@ -1,36 +1,155 @@
-DEAF CONNECT DEMO - HƯỚNG DẪN NHANH
+DEAF CONNECT DEMO (giao diện Ear Connex) - HƯỚNG DẪN SỬ DỤNG
 
 Bản thử nghiệm, chưa thẩm định. Không dùng cho cấp cứu hay khám chữa bệnh.
 
-MỞ CHƯƠNG TRÌNH
-1. Mở DeafConnectDemo.exe. Nếu Windows báo "Windows protected your PC":
-   chọn "More info" -> "Run anyway".
-2. Cửa sổ đen hỏi cách chạy, nhập số rồi Enter:
-   1 = Hội thoại trên máy này (webcam máy này)
-   2 = Phiên khám trên một máy: mở cửa sổ Bác sĩ và cửa sổ Bệnh nhân
-   3 = Phiên khám với máy tính bảng qua WiFi (máy này là Bác sĩ)
-3. Chờ 10-30 giây, trình duyệt tự mở. Cho phép dùng camera khi được hỏi.
-4. Đóng cửa sổ đen để tắt chương trình.
+======================================================================
+A. CHUẨN BỊ
+======================================================================
+- Laptop Windows 10/11 64-bit, có webcam, có Chrome hoặc Edge.
+- Không cần Internet và không cần cài thêm gì.
+- Cách 3 cần thêm một máy tính bảng hoặc điện thoại có camera, nối cùng WiFi
+  với laptop.
+- Chọn nơi đủ sáng, nền phía sau gọn, không có đèn chiếu thẳng vào camera.
 
-PHIÊN KHÁM
-- Bác sĩ bấm mở phiên, màn hình hiện mã 4 số; bên Bệnh nhân nhập mã đó.
-- Cách 3: máy tính bảng phải cùng WiFi, mở địa chỉ https://... hiện trong cửa sổ
-  đen. Trình duyệt báo chứng chỉ chưa tin cậy: chọn Nâng cao -> Tiếp tục.
-  Nếu Windows hỏi tường lửa: cho phép mạng Riêng tư (Private).
+======================================================================
+B. MỞ VÀ TẮT CHƯƠNG TRÌNH
+======================================================================
+1. Mở DeafConnectDemo.exe.
+   Nếu Windows báo "Windows protected your PC", chọn "More info" -> "Run anyway".
+   Windows báo vậy vì exe chưa có chữ ký số.
+2. Cửa sổ đen hỏi cách chạy. Nhập 1, 2 hoặc 3 rồi nhấn Enter.
+   Nhấn Enter mà không nhập gì thì chương trình chạy cách 1.
+3. Chờ 10-30 giây đến khi cửa sổ đen báo "đã sẵn sàng", trình duyệt sẽ tự mở.
+   Khi trình duyệt hỏi quyền dùng camera hoặc micro, chọn Cho phép.
+4. Muốn tắt chương trình thì đóng cửa sổ đen.
+   Trong lúc dùng, không được đóng cửa sổ đen vì đó chính là máy chủ.
 
-KÝ HIỆU
-Đứng cách camera khoảng 1-1,5 m, thấy cả hai tay và vai, ký từng từ rồi để tay yên.
+Trong cửa sổ đen có các dòng "Mở: http://127.0.0.1:...". Nếu lỡ đóng trình
+duyệt, chép địa chỉ ở dòng đó vào trình duyệt để mở lại.
 
-BẢN DEMO CÓ ĐỦ CHỨC NĂNG NHƯNG DỮ LIỆU BỊ CẮT BỚT
-- Nhận diện ký hiệu: 5 từ (Tôi, Cấp cứu, Bác sĩ, Đau bụng, Tiêu chảy).
-  Ký hiệu khác không hiện thành chữ.
-- Chữ -> Ký hiệu (avatar): 5 ký hiệu trên.
-- Mô tả triệu chứng: vùng Đầu, Bụng, Toàn thân, Chưa rõ vị trí.
+======================================================================
+C. BA CÁCH CHẠY
+======================================================================
+  Cách | Dùng khi                            | Trình duyệt mở ra         | WiFi
+  -----+-------------------------------------+---------------------------+------
+   1   | Một người dùng trên laptop          | Trang Hội thoại           | Không
+   2   | Trình bày phiên khám chỉ bằng 1 máy | Cửa sổ Bác sĩ + Bệnh nhân | Không
+   3   | Bác sĩ ở laptop, bệnh nhân ở máy    | Cửa sổ Bác sĩ             | Có
+       | tính bảng hoặc điện thoại           |                           |
+
+Nếu chưa biết chọn cách nào, hãy chọn cách 2. Cách này chạy ổn định nhất mà
+vẫn trình bày đủ ý tưởng bác sĩ - bệnh nhân.
+
+----------------------------------------------------------------------
+CÁCH 1 - HỘI THOẠI TRÊN MÁY NÀY
+----------------------------------------------------------------------
+Trang chủ có các nút sau:
+- Bắt đầu hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
+    Chốt               chốt câu từ các ký hiệu đã nhận
+    Dùng câu này       xác nhận câu, máy đọc câu thành tiếng
+    Sửa câu            sửa chữ trước khi dùng
+    Bỏ ký hiệu cuối    xóa ký hiệu vừa bị nhận sai
+    Bỏ kết quả         bỏ cả câu
+    Phát               đọc lại câu
+    Đối diện           hiện câu cho người đối diện xem
+  Ngoài ký hiệu, có thể gõ chữ, hoặc bấm Mic để máy nghe tiếng Việt và hiện chữ.
+- Câu nhanh: chọn câu soạn sẵn theo bối cảnh Đời sống hoặc Bệnh viện, hoặc
+  thêm câu của riêng mình.
+- Lịch sử: xem lại các câu đã dùng.
+- Mô tả triệu chứng: chạm vào một vùng cơ thể rồi chọn thẻ triệu chứng.
+- Chữ -> Ký hiệu: gõ chữ hoặc chọn câu mẫu, avatar sẽ ký câu đó.
+  Có nút Ký chậm, Tạm dừng và có thể đổi góc nhìn.
+
+----------------------------------------------------------------------
+CÁCH 2 - PHIÊN KHÁM TRÊN MỘT MÁY
+----------------------------------------------------------------------
+Trình duyệt mở 2 cửa sổ. Kéo hai cửa sổ ra đặt cạnh nhau trên màn hình.
+1. Ở cửa sổ BÁC SĨ, bấm "Mở phiên khám". Màn hình hiện "Mã ghép đôi" gồm 4 số.
+2. Ở cửa sổ BỆNH NHÂN, nhập 4 số đó. Cửa sổ Bác sĩ báo bệnh nhân đã vào phiên.
+3. Bệnh nhân ký hiệu trước webcam. Câu vừa ký hiện ở mục "Câu bạn vừa ký",
+   bệnh nhân bấm Đúng, Sửa hoặc Bỏ. Bệnh nhân cũng có thể chọn thẻ triệu chứng
+   hoặc câu nhanh.
+4. Bác sĩ đọc câu ở mục "Diễn biến". Để trả lời, bác sĩ gõ vào ô "Nói với
+   bệnh nhân" rồi bấm Gửi (hoặc Ctrl+Enter), hoặc bấm Mic để nói, hoặc chọn
+   một câu trong "Câu khám nhanh".
+5. Bên Bệnh nhân hiện chữ câu của bác sĩ và avatar ký câu đó. Bệnh nhân bấm
+   Đã hiểu, Chưa hiểu hoặc Ký lại.
+6. Khi khám xong, bác sĩ bấm "Kết thúc phiên".
+
+----------------------------------------------------------------------
+CÁCH 3 - PHIÊN KHÁM VỚI MÁY TÍNH BẢNG/ĐIỆN THOẠI QUA WIFI
+----------------------------------------------------------------------
+Laptop là máy Bác sĩ. Máy tính bảng hoặc điện thoại là máy Bệnh nhân và dùng
+camera của chính máy đó.
+1. Nối laptop và máy tính bảng vào CÙNG MỘT mạng WiFi.
+2. Mở exe, chọn 3. Nếu Windows hỏi về tường lửa, cho phép mạng Riêng tư
+   (Private).
+3. Trình duyệt trên laptop tự mở cửa sổ Bác sĩ.
+4. Cửa sổ đen in ra dòng:
+     Máy tính bảng (cùng WiFi) mở: https://192.168.x.x:8443/patient/
+   Địa chỉ IP có thể đổi giữa các lần chạy, nên lần nào cũng phải xem lại.
+5. Trên máy tính bảng, mở Chrome rồi gõ đúng địa chỉ đó, gõ cả "https://".
+   Khi trình duyệt báo kết nối không riêng tư, chọn Nâng cao -> Tiếp tục.
+   Chứng chỉ do chương trình tự tạo trên laptop nên trình duyệt chưa tin cậy,
+   đây không phải lỗi.
+6. Cho phép camera trên máy tính bảng. Sau đó làm như cách 2: bác sĩ mở phiên,
+   bệnh nhân nhập mã 4 số.
+Lưu ý:
+- Trang Bệnh nhân được làm cho máy tính bảng để dọc. Điện thoại vẫn dùng được
+  nhưng màn hình chật hơn.
+- WiFi công cộng (trường học, hội trường) thường chặn các máy kết nối với nhau.
+  Dùng WiFi riêng hoặc phát WiFi từ điện thoại thì chắc hơn. Nếu vẫn không vào
+  được, chuyển sang cách 2.
+
+======================================================================
+D. KÝ HIỆU THẾ NÀO ĐỂ MÁY NHẬN ĐÚNG
+======================================================================
+- Đứng hoặc ngồi cách camera khoảng 1-1,5 m, sao cho camera thấy đầu, vai và
+  cả hai tay.
+- Ký rõ từng từ. Xong một từ thì hạ tay hoặc giữ tay yên một nhịp rồi mới ký
+  từ tiếp theo.
+- Máy nhận sai thì bấm "Bỏ ký hiệu cuối" rồi ký lại.
+
+Bản Demo nhận được 5 ký hiệu:
+    Tôi - Cấp cứu - Bác sĩ - Đau bụng - Tiêu chảy
+Ký hiệu nằm ngoài 5 từ này sẽ không hiện thành chữ. Bản Demo cố ý xử lý như vậy,
+không phải lỗi.
+Câu mẫu nên dùng:  "Tôi đau bụng", "Tôi tiêu chảy", "Tôi cần bác sĩ", "Cấp cứu".
+
+======================================================================
+E. BẢN DEMO CÓ ĐỦ CHỨC NĂNG, CHỈ ÍT DỮ LIỆU HƠN
+======================================================================
+- Nhận diện ký hiệu: 5 từ như trên.
+- Chữ -> Ký hiệu (avatar): ký được 5 từ trên.
+- Mô tả triệu chứng: vùng Đầu, Bụng, Toàn thân và Chưa rõ vị trí. Chạm vào
+  vùng khác thì màn hình báo bản Demo chỉ có vùng Đầu và Bụng.
 - Câu khám của bác sĩ: 23 câu (tiếp nhận, tiêu hóa, sau khi khám).
 - Câu nhanh: bối cảnh Đời sống và Bệnh viện.
-- Nhập chữ, Mic (nghe tiếng Việt), đọc câu, Lịch sử: có.
-- Không dùng Internet, không dùng AI trực tuyến.
+- Nhập chữ, Mic (nghe tiếng Việt), đọc câu thành tiếng, Lịch sử và phiên khám
+  đều dùng được.
+- Chạy hoàn toàn không cần Internet và không dùng AI trực tuyến.
 
-Cấu hình, nhật ký, chứng chỉ nằm ở %LOCALAPPDATA%\DeafConnectDemo
-(xóa thư mục này để làm sạch).
-Yêu cầu: Windows 10/11 64-bit, webcam, Chrome hoặc Edge.
+======================================================================
+F. KHI GẶP SỰ CỐ
+======================================================================
+- Trình duyệt không tự mở: chép địa chỉ ở dòng "Mở: ..." trong cửa sổ đen vào
+  Chrome hoặc Edge.
+- Không thấy hình camera: bấm biểu tượng bên trái thanh địa chỉ, chọn
+  Camera -> Cho phép, rồi tải lại trang. Tắt các ứng dụng khác đang dùng webcam
+  (Zoom, Meet, Camera).
+- Không nghe thấy tiếng: kiểm tra loa của Windows. Ở cửa sổ Bác sĩ, xem nút
+  "Âm thanh" đang Bật hay Tắt.
+- Mic không nghe được: cho phép Micro trong trình duyệt và kiểm tra micro trong
+  cài đặt Windows.
+- Nhập sai mã nhiều lần: chờ 30 giây, màn hình bác sĩ sẽ hiện mã mới.
+- Muốn đổi sang máy tính bảng khác: ở cửa sổ Bác sĩ, bấm "Đổi máy tính bảng".
+- Cửa sổ đen báo lỗi và dừng: chụp lại màn hình lỗi, nhấn Enter để đóng, rồi
+  mở lại exe.
+- Máy chạy chậm: đóng bớt các chương trình khác và cắm sạc cho laptop.
+
+======================================================================
+G. DỮ LIỆU LƯU TRÊN MÁY
+======================================================================
+Cấu hình, nhật ký và chứng chỉ HTTPS được lưu ở:
+    %LOCALAPPDATA%\DeafConnectDemo
+Xóa thư mục này để làm sạch máy. Lần mở sau chương trình sẽ tự tạo lại.

@@ -18,3 +18,5 @@ docs/evidence/**/.chrome-*/
 server/models/piper/
 # Nhận lời nói offline (34 MB, giấy phép CC BY-NC-ND 4.0): tải bằng python -m server.tools.setup_voice
 server/models/zipformer-vi-30M-int8/
+# Model cứu tay cho --low-light (62 MB): nguồn và SHA256 trong server/recognition/hand_rescue.py
+server/models/hand_rescue/
