@@ -60,6 +60,11 @@ Cách chạy (hỏi khi mở): 1 hội thoại trên máy này; 2 phiên khám m
 - Còn sai trong bản mới: Sổ mũi (che tay) và Ho (ngược sáng) của S09/S08 ra Khó thở. Giúp đỡ của S04 khi ngược sáng: bản trước ra, bản mới không ra.
 - S11 thật: NOT_RUN.
 
+### Bản 29-12 00:42 (vá bảo mật)
+- 298.500.096 byte, sha256 09bfb339…. Thay bản 29-12 00:25 (0d8a4bf3…).
+- Sắp thứ tự NNKH bằng Gemini: tối đa 20 lượt/phút mỗi địa chỉ, 2 lượt cùng lúc; vượt thì dùng quy tắc. Máy tính bảng: phòng đóng trong lúc đang giải mã âm thanh thì câu cũ không phát.
+- Kiểm: 503 test Python (1 bỏ qua), 9 bộ test JS; exe chạy, không có `.env`, 3 câu thử sắp theo quy tắc đúng. Gemini thật chưa chạy lại qua exe này.
+
 ### Bản 29-12 00:25 (DCV-106)
 - 298.607.616 byte, sha256 0d8a4bf3…. Thay bản 28-12 18:59 (5f22918c…).
 - Đồng bộ mọi chỗ gọi Gemini: một khối ngữ pháp NNKH chung (`server/language/vsl_prompt.py`) cho người ký (assist, strict) và câu bác sĩ/cán bộ; màn Chữ → Ký hiệu (`/v1/signs/gloss`) sắp thứ tự NNKH như trang bác sĩ. Kiểm tra mới: "bác sĩ" không được ký thì loại câu AI; chủ ngữ phải đứng trước động từ.

@@ -330,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         text = self._page_text(signs.MAX_TEXT)
         result = signs.parse(text)
         if result.get("status") == "ok" and self.server.vsl_order is not None:
-            found = self.server.vsl_order.order(text, result)
+            found = self.server.vsl_order.order(text, result, client=self.client_address[0])
             if found:
                 result = dict(result, signs=found["signs"], order_source=found["source"])
         self._json(200, result, cache=False)
@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(text, str) or not 0 < len(text.strip()) <= signs.MAX_TEXT:
                     raise ApiError(400, "invalid_text")
                 gloss = signs.coverage(text)
-                found = self.server.vsl_order.order(text, gloss) if self.server.vsl_order else None
+                found = self.server.vsl_order.order(text, gloss, client=self.client_address[0]) if self.server.vsl_order else None
                 return self._json(200, dict(found, available=True) if found else
                                   {"available": False, "signs": gloss["signs"]}, cache=False)
         except RoomError as exc:

@@ -192,5 +192,44 @@ class OrderHttpTest(unittest.TestCase):
         self.assertEqual(len(data["signs"]), 4)
 
 
+
+class GeminiLimitTest(unittest.TestCase):
+    """Rà soát bảo mật 29-12: hai đường gọi mở cho mạng riêng, nên giới hạn lượt hỏi Gemini theo địa chỉ và số lần gọi cùng lúc."""
+
+    def test_per_address_limit_falls_back_to_rules_without_calling_gemini(self):
+        from unittest import mock
+        from server.language import vsl_order as module
+        calls = []
+
+        def post(body, key):
+            calls.append(1)
+            return 200, reply([1, 0])
+        orderer = VslOrderer("k", "m", EXAMPLES, post=post)
+        texts = ["Gọi điện cho bác sĩ.", "Gọi điện cho bác sĩ!", "Gọi điện cho bác sĩ;"]
+        with mock.patch.object(module, "CALLS_PER_MINUTE", 2):
+            sources = [orderer.order(t, signs.coverage(t), client="10.0.0.5")["source"] for t in texts]
+            other = orderer.order(texts[2], signs.coverage(texts[2]), client="10.0.0.6")["source"]
+        self.assertEqual(sources, ["gemini", "gemini", "rules"])
+        self.assertEqual(other, "gemini", "địa chỉ khác vẫn còn lượt")
+        self.assertEqual(len(calls), 3)
+
+    def test_busy_slots_fall_back_to_rules(self):
+        orderer = VslOrderer("k", "m", EXAMPLES, post=lambda b, k: self.fail("no call while slots are busy"))
+        for _ in range(2):
+            orderer._slots.acquire()
+        text = "Gọi điện cho bác sĩ."
+        self.assertEqual(orderer.order(text, signs.coverage(text), client="10.0.0.5")["source"], "rules")
+
+    def test_cache_ignores_spacing_and_case(self):
+        calls = []
+
+        def post(body, key):
+            calls.append(1)
+            return 200, reply([1, 0])
+        orderer = VslOrderer("k", "m", EXAMPLES, post=post)
+        for text in ("Gọi điện cho bác sĩ.", "gọi  điện cho  BÁC SĨ."):
+            orderer.order(text, signs.coverage(text))
+        self.assertEqual(len(calls), 1)
+
 if __name__ == "__main__":
     unittest.main()

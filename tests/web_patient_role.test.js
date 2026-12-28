@@ -39,7 +39,7 @@ function makeElement(id) {
 }
 
 function run(opts) {
-  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], voiceBodies: [], audioPlayed: 0 };
+  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], voiceBodies: [], audioPlayed: 0, ctxStarted: 0 };
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const storage = Object.assign({}, opts.saved || {});
@@ -56,6 +56,15 @@ function run(opts) {
     fire(name) { (this.listeners[name] || []).forEach((fn) => fn({ type: name })); },
   };
   const window = { addEventListener() {}, crypto: require("crypto").webcrypto, DcvSignReview: { removeLastSign: (p) => p }, isSecureContext: true };
+  if (opts.audioContext) {   // AudioContext giả: giải mã chậm opts.decodeDelay ms, đếm số lần phát
+    window.AudioContext = function () {
+      this.state = "running"; this.destination = {};
+      this.resume = () => Promise.resolve();
+      this.createBuffer = () => ({ duration: 0 });
+      this.createBufferSource = () => ({ connect() {}, stop() {}, start: () => { if (this.decoded) consult.ctxStarted++; } });
+      this.decodeAudioData = (buf, ok) => { setTimeout(() => { this.decoded = true; ok({ duration: 1 }); }, opts.decodeDelay || 0); };
+    };
+  }
   const track = { addEventListener() {}, stop() {} };
   const fakeStream = { getVideoTracks: () => [track], getTracks: () => [track] };
   function HTMLVideoElement() {}
@@ -80,7 +89,7 @@ function run(opts) {
     fetch: async (url, o) => {
       const method = (o && o.method) || "GET";
       calls.push(method + " " + String(url).split("?")[0]);
-      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); consult.voiceBodies.push(JSON.parse(o.body)); if (opts.voiceDelay) await new Promise((r) => setTimeout(r, opts.voiceDelay)); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({}) }; }
+      if (String(url) === "/v1/voice/offline") { consult.voice.push(JSON.parse(o.body).text); consult.voiceBodies.push(JSON.parse(o.body)); if (opts.voiceDelay) await new Promise((r) => setTimeout(r, opts.voiceDelay)); return { ok: true, status: 200, json: async () => ({}), blob: async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }) }; }
       if (String(url) === "/v1/phone-sessions") return { ok: true, status: 201, json: async () => ({ session_id: "p1", session_token: "tk" }) };
       if (String(url).indexOf("/v1/sessions/p1/") === 0) return reply();
       if (String(url).indexOf("/v1/consult/") === 0) {
@@ -442,6 +451,23 @@ async function speechQueueClearedWhenRoomCloses() {
   app.window.DeafConnectSign.stop();
 }
 
+// Rà soát bảo mật 29-12: phiên kết thúc đúng lúc đang giải mã tiếng thì câu đó không được phát cho người dùng sau.
+async function decodedSpeechIsDroppedWhenRoomClosesDuringDecode() {
+  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
+  const app = run({ pathname: "/patient/", patient: true, claims, audioContext: true, decodeDelay: 300 });
+  await wait(120);
+  app.document.fire("pointerdown");   // mở AudioContext như lần chạm Vào phiên khám
+  app.get("open-quick").dispatch("click");
+  app.get("quick-list").children.find((b) => b.textContent === "Có.").dispatch("click");
+  await wait(60);
+  assert.deepStrictEqual(app.consult.voice, ["Có."], "đã gửi đi đọc");
+  app.consult.views.push(roomView(3, [{ seq: 3, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
+  await wait(700);
+  assert.strictEqual(app.consult.ctxStarted, 0, "giải mã xong sau khi phiên kết thúc: không phát");
+  assert.strictEqual(app.consult.audioPlayed, 0);
+  app.window.DeafConnectSign.stop();
+}
+
 (async () => {
   await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
   await patientHidesFpsAndShowsOneFootLine();
@@ -461,6 +487,7 @@ async function speechQueueClearedWhenRoomCloses() {
   await tabletSpeaksWhatPatientSends();
   await blockedAutoplayPlaysAtNextTouchWithoutButton();
   await speechQueueClearedWhenRoomCloses();
+  await decodedSpeechIsDroppedWhenRoomClosesDuringDecode();
   console.log("PASS web_patient_role");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

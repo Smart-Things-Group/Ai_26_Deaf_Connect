@@ -218,8 +218,11 @@ function decodeWav(buffer) {
     if (p && p.then) p.then(resolve, reject);
   });
 }
-function playContext(blob) {
+// epoch: speechEpoch lúc bắt đầu. Giải mã mất thời gian; nếu phiên kết thúc trong lúc đó (stopSpeech tăng speechEpoch)
+// thì không phát, để câu của bệnh nhân này không phát cho người dùng máy tiếp theo (rà soát bảo mật 29-12).
+function playContext(blob, epoch) {
   return blob.arrayBuffer().then(decodeWav).then(function (buffer) {
+    if (epoch !== speechEpoch) return true;
     return new Promise(function (resolve) {
       var src = audioCtx.createBufferSource(), done = false;
       function finish(ok) { if (done) return; done = true; if (speechAudio && speechAudio.src === src) speechAudio = null; resolve(ok === true); }
@@ -232,8 +235,9 @@ function playContext(blob) {
   });
 }
 function playBlob(blob) {
+  var epoch = speechEpoch;
   if (audioCtx && audioCtx.state === "running" && blob && blob.arrayBuffer) {
-    return playContext(blob).catch(function () { return playElement(blob); });
+    return playContext(blob, epoch).catch(function () { return epoch === speechEpoch ? playElement(blob) : true; });
   }
   return playElement(blob);
 }

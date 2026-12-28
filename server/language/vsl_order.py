@@ -16,7 +16,7 @@ import re
 import threading
 import time
 import unicodedata
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from pathlib import Path
 
 from . import vsl_grammar
@@ -30,6 +30,11 @@ MAX_EXAMPLES = 30
 MAX_RULE = 240
 CACHE_SIZE = 256
 RETRIES = 1
+# Gemini tốn hạn mức/tiền và hai đường gọi (/v1/consult/order, /v1/signs/gloss) mở cho máy trong mạng riêng: mỗi địa chỉ
+# tối đa CALLS_PER_MINUTE lần hỏi Gemini, cùng lúc tối đa PARALLEL; vượt thì sắp theo quy tắc, không gọi Gemini
+# (rà soát bảo mật 29-12-2026, giống giới hạn của /v1/voice/say).
+CALLS_PER_MINUTE = 20
+PARALLEL = 2
 
 SYSTEM = "You are a careful Vietnamese Sign Language (NNKH) word-order component for a medical consultation."
 INSTRUCTION = (
@@ -141,8 +146,9 @@ class VslOrderer:
         self._by_id = {e["id"]: e for e in self.examples}
         self._cooldown_s, self._blocked_until = cooldown_s, 0.0
         self._cache, self._lock = OrderedDict(), threading.Lock()
+        self._history, self._slots = {}, threading.BoundedSemaphore(PARALLEL)
 
-    def order(self, text, gloss):
+    def order(self, text, gloss, client=None):
         """{"order", "signs", "rule", "examples", "source"} hoặc None (câu bị chặn, dưới 2 hay quá nhiều ký hiệu).
 
         source: "gemini" (đã qua kiểm quy tắc), "rules" (theo quy tắc, không dùng được Gemini) hoặc "kept" (phủ định nhiều ý).
@@ -153,7 +159,7 @@ class VslOrderer:
         plan = vsl_grammar.arrange(text, [s["code"] for s in signs])
         if plan and plan["ambiguous"]:
             return self._result(gloss, plan["order"], vsl_grammar.AMBIGUOUS, [], "kept")
-        found = self._ask(text, gloss, plan) if self._api_key and self.examples else None
+        found = self._ask(text, gloss, plan, client) if self._api_key and self.examples else None
         if found or plan is None:
             return found
         return self._result(gloss, plan["order"], vsl_grammar.describe(plan["rules"]), [], "rules")
@@ -163,16 +169,41 @@ class VslOrderer:
                 "examples": [{"vi": self._by_id[n]["vi"], "nnkh": self._by_id[n]["nnkh"],
                               "url": self._by_id[n].get("url", "")} for n in ids]}
 
-    def _ask(self, text, gloss, plan):
-        """Hỏi Gemini; None khi lỗi hoặc thứ tự trái quy tắc."""
+    def _allowed(self, client):
+        """Còn trong hạn mức hỏi Gemini của địa chỉ này không (cửa sổ 60 s)."""
+        now = time.monotonic()
+        with self._lock:
+            history = self._history.setdefault(client, deque())
+            while history and now - history[0] > 60:
+                history.popleft()
+            if len(history) >= CALLS_PER_MINUTE:
+                return False
+            history.append(now)
+            if len(self._history) > 1024:   # không để bảng địa chỉ lớn mãi
+                for old in [k for k, v in self._history.items() if not v]:
+                    del self._history[old]
+            return True
+
+    def _ask(self, text, gloss, plan, client=None):
+        """Hỏi Gemini; None khi lỗi, quá hạn mức hoặc thứ tự trái quy tắc."""
         signs = gloss["signs"]
-        key = (unicodedata.normalize("NFC", text).strip(), tuple(s["code"] for s in signs))
+        # Khoá đệm: gộp khoảng trắng và chữ hoa/thường, để gửi lại cùng câu (khác cách gõ) không tốn thêm lượt gọi.
+        norm = " ".join(unicodedata.normalize("NFC", text).lower().split())
+        key = (norm, tuple(s["code"] for s in signs))
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
                 return self._cache[key]
-        if time.monotonic() < self._blocked_until:
+        if time.monotonic() < self._blocked_until or not self._allowed(client):
             return None
+        if not self._slots.acquire(blocking=False):
+            return None
+        try:
+            return self._call(text, gloss, plan, signs, key)
+        finally:
+            self._slots.release()
+
+    def _call(self, text, gloss, plan, signs, key):
         started = time.monotonic()
         body = build_request(self._model, text, gloss, self.examples)
         for attempt in range(1 + RETRIES):
