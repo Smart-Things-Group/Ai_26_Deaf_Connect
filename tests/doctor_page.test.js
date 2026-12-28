@@ -82,6 +82,7 @@ function run(opts) {
       if (u === "/v1/consult/end") return respond(200, { status: "closed" });
       if (u === "/v1/voice/say") { cloudSay.push(body.text); return respond(200, {}); }
       if (u === "/v1/voice/offline") { spoken.push(body.text); const r = server.voice(body.text); return respond(r.status, {}); }
+      if (u === "/v1/consult/events" && method === "POST" && server.postDelay) await new Promise((r) => setTimeout(r, server.postDelay));
       if (u === "/v1/consult/events" && method === "POST") return respond(200, { seq: ++seq + 100 });
       if (u.indexOf("/v1/consult/events") === 0) {
         const v = server.views.shift();
@@ -373,6 +374,16 @@ async function policeRoomShowsReportAndDanger() {
   await wait(60);
   assert.deepStrictEqual(app.posts("danger_ack").map((b) => b.danger), [5]);
   assert.strictEqual(app.get("danger-bar").hidden, true);
+  // Báo động mới tới trong lúc "Đã nhận" của báo động cũ đang gửi: thanh đỏ phải còn.
+  const alarm = (seq, value) => view(seq, [{ seq, kind: "danger", from: "patient", value, age_ms: 5 }], { area: "police" });
+  app.server.views.push(alarm(8, "now"));
+  await wait(80);
+  app.server.postDelay = 120;
+  app.get("danger-ack").dispatch("click");
+  app.server.views.push(alarm(9, "aid"));
+  await wait(260);
+  assert.deepStrictEqual(app.posts("danger_ack").map((b) => b.danger), [5, 8]);
+  assert.strictEqual(app.get("danger-bar").hidden, false, "không được xóa báo động mới");
 }
 
 (async () => {

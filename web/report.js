@@ -61,7 +61,9 @@ if (typeof document === "undefined") return;
 
 var app = document.getElementById("report-app"), toastBox = document.getElementById("report-toast");
 var C = root.DcvConsult;
-var draft = { event: "", eventText: "", items: [], itemText: "", place: "", placeText: "", day: "", part: "" };
+function emptyDraft() { return { event: "", eventText: "", items: [], itemText: "", place: "", placeText: "", day: "", part: "" }; }
+var draft = emptyDraft();
+var epoch = 0, ackedSeq = 0;   // epoch tăng khi phiên đóng: kết quả gửi về muộn không được dựng lại nội dung cũ
 var page = "event", textFor = "", changing = false, danger = null, sent = false, busy = false, toastTimer = null;
 var client = C.createClient({ role: "patient", storage: sessionStorage, passive: true,
   fetch: function (u, o) { return fetch(u, o); }, onEvents: onEvents, onState: onState });
@@ -78,13 +80,22 @@ function onEvents(events, info) {
   events.forEach(function (e) {
     if (e.seq <= info.handled) return;
     if (e.kind === "message" && e.from === "doctor") toast("Cán bộ vừa gửi: “" + e.text + "”. Về phiên để xem nhân vật ký.");
-    if (e.kind === "danger_ack" && danger && danger.state === "sent") { danger.state = "seen"; if (page === "danger") render(); }
+    if (e.kind === "danger_ack") { ackedSeq = Math.max(ackedSeq, e.danger); if (markSeen()) render(); }
   });
 }
+// "Cán bộ đã nhận" chỉ khi xác nhận đúng báo động đang hiện (xác nhận có thể về trước câu trả lời của lệnh gửi).
+function markSeen() {
+  if (!danger || danger.state !== "sent" || !(ackedSeq >= danger.seq)) return false;
+  danger.state = "seen";
+  return page === "danger";
+}
+// Phiên đóng: xóa nội dung để người dùng máy tiếp theo không thấy hay nghe. Riêng màn báo nguy hiểm được giữ lại.
 function onState(state) {
   if (state !== "closed") return;
-  if (danger) danger.state = "alone";
-  sent = false;
+  epoch++; ackedSeq = 0;
+  draft = emptyDraft(); textFor = ""; changing = busy = sent = false;
+  if (danger && danger.value !== "safe" && page === "danger") danger.state = "alone";
+  else { stopVoice(); danger = null; page = "event"; }
   toast("Phiên trình báo đã kết thúc.");
   render();
 }
@@ -116,13 +127,15 @@ function say(text) {
 // ---------- báo nguy hiểm: không tự gọi 113; chỉ nói "đã báo" khi máy chủ đã nhận ----------
 function raise(value) {
   var say_ = value === "now" ? DANGER_NOW : value === "safe" ? "Tôi đã an toàn." : find(DANGERS, value)[3];
-  var mine = danger = { value: value, text: say_, state: inRoom() ? "sending" : "alone" };
+  var my = epoch, mine = danger = { value: value, text: say_, state: inRoom() ? "sending" : "alone" };
   page = "danger"; render(); say(say_);
   if (mine.state === "alone") return;
   setTimeout(function () { if (danger === mine && mine.state === "sending") { mine.state = "failed"; render(); } }, 4000);
-  client.send("danger", { value: value }).then(function () { mine.state = "sent"; }, function () { mine.state = inRoom() ? "failed" : "alone"; })
+  client.send("danger", { value: value }).then(function (seq) { if (my === epoch) { mine.seq = seq; mine.state = "sent"; } },
+    function () { mine.state = inRoom() ? "failed" : "alone"; })
     .then(function () {
-      if (danger !== mine) return;
+      if (danger !== mine || my !== epoch) return;
+      markSeen();
       if (value === "safe" && mine.state === "sent") { danger = null; leave(); return; }
       render();
     });
@@ -133,10 +146,12 @@ function submit() {
   if (busy) return;
   var text = sentence(draft), l = labels(draft);
   if (!inRoom()) { page = "show"; render(); say(text); return; }
+  var my = epoch;
   busy = true; render();
   client.send("report", { event: l.event, items: l.items, place: l.place, time: l.time, text: text }).then(function () {
+    if (my !== epoch) return;
     busy = false; sent = true; page = "show"; render(); say(text);
-  }, function () { busy = false; render(); toast("Chưa gửi được cho cán bộ. Hãy thử lại."); });
+  }, function () { if (my !== epoch) return; busy = false; render(); toast("Chưa gửi được cho cán bộ. Hãy thử lại."); });
 }
 
 // ---------- màn hình ----------

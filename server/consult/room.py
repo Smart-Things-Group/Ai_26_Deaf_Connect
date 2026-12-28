@@ -133,6 +133,7 @@ class _Room:
     def __init__(self, now, max_events, area="health"):
         self.id = secrets.token_hex(4)
         self.area = area
+        self.dangers = set()   # seq các lần báo nguy hiểm: danger_ack chỉ nhận các seq này
         self.open = True
         self.seq = 0
         self.log = deque(maxlen=max_events)
@@ -321,6 +322,8 @@ class ConsultRooms:
             body = _payload(kind, payload)
             if kind in ("report", "danger", "danger_ack") and room.area != "police":
                 raise RoomError(409, "wrong_area")
+            if kind == "danger_ack" and body["danger"] not in room.dangers:
+                raise _bad("danger")
             if kind == "status":
                 state = (body["activity"], body["camera"])
                 if state == room.status:
@@ -338,6 +341,8 @@ class ConsultRooms:
             elif kind == "sign":
                 body["status"] = "unconfirmed"
             seq = self._add(room, kind, role, body)
+            if kind == "danger":
+                room.dangers.add(seq)
             room.commands[key] = seq
             while len(room.commands) > self.max_commands:
                 room.commands.popitem(last=False)

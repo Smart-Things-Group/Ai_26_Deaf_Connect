@@ -300,7 +300,8 @@ function addDanger(event, fresh) {
 }
 $("danger-ack").addEventListener("click", function () {
   if (!danger) return;
-  client.send("danger_ack", { danger: danger.seq }).then(function () { showDanger(null); },
+  var seq = danger.seq;   // báo động mới tới trong lúc gửi thì thanh đỏ phải còn
+  client.send("danger_ack", { danger: seq }).then(function () { if (danger && danger.seq <= seq) showDanger(null); },
     function (e) { setComposerStatus("Chưa báo lại được (" + (e.code || "mất kết nối") + ")."); });
 });
 

@@ -277,6 +277,7 @@ class RoomTest(unittest.TestCase):
         self.assertNotIn("extra", found["report"])
         self.assertEqual((found["danger"]["value"], found["danger_ack"]["danger"]), ("now", seq))
         self.err(400, "invalid_value", rooms.post, pat["patient_token"], "danger", "c4", {"value": "x"})
+        self.err(400, "invalid_danger", rooms.post, doc["doctor_token"], "danger_ack", "c7", {"danger": seq + 50})
         self.err(400, "invalid_event", rooms.post, pat["patient_token"], "report", "c5", dict(report, event=""))
         self.err(403, "wrong_role", rooms.post, doc["doctor_token"], "danger", "c6", {"value": "now"})
 
