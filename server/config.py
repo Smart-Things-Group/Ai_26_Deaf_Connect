@@ -26,7 +26,9 @@ def load_or_create(path=CONFIG_PATH):
         raise ValueError("token in %s is missing or too short" % path)
     if not isinstance(config.get("sample_interval_ms"), int) or not 25 <= config["sample_interval_ms"] <= 250:
         raise ValueError("sample_interval_ms must be an integer from 25 to 250")
-    pause = config["phrase_pause_s"]
-    if isinstance(pause, bool) or not isinstance(pause, (int, float)) or not 0.5 <= pause <= 10:
-        raise ValueError("phrase_pause_s must be a number from 0.5 to 10")
+    # live_pause_s (tùy chọn): thời gian chờ hết câu riêng cho --live-signing; không có thì dùng LIVE_PAUSE_S.
+    for key in ("phrase_pause_s", "live_pause_s"):
+        pause = config.get(key, 2.0)
+        if isinstance(pause, bool) or not isinstance(pause, (int, float)) or not 0.5 <= pause <= 10:
+            raise ValueError("%s must be a number from 0.5 to 10" % key)
     return config

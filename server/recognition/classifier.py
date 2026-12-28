@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -196,7 +197,7 @@ class Classifier:
             self.threshold = meta["rejection_threshold_on_max_known_probability"]
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
-        self._options, self._voters, self._chooser = options, {}, None
+        self._options, self._voters, self._chooser, self._pool = options, {}, None, None
         self._session = ort.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
         if self._session.get_outputs()[0].shape[-1] != len(self.labels):
             raise HandoffError("model output size does not match its labels")
@@ -218,14 +219,17 @@ class Classifier:
                 raise HandoffError("%s: output size does not match the labels" % name)
             self._voters[name] = session
         self._chooser = list(files).index(chooser)
+        # Chạy cùng lúc với A6 (ONNX Runtime nhả GIL): Jetson chậm hẳn nếu ba model chạy lần lượt. Kết quả không đổi.
+        self._pool = ThreadPoolExecutor(max_workers=len(self._voters), thread_name_prefix="voter")
 
     def _decide(self, features):
         """Xác suất của model chính; có model bỏ phiếu thì gộp bằng vote()."""
-        own = softmax(self.logits(features))
         if not self._voters:
-            return own
+            return softmax(self.logits(features))
         batch = np.asarray(features, np.float32)[None]
-        extra = [softmax(session.run(["logits"], {"input": batch})[0][0]) for session in self._voters.values()]
+        jobs = [self._pool.submit(session.run, ["logits"], {"input": batch}) for session in self._voters.values()]
+        own = softmax(self.logits(features))
+        extra = [softmax(job.result()[0][0]) for job in jobs]
         return vote(extra[self._chooser], [own] + extra)
 
     def probabilities(self, tensor, window=None):

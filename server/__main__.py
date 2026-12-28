@@ -135,7 +135,7 @@ def main():
         classifier.decoder_config = live_signing(classifier.decoder_config)
         classifier.single_hand = True
         classifier.add_voters(MODELS_PATH / LIVE_FOLDER, LIVE_MODELS, LIVE_CHOOSER)
-        config["phrase_pause_s"] = min(config["phrase_pause_s"], LIVE_PAUSE_S)
+        config["phrase_pause_s"] = min(config["phrase_pause_s"], config.get("live_pause_s", LIVE_PAUSE_S))
         log.info("Live signing on: two-hand rule, quick K01, hidden-hand prediction, %d voting models, sentence after %.1f s",
                  len(LIVE_MODELS), config["phrase_pause_s"])
     classifier.sample_ms = args.sample_ms
