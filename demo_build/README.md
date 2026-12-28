@@ -60,6 +60,12 @@ Cách chạy (hỏi khi mở): 1 hội thoại trên máy này; 2 phiên khám m
 - Còn sai trong bản mới: Sổ mũi (che tay) và Ho (ngược sáng) của S09/S08 ra Khó thở. Giúp đỡ của S04 khi ngược sáng: bản trước ra, bản mới không ra.
 - S11 thật: NOT_RUN.
 
+### Bản 29-12 01:34 (DCV-109, 104, 105)
+
+- 301.685.248 byte, sha256 e8da2cec…, code `ffebbee`. Thay bản 29-12 01:09 (916a0f9f…).
+- Thêm Xem lại, Gõ chữ, nhãn avatar, hình động triệu chứng vùng bụng, biểu tượng cho nút của người ký; ba model bỏ phiếu chạy cùng lúc.
+- Kiểm: 516 test Python, 11 bộ test JS. Exe mở được, sắp thứ tự NNKH đúng 3 câu mẫu khi không có `.env`. Tab S11 thật: NOT_RUN.
+
 ### Bản 29-12 01:09 (DCV-107: khu vực y tế và công an)
 
 - 300.890.112 byte, sha256 916a0f9f…, code `189d550`. Thay bản 29-12 00:42 (09bfb339…).
