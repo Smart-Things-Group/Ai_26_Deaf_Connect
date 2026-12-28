@@ -195,6 +195,22 @@ def coverage(text):
     return result
 
 
+def from_words(words):
+    """Các từ máy đã nhận từ người ký -> ký hiệu để avatar phát lại (Xem lại, DCV-109).
+
+    Giữ đúng thứ tự đã ký, không sắp lại và không gọi Gemini; từ không có trong danh mục nằm ở "missing".
+    """
+    found, missing = [], []
+    for word in words:
+        name = tuple(_plain_words(word))
+        codes = next((codes for phrase, codes in PHRASES if phrase == name), None)
+        if codes:
+            found.extend({"code": c, "meaning": LEXICON[c][0]} for c in codes)
+        else:
+            missing.append(word)
+    return {"signs": found, "missing": missing}
+
+
 def _has_question_sign(tokens):
     names = [tuple(n.split()) for code in QUESTION for n in LEXICON[code][1]]
     return any(tuple(tokens[i:i + len(n)]) == n for n in names for i in range(len(tokens)))

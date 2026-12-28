@@ -114,7 +114,8 @@ def _payload(kind, body):
         except RoomError:
             raise _bad("items")
     if kind == "phrase":
-        return {"text": _text(body.get("text"))}
+        # source: chọn trong Câu nhanh hay tự gõ (Gõ chữ, DCV-109); chỉ để ghi đúng nhãn ở Diễn biến
+        return {"text": _text(body.get("text")), "source": _choice(body.get("source", "quick"), "source", ("quick", "typed"))}
     if kind == "report":
         out = {k: _text(body.get(k, ""), k, MAX_FIELD * 2, k == "event") for k in REPORT_FIELDS}
         out["text"] = _text(body.get("text"), "text", MAX_ITEM_TEXT)
@@ -340,6 +341,7 @@ class ConsultRooms:
                 body["gloss"] = gloss
             elif kind == "sign":
                 body["status"] = "unconfirmed"
+                body["replay"] = signs.from_words(body["words"])   # cho nút Xem lại trên máy người ký
             seq = self._add(room, kind, role, body)
             if kind == "danger":
                 room.dangers.add(seq)

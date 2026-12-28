@@ -231,7 +231,7 @@ function addSign(event, fresh) {
 }
 function addPhrase(event, fresh) {
   var item = el("li", "event patient phrase");
-  item.appendChild(el("span", "who", T("Bệnh nhân chọn câu nhanh")));
+  item.appendChild(el("span", "who", T(event.source === "typed" ? "Bệnh nhân gõ chữ" : "Bệnh nhân chọn câu nhanh")));
   item.appendChild(el("p", "text", event.text));
   item.appendChild(speakButton("Đọc lại", event.text));
   add(item, event);

@@ -326,8 +326,17 @@ class Handler(BaseHTTPRequestHandler):
 
         Màn Chữ -> Ký hiệu dùng chung bước sắp thứ tự NNKH với trang bác sĩ/cán bộ (quy tắc + Gemini, vsl_order),
         để avatar ký cùng một ngữ pháp ở mọi nơi (chủ dự án 28-12-2026). Không sắp được thì giữ thứ tự câu chữ.
+        Có "words" (Xem lại câu vừa ký, DCV-109): phát lại đúng các từ đã nhận, đúng thứ tự, không sắp lại.
         """
-        text = self._page_text(signs.MAX_TEXT)
+        text, body = self._page_text(signs.MAX_TEXT, with_body=True)
+        words = body.get("words")
+        if words is not None:
+            if not isinstance(words, list) or not 0 < len(words) <= 64 or not all(isinstance(w, str) for w in words):
+                raise ApiError(400, "invalid_words")
+            found = signs.from_words(words)
+            missing = found["missing"]
+            return self._json(200, {"status": "ok" if found["signs"] else "reject", "signs": found["signs"], "word": None,
+                                    "reason": "Chưa có ký hiệu cho «%s»." % "», «".join(missing) if missing else ""}, cache=False)
         result = signs.parse(text)
         if result.get("status") == "ok" and self.server.vsl_order is not None:
             found = self.server.vsl_order.order(text, result, client=self.client_address[0])

@@ -468,7 +468,117 @@ async function decodedSpeechIsDroppedWhenRoomClosesDuringDecode() {
   app.window.DeafConnectSign.stop();
 }
 
+// ---------- DCV-109: Xem lại, nhãn avatar, Gõ chữ ----------
+const signed = (seq, codes, age) => ({ seq, kind: "sign", from: "patient", age_ms: age || 20, text: "Tôi đau bụng.", words: ["x"], status: "unconfirmed",
+  replay: { signs: codes.map((c) => ({ code: c, meaning: "nghĩa " + c })), missing: [] } });
+const owner = (app) => [app.get("avatar-owner-doctor").hidden ? "" : "doctor", app.get("avatar-owner-self").hidden ? "" : "self"].join("");
+
+async function replayPlaysOwnSignsWithSelfTagAndDoesNotReportToDoctor() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(4, [signed(4, ["K01", "K10"])]));
+  await wait(300);
+  assert.strictEqual(owner(app), "", "avatar nghỉ: không có nhãn");
+  app.get("sign-replay").dispatch("click");
+  await wait(80);
+  assert.deepStrictEqual(app.consult.played, [["K01", "K10"]], "phát đúng các ký hiệu đã nhận, đúng thứ tự");
+  assert.strictEqual(owner(app), "self");
+  assert.ok(app.window.DeafConnectSign.paused(), "đang xem lại thì camera nghỉ");
+  app.consult.players[0].handlers.onSign(1);
+  assert.deepStrictEqual(app.get("sign-review-signs").children.map((c) => c.className), ["", "now"]);
+  app.consult.players[0].handlers.onEnd();
+  await wait(80);
+  assert.strictEqual(owner(app), "");
+  assert.strictEqual(app.window.DeafConnectSign.paused(), false);
+  assert.deepStrictEqual(kinds(app.consult.posts, "avatar"), [], "xem lại câu mình không báo tiến độ câu bác sĩ");
+  assert.strictEqual(app.get("sign-review").hidden, false, "xem lại xong vẫn chọn được Đúng/Bỏ");
+  app.window.DeafConnectSign.stop();
+}
+
+async function doctorMessageInterruptsReplay() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(4, [signed(4, ["K01"])]));
+  await wait(300);
+  app.get("sign-replay").dispatch("click");
+  await wait(80);
+  assert.strictEqual(owner(app), "self");
+  app.consult.views.push(roomView(5, [msg(5, "Bạn đau bụng?", gloss(["K10"]))]));
+  await wait(200);
+  assert.deepStrictEqual(app.consult.played, [["K01"], ["K10"]], "câu bác sĩ thay ngay câu đang xem lại");
+  assert.strictEqual(owner(app), "doctor");
+  app.consult.players[0].handlers.onEnd();
+  await wait(80);
+  assert.strictEqual(app.consult.played.length, 2, "không tự phát lại câu đã bị ngắt");
+  app.window.DeafConnectSign.stop();
+}
+
+async function replayWaitsForDoctorMessage() {
+  const app = run({ pathname: "/patient/", patient: true });
+  app.consult.views.push(roomView(5, [signed(4, ["K01"]), msg(5, "Bạn đau bụng?", gloss(["K10"]))]));
+  await wait(300);
+  assert.strictEqual(owner(app), "doctor");
+  app.get("sign-replay").dispatch("click");
+  await wait(80);
+  assert.deepStrictEqual(app.consult.played, [["K10"]], "không chen ngang câu bác sĩ");
+  assert.strictEqual(app.get("sign-review-note").hidden, false, "báo là đang chờ");
+  app.consult.players[0].handlers.onEnd();
+  await wait(80);
+  assert.deepStrictEqual(app.consult.played, [["K10"], ["K01"]], "bác sĩ xong thì tự phát lại");
+  assert.strictEqual(owner(app), "self");
+  assert.strictEqual(app.get("sign-review-note").hidden, true);
+  app.get("sign-discard").dispatch("click");
+  assert.strictEqual(owner(app), "", "bỏ câu thì dừng phát lại");
+  app.window.DeafConnectSign.stop();
+}
+
+async function typedTextIsSentAndSpokenOnce() {
+  const app = run({ pathname: "/patient/", patient: true });
+  await wait(150);
+  app.get("open-type").dispatch("click");
+  assert.strictEqual(app.get("type-sheet").hidden, false);
+  assert.strictEqual(app.get("type-send").disabled, true, "chưa gõ thì chưa gửi được");
+  assert.ok(app.window.DeafConnectSign.paused(), "đang gõ thì camera nghỉ");
+  app.get("type-text").value = "  Tôi để quên thẻ bảo hiểm. ";
+  app.get("type-text").dispatch("input");
+  app.get("type-form").dispatch("submit");
+  app.get("type-form").dispatch("submit");
+  await wait(150);
+  assert.deepStrictEqual(kinds(app.consult.posts, "phrase").map((p) => [p.text, p.source]), [["Tôi để quên thẻ bảo hiểm.", "typed"]]);
+  assert.deepStrictEqual(app.consult.voice, ["Tôi để quên thẻ bảo hiểm."], "đọc to đúng một lần");
+  assert.strictEqual(app.get("type-sheet").hidden, true);
+  assert.strictEqual(app.get("type-text").value, "");
+  assert.strictEqual(app.window.DeafConnectSign.paused(), false);
+  app.window.DeafConnectSign.stop();
+}
+
+async function doctorMessageHidesTypingButKeepsDraftUntilRoomCloses() {
+  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
+  const app = run({ pathname: "/patient/", patient: true, claims });
+  await wait(150);
+  app.get("open-type").dispatch("click");
+  app.get("type-text").value = "Tôi đang gõ dở";
+  app.consult.views.push(roomView(5, [msg(5, "Bạn đau bụng?", gloss(["K10"]))]));
+  await wait(200);
+  assert.strictEqual(app.get("type-sheet").hidden, true, "lời bác sĩ được ưu tiên");
+  assert.strictEqual(app.get("type-text").value, "Tôi đang gõ dở", "giữ chữ đang gõ");
+  assert.deepStrictEqual(app.consult.played, [["K10"]]);
+  app.consult.views.push(roomView(6, [{ seq: 6, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
+  await wait(200);
+  assert.strictEqual(app.get("type-text").value, "", "phiên kết thúc thì xóa chữ, không để lại cho người sau");
+  app.window.DeafConnectSign.stop();
+}
+
+async function editDialogIsGone() {
+  const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
+  ["edit-dialog", "sign-edit", "edit-sign-result"].forEach((id) => assert.ok(html.indexOf(id) < 0, "còn " + id));
+}
+
 (async () => {
+  await editDialogIsGone();
+  await replayPlaysOwnSignsWithSelfTagAndDoesNotReportToDoctor();
+  await doctorMessageInterruptsReplay();
+  await replayWaitsForDoctorMessage();
+  await typedTextIsSentAndSpokenOnce();
+  await doctorMessageHidesTypingButKeepsDraftUntilRoomCloses();
   await patientRoleForcesPhoneCameraAndNeverTouchesStorage();
   await patientHidesFpsAndShowsOneFootLine();
   await onSentenceFiresOncePerSentenceEvenIfPolledTwice();

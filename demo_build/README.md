@@ -60,6 +60,12 @@ Cách chạy (hỏi khi mở): 1 hội thoại trên máy này; 2 phiên khám m
 - Còn sai trong bản mới: Sổ mũi (che tay) và Ho (ngược sáng) của S09/S08 ra Khó thở. Giúp đỡ của S04 khi ngược sáng: bản trước ra, bản mới không ra.
 - S11 thật: NOT_RUN.
 
+### Bản 29-12 01:09 (DCV-107: khu vực y tế và công an)
+
+- 300.890.112 byte, sha256 916a0f9f…, code `189d550`. Thay bản 29-12 00:42 (09bfb339…).
+- Thêm trang chủ theo khu vực, luồng trình báo công an, báo nguy hiểm; kèm các bản vá sau rà soát.
+- Chạy thử: exe mở được, sắp thứ tự NNKH đúng 3 câu mẫu khi không có `.env`. Chưa chạy trên Tab S11 thật.
+
 ### Bản 29-12 00:42 (vá bảo mật)
 - 298.500.096 byte, sha256 09bfb339…. Thay bản 29-12 00:25 (0d8a4bf3…).
 - Sắp thứ tự NNKH bằng Gemini: tối đa 20 lượt/phút mỗi địa chỉ, 2 lượt cùng lúc; vượt thì dùng quy tắc. Máy tính bảng: phòng đóng trong lúc đang giải mã âm thanh thì câu cũ không phát.

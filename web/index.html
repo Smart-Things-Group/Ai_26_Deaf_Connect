@@ -60,7 +60,7 @@ window.addEventListener("unhandledrejection", function (e) {
       <small id="nova-disclosure" class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
       <div id="sign-review-actions" class="sign-review-actions" hidden>
         <button id="use-sign-result" type="button">Dùng câu này</button>
-        <button id="edit-sign-result" type="button">Sửa câu</button>
+        <button id="replay-sign-result" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Xem lại</button>
         <button id="discard-sign-result" type="button">Bỏ kết quả</button>
         <button id="remove-last-sign" type="button">Bỏ ký hiệu cuối</button>
       </div>
@@ -186,6 +186,9 @@ window.addEventListener("unhandledrejection", function (e) {
     <!-- Avatar ký câu bác sĩ: cạnh camera ở nửa trên màn dọc (Samsung Galaxy Tab S11, chủ dự án 22-12). -->
     <div id="patient-avatar-box" class="patient-avatar" hidden>
       <canvas id="patient-avatar" aria-label="Avatar ký câu của bác sĩ"></canvas>
+      <!-- Avatar đang ký nội dung của ai (DCV-109): bác sĩ/cán bộ, hoặc biểu tượng phát lại khi người ký xem lại câu mình. -->
+      <p id="avatar-owner-doctor" class="avatar-owner" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg><span>Bác sĩ</span></p>
+      <p id="avatar-owner-self" class="avatar-owner self" role="img" aria-label="Đang xem lại câu bạn vừa ký" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></p>
       <p id="avatar-note" class="avatar-note"></p>
     </div>
     <!-- Phiên khám (trang /patient/ trên máy tính bảng, 22-12-2026): chỉ patient.js mở khối này. -->
@@ -205,14 +208,17 @@ window.addEventListener("unhandledrejection", function (e) {
       <div id="sign-review" class="patient-review" hidden>
         <h2>Câu bạn vừa ký · đã gửi bác sĩ</h2>
         <p id="sign-review-text" class="patient-review-text"></p>
+        <ol id="sign-review-signs" class="doctor-signs"></ol>
+        <p id="sign-review-note" class="review-note" role="status" hidden></p>
         <div class="ack-row">
           <button id="sign-confirm" type="button">✓ Đúng</button>
-          <button id="sign-edit" type="button">✎ Sửa</button>
+          <button id="sign-replay" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Xem lại</button>
           <button id="sign-discard" type="button">✗ Bỏ</button>
         </div>
       </div>
       <div class="patient-actions">
         <button id="open-quick" class="android-button quiet-action" type="button">Câu nhanh</button>
+        <button id="open-type" class="android-button quiet-action" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M18 12.5h.01M10 12.5h4M8 16h8"/></svg>Gõ chữ</button>
         <button id="open-symptoms" class="android-button" type="button">Chọn triệu chứng</button>
         <button id="open-report" class="android-button" type="button" hidden>Chọn đồ bị mất</button>
       </div>
@@ -249,17 +255,17 @@ window.addEventListener("unhandledrejection", function (e) {
   </div>
 </div>
 
-<!-- Sửa câu ký hiệu: hộp thoại như AlertDialog của app Android; chỉ Lưu mới đổi câu đang chờ. -->
-<div id="edit-dialog" class="dialog-backdrop" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-dialog-title">
-    <h2 id="edit-dialog-title">Sửa câu</h2>
-    <textarea id="edit-dialog-text" class="input" maxlength="500" aria-label="Câu ký hiệu"></textarea>
-    <p id="edit-dialog-count" class="conversation-status">0 / 500</p>
-    <div class="dialog-actions">
-      <button id="edit-dialog-cancel" type="button">Hủy</button>
-      <button id="edit-dialog-save" type="button">Lưu</button>
+<!-- Gõ chữ (DCV-109): gõ xong bấm một nút là gửi và máy đọc to. Không qua Gemini. -->
+<div id="type-sheet" class="dialog-backdrop type-backdrop" hidden>
+  <form id="type-form" class="dialog type-dialog" role="dialog" aria-modal="true" aria-labelledby="type-title">
+    <div class="quick-head">
+      <h2 id="type-title">Gõ chữ cho bác sĩ</h2>
+      <button id="type-close" class="quick-close" type="button">Đóng</button>
     </div>
-  </div>
+    <textarea id="type-text" class="input" maxlength="500" placeholder="Gõ điều bạn muốn nói…" aria-label="Điều bạn muốn nói"></textarea>
+    <p id="type-note" class="review-note" role="status" hidden></p>
+    <button id="type-send" class="android-button" type="submit" disabled>Gửi và đọc to</button>
+  </form>
 </div>
 <canvas id="canvas" width="640" height="480" hidden></canvas>
 <script src="/web/sign_review.js"></script>

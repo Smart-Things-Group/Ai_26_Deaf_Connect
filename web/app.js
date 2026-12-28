@@ -547,6 +547,7 @@ function clearSignScreen() {
 var CHAT_KEY = "dcv_web_conversations_v1";
 var presenterBack = null;   // màn lĩnh vực (areas.js) mở Đối diện thì quay lại đúng màn đó
 var currentPage = "home", quickFromConversation = false, composing = false;
+var canReplay = false;   // avatar.js bật khi server có --extras
 var signDraftParts = [], pendingSign = null, composerSource = "manual";
 var signCaptureActive = false, signDrainTimer = null;
 var micRequested = false, micStopping = false, micRecognition = null, micPartial = "";
@@ -588,7 +589,7 @@ function resetConversationUi() {
   clearTimeout(signDrainTimer);
   pendingSign = null; signDraftParts = []; signCaptureActive = false;
   micPartial = ""; composing = false; $("text-draft").value = "";
-  $("conversation-menu").hidden = true; $("edit-dialog").hidden = true;
+  $("conversation-menu").hidden = true;
   setChatStatus("");
 }
 function newId() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2); }
@@ -690,6 +691,7 @@ function renderConversation() {
   var signWords = pendingSign && !partial && !composing ? signWordsOf(pendingSign) : [];
   $("sign-words").hidden = !signWords.length;
   $("sign-words").textContent = signWords.length ? "Ký hiệu đã nhận: " + signWords.join(" · ") : "";
+  $("replay-sign-result").hidden = !canReplay || !signWords.length;
   if (pendingSign) $("remove-last-sign").textContent = pendingSign.parts[pendingSign.parts.length - 1].words.length
     ? "Bỏ ký hiệu cuối" : "Bỏ đoạn cuối";
   $("composer-row").hidden = !composing;
@@ -1370,22 +1372,6 @@ $("use-sign-result").addEventListener("click", function () {
   pendingSign = null; signDraftParts = []; signCaptureActive = false;
   addChatTurn(text, "sign", "me", id); renderConversation();
 });
-$("edit-sign-result").addEventListener("click", function () {
-  if (!pendingSign) return;
-  $("edit-dialog-text").value = pendingSign.text;
-  $("edit-dialog-count").textContent = pendingSign.text.length + " / 500";
-  $("edit-dialog").hidden = false; $("edit-dialog-text").focus();
-});
-$("edit-dialog-text").addEventListener("input", function () { $("edit-dialog-count").textContent = this.value.length + " / 500"; });
-$("edit-dialog-cancel").addEventListener("click", function () { $("edit-dialog").hidden = true; });
-$("edit-dialog-save").addEventListener("click", function () {
-  var text = $("edit-dialog-text").value.trim();
-  if (!text) { $("edit-dialog-count").textContent = "Câu không được để trống."; return; }
-  if (pendingSign) pendingSign.text = text;
-  $("edit-dialog").hidden = true;
-  setChatStatus("Đã sửa câu. Bấm Dùng câu này để lưu lượt.");
-  renderConversation();
-});
 $("discard-sign-result").addEventListener("click", function () { pendingSign = null; signDraftParts = []; signCaptureActive = false; renderConversation(); });
 $("remove-last-sign").addEventListener("click", function () {
   if (!pendingSign) return;
@@ -1465,6 +1451,8 @@ if (ROLE === "patient") {
 if (ROLE !== "patient") setTimeout(renderDiag, 1500);  // giọng đọc Android báo sẵn sàng sau khi app mở một lúc
 // Phần bổ sung (avatar.js): chỉ hiện khi server chạy với --extras.
 window.DeafConnectPages = {
+  enableReplay: function () { canReplay = true; renderConversation(); },
+  pendingSign: function () { return pendingSign ? { text: pendingSign.text, words: signWordsOf(pendingSign) } : null; },
   show: showPage,
   latestText: function () {
     var session = activeChat(), turns = session ? session.turns : [];

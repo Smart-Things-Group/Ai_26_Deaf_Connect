@@ -103,7 +103,8 @@ function micTarget() {
   };
 }
 
-async function sign(text) {
+// words: Xem lại câu vừa ký, phát đúng các từ đã nhận theo thứ tự ký (DCV-109).
+async function sign(text, words) {
   if (micBusy) { micMessage("Hãy dừng Mic và kiểm tra chữ trước khi ký."); return; }
   micMessage("");
   text = text.trim();
@@ -114,16 +115,18 @@ async function sign(text) {
   try {
     var ready = loadPlayer();
     ready.catch(function () {});
-    var response = await fetch("/v1/signs/gloss", { method: "POST", body: JSON.stringify({ text: text }),
+    var response = await fetch("/v1/signs/gloss", { method: "POST", body: JSON.stringify(words ? { text: text, words: words } : { text: text }),
       headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" } });
     if (!response.ok) throw new Error("http_" + response.status);
     var result = await response.json();
     if (mine !== turn) return;
     if (result.status !== "ok") {
       showSentence(text, result.word);
+      if (words) { problem(result.reason); return; }
       problem(result.reason + " Câu này không được ký để tránh sai nghĩa; hãy đổi câu hoặc cho xem chữ.");
       return;
     }
+    if (words && result.reason) problem(result.reason);
     result.signs.forEach(function (item) {
       var row = document.createElement("li"); row.textContent = item.meaning; $("avatar-signs").appendChild(row);
     });
@@ -136,14 +139,14 @@ async function sign(text) {
     if (player) problem("Chưa kết nối được máy chủ. Câu chữ vẫn hiển thị; hãy thử lại.");
   }
 }
-function show(from, text) {
+function show(from, text, words) {
   pages.stopMic();
   backTo = from; open = true; visit += 1; micNote = "";
   micMessage("");
   pages.show("avatar");
   clear();
   $("avatar-text").value = text || "";
-  if (text) sign(text); else loadPlayer().catch(function () {});
+  if (text) sign(text, words); else loadPlayer().catch(function () {});
 }
 
 window.SignAvatar = { leave: function () {
@@ -179,10 +182,15 @@ function showSamples(list) {
 showSamples(SAMPLES);
 $("home-avatar").addEventListener("click", function () { show("home", ""); });
 $("show-signs").addEventListener("click", function () { show("conversation", pages.latestText().slice(0, 300)); });
+$("replay-sign-result").addEventListener("click", function () {
+  var said = pages.pendingSign();
+  if (said && said.words.length) show("conversation", said.text.slice(0, 300), said.words.slice(0, 64));
+});
 fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (features) {
   if (!features.extras) { $("home-areas").hidden = true; return; }   // server không bật --extras: chỉ có Hội thoại
   $("home-avatar").hidden = false;
   $("show-signs").hidden = false;
+  pages.enableReplay();
   if (features.edition === "demo") {
     $("avatar-subtitle").textContent = "Bản Demo · 5 ký hiệu";
     // Câu nhanh: bản Demo chỉ có bối cảnh Đời sống và Bệnh viện.

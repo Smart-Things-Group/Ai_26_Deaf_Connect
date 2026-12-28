@@ -91,6 +91,28 @@ class RoomTest(unittest.TestCase):
         ev = rooms.events(doc, seq, wait_s=0)["events"][-1]
         self.assertEqual((ev["kind"], ev["sign"], ev["value"]), ("sign_status", seq, "confirmed"))
 
+    def test_sign_carries_replay_in_signed_order(self):
+        # DCV-109: Xem lại phát đúng các từ đã nhận, đúng thứ tự ký, kể cả thứ tự khác ngữ pháp.
+        rooms, _, doc, pat = self.opened()
+        rooms.post(pat, "sign", "s1", {"ref": "e1", "text": "Tôi bị đau bụng.", "words": ["Đau bụng", "Tôi", "từ lạ"]})
+        replay = rooms.events(pat, 0, wait_s=0)["events"][-1]["replay"]
+        self.assertEqual([s["code"] for s in replay["signs"]], ["K10", "K01"])
+        self.assertEqual(replay["missing"], ["từ lạ"])
+
+    def test_every_word_the_model_can_output_can_be_replayed(self):
+        from server.language import signs
+        from server.language.templates import MEANINGS
+        for code, meaning in MEANINGS.items():
+            if code != "K08":   # K08 không có trong model k16_a6
+                self.assertEqual([s["code"] for s in signs.from_words([meaning])["signs"]], [code], meaning)
+
+    def test_phrase_source(self):
+        rooms, _, doc, pat = self.opened()
+        rooms.post(pat, "phrase", "p1", {"text": "Có."})
+        rooms.post(pat, "phrase", "p2", {"text": "Tôi quên thẻ", "source": "typed"})
+        self.assertEqual([e["source"] for e in rooms.events(doc, 0, wait_s=0)["events"] if e["kind"] == "phrase"], ["quick", "typed"])
+        self.err(400, "invalid_source", rooms.post, pat, "phrase", "p3", {"text": "a", "source": "x"})
+
     def test_duplicate_command_returns_same_seq(self):
         rooms, _, doc, pat = self.opened()
         a = rooms.post(doc, "message", "same", {"text": "Xin chào", "mode": "text"})

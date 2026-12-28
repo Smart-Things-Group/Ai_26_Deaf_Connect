@@ -48,8 +48,8 @@ class ExtrasTest(unittest.TestCase):
         conn.close()
         return response.status, response, data
 
-    def page(self, path, text):
-        return self.call("POST", path, {"text": text}, Origin="http://127.0.0.1:%d" % self.port, X_Requested_With="DeafConnect")
+    def page(self, path, text, **body):
+        return self.call("POST", path, dict(body, text=text), Origin="http://127.0.0.1:%d" % self.port, X_Requested_With="DeafConnect")
 
     def test_off_by_default(self):
         self.start()
@@ -65,6 +65,15 @@ class ExtrasTest(unittest.TestCase):
         self.assertEqual(self.page("/v1/signs/gloss", "ho " * 101)[0], 400)
         self.assertEqual(self.call("POST", "/v1/signs/gloss", {"text": "ho"}, X_Requested_With="DeafConnect")[0], 403)
         self.assertEqual(self.call("POST", "/v1/signs/gloss", {"text": "ho"}, Origin="http://evil.example", X_Requested_With="DeafConnect")[0], 403)
+
+    def test_gloss_replays_signed_words_without_reordering(self):
+        # DCV-109: Xem lại ở màn Hội thoại phát đúng từ đã ký; không sắp lại, không gọi Gemini.
+        from server.language.vsl_order import VslOrderer
+        self.start(extras=True, vsl_order=VslOrderer(None, None, []))
+        result = json.loads(self.page("/v1/signs/gloss", "Gọi điện cho bác sĩ.", words=["Gọi điện", "Bác sĩ"])[2])
+        self.assertEqual([s["code"] for s in result["signs"]], ["K05", "K07"])
+        self.assertEqual(self.page("/v1/signs/gloss", "a", words=[])[0], 400)
+        self.assertEqual(json.loads(self.page("/v1/signs/gloss", "a", words=["từ lạ"])[2])["status"], "reject")
 
     def test_text_to_sign_screen_uses_the_same_nnkh_order_as_the_doctor_page(self):
         # Chủ dự án 28-12-2026: màn Chữ -> Ký hiệu dùng chung bước sắp thứ tự NNKH (quy tắc + Gemini) với trang bác sĩ.

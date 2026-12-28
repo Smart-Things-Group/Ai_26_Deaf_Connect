@@ -51,7 +51,7 @@ Trang chủ có các nút sau:
 - Bắt đầu hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
     Chốt               chốt câu từ các ký hiệu đã nhận
     Dùng câu này       xác nhận câu, máy đọc câu thành tiếng
-    Sửa câu            sửa chữ trước khi dùng
+    Xem lại            nhân vật 3D phát lại các ký hiệu đã nhận
     Bỏ ký hiệu cuối    xóa ký hiệu vừa bị nhận sai
     Bỏ kết quả         bỏ cả câu
     Phát               đọc lại câu

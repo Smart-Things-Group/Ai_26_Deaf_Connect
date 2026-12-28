@@ -1,8 +1,9 @@
 // Giao diện iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026).
-// Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Xác nhận / Sửa / Bỏ.
+// Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Đúng / Xem lại / Bỏ.
 // Câu bác sĩ hiện chữ lớn; avatar ký phần ký được (câu phủ định, số, mức độ chỉ hiện chữ). Avatar ký thì camera tạm dừng.
 // Câu nhanh (23-12): bệnh nhân không cần ký vẫn nói được với bác sĩ.
-// Tiếng (23-12, chủ dự án): máy tính bảng đọc to những gì bệnh nhân gửi bác sĩ (câu ký, câu sửa, câu nhanh, phản hồi)
+// Xem lại (DCV-109): avatar phát lại câu bệnh nhân vừa ký; câu của bác sĩ luôn được ưu tiên. Gõ chữ: gõ, gửi và đọc to.
+// Tiếng (23-12, chủ dự án): máy tính bảng đọc to những gì bệnh nhân gửi bác sĩ (câu ký, câu gõ, câu nhanh, phản hồi)
 // bằng giọng trên Jetson (/v1/voice/offline); lỗi thì giọng trình duyệt chạy trên máy; không gửi nội dung ra Internet.
 (function () {
 "use strict";
@@ -25,8 +26,11 @@ function setArea(next) {
 }
 var askedArea = /[?&]area=police(&|$)/.test(location.search || "") ? "police" : "health";
 
-var inRoom = false, current = null, review = null, editing = null;
-var player = null, loading = null, playing = null;   // playing: {seq, count} khi avatar đang ký
+var inRoom = false, current = null, review = null;
+var player = null, loading = null;
+// job: lượt avatar đang nạp hoặc đang ký {owner: "doctor" | "self", seq, count}; playing = job khi avatar thật sự đang ký.
+// replayWanted: seq câu người ký muốn xem lại, chờ avatar ký xong câu của bác sĩ.
+var job = null, playing = null, replayWanted = null, typing = false;
 var activity = { signing: false, cameraOk: true, paused: false }, sentStatus = "", statusTimer = null;
 
 var client = C.createClient({
@@ -65,14 +69,14 @@ function leaveRoom() {
   stopSpeech();
   stopAvatar(false);
   sign.stop();
-  current = null; review = null; editing = null;
+  current = null; review = null; replayWanted = null;
+  closeType(true);
   $("doctor-text").textContent = "Chờ bác sĩ…";
   $("doctor-text").className = "doctor-text empty";
   $("doctor-signs").innerHTML = "";
   $("avatar-note").textContent = "Avatar sẽ ký câu của bác sĩ ở đây.";
   $("ack-row").hidden = true;
   $("doctor-offline").hidden = true;
-  $("edit-dialog").hidden = true;
   $("quick-sheet").hidden = true;
   $("patient-toast").hidden = true;
   renderReview();
@@ -112,7 +116,7 @@ function handleEvents(events, info) {
   events.forEach(function (event) {
     if (event.kind === "message" && event.from === "doctor") latest = event;
     else if (event.kind === "ack" && event.from === "patient" && event.value !== "replay") acks[event.message] = event.value;
-    else if (event.kind === "sign" && event.from === "patient") review = { seq: event.seq, text: event.text };
+    else if (event.kind === "sign" && event.from === "patient") review = { seq: event.seq, text: event.text, signs: (event.replay || {}).signs || [] };
     else if (event.kind === "sign_status" && review && event.sign === review.seq) review = null;
   });
   if (latest) showMessage(latest, latest.seq > info.handled && C.replayable(latest));
@@ -122,6 +126,10 @@ function handleEvents(events, info) {
 
 function showMessage(event, autoplay) {
   stopAvatar(true);
+  if (typing) {   // lời bác sĩ được ưu tiên: cất ô gõ (giữ chữ đang gõ) để người ký thấy avatar
+    closeType(false);
+    toast(T("Bác sĩ vừa nói. Chữ bạn đang gõ vẫn còn, bấm Gõ chữ để viết tiếp."));
+  }
   var view = C.messageView(event);
   current = { seq: event.seq, view: view };
   $("doctor-text").textContent = view.text;
@@ -139,51 +147,88 @@ function showMessage(event, autoplay) {
   $("avatar-replay").hidden = !view.avatar;
   $("avatar-note").textContent = !view.avatar ? "Câu này chỉ có chữ, hãy đọc câu phía dưới."
     : !autoplay ? "Bấm Ký lại để xem avatar ký." : "";
-  if (view.avatar && autoplay) playAvatar();
+  if (view.avatar && autoplay) playAvatar(); else wantReplay(null);
 }
 
 // ---------- avatar ----------
 function loadPlayer() {
   if (!loading) {
-    loading = Promise.resolve(makePlayer($("patient-avatar"), { onSign: onSign, onEnd: function () { stopAvatar(true); } }))
+    loading = Promise.resolve(makePlayer($("patient-avatar"), { onSign: onSign, onEnd: avatarEnded }))
       .then(function (p) { player = p; return p; }, function (error) { loading = null; throw error; });
   }
   return loading;
 }
-function playAvatar() {
-  if (!current || !current.view.avatar) return;
-  var seq = current.seq, view = current.view;
+function playCodes(owner, seq, codes) {
+  var mine = job = { owner: owner, seq: seq, count: 0 };
   $("avatar-note").textContent = "";
   loadPlayer().then(function (p) {
-    if (!current || current.seq !== seq || !inRoom) return;
-    var codes = view.codes.filter(function (code) { return !p.has || p.has(code); });
-    if (!codes.length) { avatarFailed(seq); return; }
-    playing = { seq: seq, count: codes.length };
-    sign.pause();
+    if (job !== mine || !inRoom) return;   // trong lúc nạp đã có câu khác hoặc đã rời phiên
+    codes = codes.filter(function (code) { return !p.has || p.has(code); });
+    if (!codes.length) { avatarFailed(mine); return; }
+    mine.count = codes.length;
+    playing = mine;
+    showOwner();
+    updateCamera();
     p.play(codes);
-    send("avatar", { message: seq, state: "playing", index: 0, count: codes.length });
+    if (owner === "doctor") send("avatar", { message: seq, state: "playing", index: 0, count: codes.length });
     reportStatus();
-  }, function () { avatarFailed(seq); });
+  }, function () { if (job === mine) avatarFailed(mine); });
 }
-function avatarFailed(seq) {
+function playAvatar() {
+  if (current && current.view.avatar) playCodes("doctor", current.seq, current.view.codes);
+}
+function avatarFailed(failed) {
+  job = null;
+  wantReplay(null);
+  if (failed.owner === "self") { $("avatar-note").textContent = "Máy này chưa phát lại được câu này."; return; }
   $("avatar-note").textContent = "Máy này chưa hiện được avatar. Hãy đọc câu chữ phía trên.";
-  send("avatar", { message: seq, state: "failed", index: 0, count: 0 });
+  send("avatar", { message: failed.seq, state: "failed", index: 0, count: 0 });
 }
+// Nhãn góc trên bên trái theo nguồn avatar đang ký thật; avatar nghỉ thì không có nhãn.
+function showOwner() {
+  $("avatar-owner-doctor").hidden = !playing || playing.owner !== "doctor";
+  $("avatar-owner-self").hidden = !playing || playing.owner !== "self";
+}
+function signItems(owner) { return $(owner === "self" ? "sign-review-signs" : "doctor-signs").children; }
 function onSign(index) {
-  Array.prototype.forEach.call($("doctor-signs").children, function (item, i) { item.className = i === index ? "now" : ""; });
-  if (playing && index >= 0) send("avatar", { message: playing.seq, state: "playing", index: index, count: playing.count });
+  if (!playing) return;
+  Array.prototype.forEach.call(signItems(playing.owner), function (item, i) { item.className = i === index ? "now" : ""; });
+  if (playing.owner === "doctor" && index >= 0) send("avatar", { message: playing.seq, state: "playing", index: index, count: playing.count });
 }
-// Dừng avatar (hết câu, bệnh nhân chạm khung camera, câu mới tới). report: báo bác sĩ "done".
+// Dừng avatar (hết câu, bệnh nhân chạm khung camera, câu mới tới). report: báo bác sĩ "done" nếu đang ký câu của bác sĩ.
 function stopAvatar(report) {
+  job = null;   // lượt còn đang nạp cũng bị hủy
   if (!playing) return;
   var done = playing;
   playing = null;
   if (player && player.playing !== false && player.pause) player.pause();
-  Array.prototype.forEach.call($("doctor-signs").children, function (item) { item.className = ""; });
-  if (report) send("avatar", { message: done.seq, state: "done", index: done.count, count: done.count });
-  sign.resume();
+  Array.prototype.forEach.call(signItems(done.owner), function (item) { item.className = ""; });
+  showOwner();
+  if (report && done.owner === "doctor") send("avatar", { message: done.seq, state: "done", index: done.count, count: done.count });
+  updateCamera();
   reportStatus();
 }
+function avatarEnded() {
+  stopAvatar(true);
+  if (review && replayWanted === review.seq) replaySign();
+}
+// Camera nghỉ khi avatar ký hoặc khi đang gõ chữ (tay gõ phím không bị nhận thành ký hiệu).
+function updateCamera() { if (playing || typing) sign.pause(); else sign.resume(); }
+
+// ---------- xem lại câu vừa ký (DCV-109) ----------
+function wantReplay(seq) {
+  replayWanted = seq;
+  $("sign-review-note").hidden = seq === null;
+  $("sign-review-note").textContent = seq === null ? "" : T("Avatar đang ký câu của bác sĩ. Ký xong sẽ phát lại câu của bạn.");
+}
+function replaySign() {
+  if (!review || !(review.signs || []).length) return;
+  if (job && job.owner === "doctor") { wantReplay(review.seq); return; }   // câu của bác sĩ được ưu tiên
+  stopAvatar(false);
+  wantReplay(null);
+  playCodes("self", review.seq, review.signs.map(function (s) { return s.code; }));
+}
+$("sign-replay").addEventListener("click", replaySign);
 
 // ---------- phát tiếng trên máy tính bảng ----------
 // Phiên kết thúc / rời trang: stopSpeech() tăng speechEpoch, hủy tải giọng, dừng tiếng đang phát và bỏ hàng chờ, để câu
@@ -205,7 +250,7 @@ function localVoice(text, pace) {
 // Tự phát tiếng, không bắt ai chạm (chủ dự án 28-12): lần chạm "Vào phiên khám" mở một AudioContext; trình duyệt (kể cả
 // Chrome Android, Safari) cho AudioContext đã mở trong lúc chạm phát tiếp mọi câu về sau mà không cần chạm thêm.
 // Thẻ <audio> chỉ là đường dự phòng. Trang tự tải lại thì AudioContext chưa mở được: bất kỳ lần chạm nào trên màn hình
-// (ký xong, Đúng/Sửa/Bỏ, Câu nhanh) cũng mở lại, và câu chưa phát được sẽ tự phát ngay, không cần nút riêng.
+// (ký xong, Đúng/Xem lại/Bỏ, Câu nhanh) cũng mở lại, và câu chưa phát được sẽ tự phát ngay, không cần nút riêng.
 var audioCtx = null, mutedSpeech = null;
 function unlockAudio() {
   var AC = window.AudioContext || window.webkitAudioContext;
@@ -322,40 +367,35 @@ sign.onSentence(function (said) {
     .filter(function (w) { return w; });
   speak(text);
   send("sign", { ref: String(said.id).slice(0, 64), text: text, words: words }).then(function (seq) {
-    if (typeof seq === "number") { review = { seq: seq, text: text }; renderReview(); }
+    if (typeof seq !== "number" || (review && review.seq >= seq)) return;   // sự kiện từ server (có ký hiệu) đã tới trước
+    review = { seq: seq, text: text }; renderReview();
   });
 });
 function renderReview() {
+  var seq = review ? review.seq : null, signs = (review && review.signs) || [], list = $("sign-review-signs");
+  if (job && job.owner === "self" && job.seq !== seq) stopAvatar(false);   // câu đang xem lại không còn trên màn hình
+  if (replayWanted !== null && replayWanted !== seq) wantReplay(null);
   $("sign-review").hidden = !review;
   $("sign-review-text").textContent = review ? review.text : "";
+  $("sign-replay").disabled = !signs.length;
+  var shown = seq + "/" + signs.length;
+  if (list.dataset.shown === shown) return;   // giữ dấu ký hiệu đang phát
+  list.dataset.shown = shown;
+  list.innerHTML = "";
+  signs.forEach(function (s) {
+    var item = document.createElement("li");
+    item.textContent = s.meaning;
+    list.appendChild(item);
+  });
 }
-function finishReview(value, text) {
+function finishReview(value) {
   if (!review) return;
-  var body = { sign: review.seq, value: value };
-  if (text) body.text = text;
+  var seq = review.seq;
   review = null; renderReview();
-  if (value === "edited") speak(text);
-  send("sign_status", body);
+  send("sign_status", { sign: seq, value: value });
 }
 $("sign-confirm").addEventListener("click", function () { finishReview("confirmed"); });
 $("sign-discard").addEventListener("click", function () { finishReview("discarded"); });
-$("sign-edit").addEventListener("click", function () {
-  if (!review) return;
-  editing = review.seq;
-  $("edit-dialog-text").value = review.text;
-  $("edit-dialog-count").textContent = review.text.length + " / 500";
-  $("edit-dialog").hidden = false;
-  $("edit-dialog-text").focus();
-});
-$("edit-dialog-save").addEventListener("click", function () {
-  if (editing === null) return;
-  var text = $("edit-dialog-text").value.trim();
-  if (!text || !review || review.seq !== editing) return;
-  editing = null;
-  $("edit-dialog").hidden = true;
-  finishReview("edited", text.slice(0, 500));
-});
-$("edit-dialog-cancel").addEventListener("click", function () { editing = null; });
 
 // ---------- phản hồi cho bác sĩ ----------
 var ACK_BUTTON = { understood: "ack-understood", not_understood: "ack-not-understood" };
@@ -371,11 +411,11 @@ function ack(value, button) {
 }
 $("ack-understood").addEventListener("click", function () { ack("understood", this); });
 $("ack-not-understood").addEventListener("click", function () { ack("not_understood", this); });
-$("avatar-replay").addEventListener("click", function () { ack("replay", this); stopAvatar(false); playAvatar(); });
+$("avatar-replay").addEventListener("click", function () { ack("replay", this); wantReplay(null); stopAvatar(false); playAvatar(); });
 
 // Chạm khung camera khi avatar đang ký: dừng avatar, ký tiếp.
 var cameraBox = document.querySelector(".camera");
-if (cameraBox) cameraBox.addEventListener("click", function () { if (playing) stopAvatar(true); });
+if (cameraBox) cameraBox.addEventListener("click", function () { if (playing) { wantReplay(null); stopAvatar(true); } });
 
 sign.onActivity(function (info) { activity = info; reportStatus(); });
 // Trạng thái gửi bác sĩ: chỉ khi đổi, tối đa một lần mỗi giây.
@@ -475,6 +515,49 @@ function sendQuick(text) {
 $("open-quick").addEventListener("click", function () { renderQuick(); $("quick-sheet").hidden = false; });
 $("quick-close").addEventListener("click", function () { $("quick-sheet").hidden = true; });
 
+// ---------- gõ chữ (DCV-109) ----------
+// Gõ xong bấm một nút: gửi cho bác sĩ và máy tính bảng đọc to. Câu gõ giữ nguyên chữ, không qua Gemini.
+var typeSending = false;
+function typeNote(text) { $("type-note").textContent = text; $("type-note").hidden = !text; }
+function typeReady() { $("type-send").disabled = typeSending || !$("type-text").value.trim(); }
+function closeType(clear) {
+  typing = false;
+  if (clear) { $("type-text").value = ""; typeSending = false; }
+  if ($("type-text").blur) $("type-text").blur();
+  $("type-sheet").hidden = true;
+  if (inRoom) updateCamera();
+}
+$("open-type").addEventListener("click", function () {
+  if (job && job.owner === "self") stopAvatar(false);
+  typing = true;
+  typeNote(""); typeReady();
+  $("type-sheet").hidden = false;
+  updateCamera();
+  $("type-text").focus();
+});
+$("type-text").addEventListener("input", typeReady);
+$("type-close").addEventListener("click", function () { closeType(false); });
+$("type-form").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var text = $("type-text").value.trim().slice(0, 500), epoch = speechEpoch;
+  if (!text || typeSending || !inRoom) return;
+  typeSending = true; typeReady(); typeNote("Đang gửi…");
+  send("phrase", { text: text, source: "typed" }).then(function (seq) {
+    if (epoch !== speechEpoch) return;   // phiên đã kết thúc: không đọc, không báo cho người dùng máy tiếp theo
+    typeSending = false; typeReady();
+    if (typeof seq !== "number") {
+      typeNote("Chưa gửi được. Kiểm tra kết nối rồi bấm gửi lại.");
+      if (!typing) toast("Câu vừa gõ chưa gửi được. Bấm Gõ chữ để gửi lại.");
+      return;
+    }
+    speak(text);
+    toast(T("Đã gửi cho bác sĩ: ") + text);
+    // Bác sĩ nói xen vào lúc đang gửi thì ô gõ đã cất; người ký đã gõ câu khác thì giữ câu đó.
+    if ($("type-text").value.trim().slice(0, 500) === text) $("type-text").value = "";
+    if (typing) closeType(false);
+  });
+});
+
 $("open-symptoms").addEventListener("click", function () {
   try { sessionStorage.setItem("dcv_role", "patient"); } catch (e) { /* bỏ qua */ }
   send("status", { activity: "symptoms", camera: "off" }).then(function () { location.href = "/web/symptom.html"; });
@@ -496,6 +579,8 @@ $("pair-form").addEventListener("submit", function (event) {
 
 try { $("patient-home").href = sessionStorage.getItem("dcv_home") || "/?camera=browser"; } catch (e) { /* giữ mặc định */ }
 $("quick-sheet").hidden = true;
+$("type-sheet").hidden = true;
+showOwner();
 $("patient-toast").hidden = true;
 showWaiting("");
 client.claim();
