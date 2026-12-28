@@ -41,6 +41,7 @@ function highlight(index) {
 function controls() {
   var button = $("avatar-play"), has = !!(player && player.duration);
   button.disabled = !has;
+  button.dataset.ic = !has || player.playing ? "pause" : player.ended ? "rotate-ccw" : "play";
   button.textContent = !has || player.playing ? "Tạm dừng" : player.ended ? "Ký lại" : "Ký tiếp";
 }
 function clear() {
@@ -174,7 +175,7 @@ document.addEventListener("visibilitychange", function () { if (document.hidden 
 function showSamples(list) {
   $("avatar-samples").textContent = "";
   list.forEach(function (text) {
-    var button = document.createElement("button"); button.type = "button"; button.textContent = text;
+    var button = document.createElement("button"); button.type = "button"; button.dataset.ic = "hand"; button.textContent = text;
     button.addEventListener("click", function () { $("avatar-text").value = text; sign(text); });
     $("avatar-samples").appendChild(button);
   });

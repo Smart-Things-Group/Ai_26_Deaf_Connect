@@ -18,8 +18,8 @@ var PLACES = [
   ["con_duong", "Trên đường", "trên đường"], ["ben_xe", "Bến xe", "ở bến xe"], ["cua_hang", "Cửa hàng", "ở cửa hàng"],
   ["sieu_thi", "Siêu thị", "ở siêu thị"], ["nha_hang", "Nhà hàng", "ở nhà hàng"], ["nha_cua", "Ở nhà", "ở nhà"]
 ];
-var DAYS = [["today", "Hôm nay"], ["yesterday", "Hôm qua"], ["other", "Ngày khác"], ["forgot", "Không nhớ"]];
-var PARTS = [["sáng", "Sáng"], ["trưa", "Trưa"], ["chiều", "Chiều"], ["tối", "Tối, đêm"]];
+var DAYS = [["today", "Hôm nay", "calendar-check"], ["yesterday", "Hôm qua", "calendar-minus"], ["other", "Ngày khác", "calendar-search"], ["forgot", "Không nhớ", "circle-question-mark"]];
+var PARTS = [["sáng", "Sáng", "sunrise"], ["trưa", "Trưa", "sun"], ["chiều", "Chiều", "sunset"], ["tối", "Tối, đêm", "moon"]];
 var DANGERS = [
   ["hurt", "vet_thuong", "Tôi bị thương", "Tôi bị thương."], ["here", "nguoi_xau", "Kẻ xấu còn ở đây", "Kẻ xấu còn ở đây."],
   ["follow", "theo_doi", "Có người theo dõi tôi", "Có người theo dõi tôi."], ["aid", "cap_cuu", "Tôi cần cấp cứu", "Tôi cần cấp cứu."]
@@ -156,7 +156,14 @@ function submit() {
 
 // ---------- màn hình ----------
 var STEPS = [["event", "Sự việc"], ["items", "Đồ bị mất"], ["where", "Ở đâu, khi nào"], ["review", "Xác nhận"]];
-function button(text, action, cls, off) { return '<button type="button" class="' + (cls || "btn") + '" data-do="' + action + '"' + (off ? " disabled" : "") + ">" + text + "</button>"; }
+// Mỗi nút có một biểu tượng (DCV-105, icons.css); nút đi tới thì mũi tên ở cuối.
+var ICONS = { next: "arrow-right", back: "arrow-left", leave: "arrow-left", "text-cancel": "arrow-left", submit: "send", review: "pencil", say: "volume-2",
+              "say-danger": "volume-2", safe: "shield-check", "text-save": "check", danger: "siren", "text-event": "keyboard",
+              "change-event": "pencil", "change-items": "pencil", "change-where": "pencil" };
+function button(text, action, cls, off) {
+  var icon = text === "Xong" ? "check" : action === "leave" && cls ? "messages-square" : ICONS[action];
+  return '<button type="button" class="' + (cls || "btn") + '" data-do="' + action + '" data-ic="' + icon + '"' + (icon === "arrow-right" ? " data-ic-end" : "") + (off ? " disabled" : "") + ">" + text + "</button>";
+}
 function steps(now) {
   var l = labels(draft), done = [l.event, l.items, [l.place, l.time].filter(Boolean).join(", ")];
   return '<ol class="steps">' + STEPS.map(function (s, i) {
@@ -170,11 +177,11 @@ function card(kind, x, on) {
     + (kind === "event" ? "<span>" + x[2] + "</span>" : "") + "</button>";
 }
 function other(kind, title, note, value) {
-  return '<button type="button" class="card other" data-do="text-' + kind + '" aria-pressed="' + !!value + '"><strong>' + (value ? esc(value) : title) + "</strong><span>" + note + "</span></button>";
+  return '<button type="button" class="card other" data-do="text-' + kind + '" data-ic="keyboard" aria-pressed="' + !!value + '"><strong>' + (value ? esc(value) : title) + "</strong><span>" + note + "</span></button>";
 }
 function chips(kind, list, now) {
   return '<div class="chips">' + list.map(function (x) {
-    return '<button type="button" data-' + kind + '="' + x[0] + '" aria-pressed="' + (now === x[0]) + '">' + (now === x[0] ? "✓ " : "") + x[1] + "</button>";
+    return '<button type="button" data-ic="' + x[2] + '" data-' + kind + '="' + x[0] + '" aria-pressed="' + (now === x[0]) + '">' + x[1] + "</button>";
   }).join("") + "</div>";
 }
 function dock(back, next) { return '<div class="dock">' + back + next + "</div>"; }
@@ -183,24 +190,24 @@ var screens = {
   event: function () {
     return steps(0) + "<h1>Chuyện gì đã xảy ra?</h1><div class=\"grid two\">" + EVENTS.map(function (x) { return card("event", x, draft.event === x[0]); }).join("") + "</div>"
       + RED + button(draft.event === "text" ? "✓ " + esc(draft.eventText) : "Chuyện khác", "text-event", "wide")
-      + dock(button("← Quay lại", "leave"), button(changing ? "Xong" : "Tiếp tục →", "next", "btn p", !draft.event));
+      + dock(button("Quay lại", "leave"), button(changing ? "Xong" : "Tiếp tục", "next", "btn p", !draft.event));
   },
   items: function () {
     var n = draft.items.length + (draft.itemText ? 1 : 0);
     return steps(1) + "<div><h1>Bạn mất đồ gì?</h1><p class=\"sub\">Chọn được nhiều món.</p></div><div class=\"grid\">"
       + ITEMS.map(function (x) { return card("item", x, draft.items.indexOf(x[0]) >= 0); }).join("") + other("item", "Đồ khác", "Gõ chữ", draft.itemText) + "</div>"
-      + dock(button("← Quay lại", "back"), button(changing ? "Xong" : "Tiếp tục" + (n ? " (" + n + " món)" : "") + " →", "next", "btn p", !n));
+      + dock(button("Quay lại", "back"), button(changing ? "Xong" : "Tiếp tục" + (n ? " (" + n + " món)" : ""), "next", "btn p", !n));
   },
   where: function () {
     return steps(2) + "<h1>Mất ở đâu?</h1><div class=\"grid four\">" + PLACES.map(function (x) { return card("place", x, draft.place === x[0]); }).join("")
       + other("place", "Nơi khác", "Gõ chữ", draft.place === "text" ? draft.placeText : "") + "</div>"
       + "<h2>Mất ngày nào?</h2>" + chips("day", DAYS, draft.day) + "<h2>Lúc nào trong ngày?</h2>" + chips("part", PARTS, draft.part)
-      + dock(button("← Quay lại", "back"), button("Xem lại →", "next", "btn p", !draft.place && !draft.day));
+      + dock(button("Quay lại", "back"), button("Xem lại", "next", "btn p", !draft.place && !draft.day));
   },
   text: function () {
     var q = { event: "Chuyện gì đã xảy ra?", item: "Bạn mất đồ gì?", place: "Mất ở đâu?" }[textFor];
     return "<h1><label for=\"report-input\">" + q + '</label></h1><textarea id="report-input" maxlength="' + (textFor === "event" ? 200 : 60) + '" placeholder="Gõ chữ ở đây…">' + esc(draft[textFor + "Text"]) + "</textarea>"
-      + dock(button("← Quay lại", "text-cancel"), button("Xong", "text-save", "btn p"));
+      + dock(button("Quay lại", "text-cancel"), button("Xong", "text-save", "btn p"));
   },
   review: function () {
     var l = labels(draft);
@@ -211,11 +218,11 @@ var screens = {
     return steps(3) + '<h1>Đây có đúng ý bạn không?</h1><p class="say">' + esc(sentence(draft)) + '</p><ul class="rows">'
       + row(draft.event !== "text" && draft.event, "Sự việc", l.event, "event") + row(draft.items[0], "Đồ bị mất", l.items, "items")
       + row(draft.place !== "text" && draft.place, "Nơi mất", l.place, "where") + row("", "Thời gian", l.time, "where") + "</ul>"
-      + dock(button("← Quay lại", "back"), button(busy ? "Đang gửi…" : inRoom() ? "Đúng, gửi cho cán bộ" : "Đúng, cho cán bộ xem", "submit", "btn p", busy));
+      + dock(button("Quay lại", "back"), button(busy ? "Đang gửi…" : inRoom() ? "Đúng, gửi cho cán bộ" : "Đúng, cho cán bộ xem", "submit", "btn p", busy));
   },
   show: function () {
     return '<h1>' + (sent ? "✓ Đã gửi cho cán bộ" : "Đưa màn hình này cho cán bộ") + '</h1><p class="say big">' + esc(sentence(draft)) + "</p>"
-      + dock(button("← Sửa lại", "review"), button("Đọc lại", "say") + button(inRoom() ? "Về phiên trình báo" : "Xong", "leave", "btn p"));
+      + dock(button("Sửa lại", "review"), button("Đọc lại", "say") + button(inRoom() ? "Về phiên trình báo" : "Xong", "leave", "btn p"));
   },
   danger: function () {
     var s = danger.state, title = { sending: "Đang báo cho cán bộ…", sent: "Đã báo cho cán bộ", seen: "Cán bộ đã nhận", failed: "Chưa báo được cho cán bộ", alone: "Đưa màn hình này cho người bên cạnh" }[s];
@@ -230,7 +237,9 @@ var screens = {
   }
 };
 function render() {
-  document.getElementById("report-home").textContent = inRoom() ? "← Về phiên" : "← Trang chủ";
+  var home = document.getElementById("report-home");
+  home.dataset.ic = inRoom() ? "messages-square" : "house";
+  home.textContent = inRoom() ? "Về phiên" : "Trang chủ";
   var top = app.dataset.page === page ? app.scrollTop : 0;
   app.dataset.page = page;
   app.innerHTML = screens[page]();

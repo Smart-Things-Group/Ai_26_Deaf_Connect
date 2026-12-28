@@ -466,19 +466,19 @@ updateCropGuide();
 // ---------- câu nhanh ----------
 // Câu mẫu giao tiếp chung, chưa được chuyên gia y tế / người Điếc duyệt (ghi trong README).
 var QUICK = [
-  ["Trả lời", ["Có.", "Không.", "Tôi không chắc."]],
-  ["Giao tiếp", ["Tôi chưa hiểu, vui lòng viết lại.", "Vui lòng nói chậm hơn.", "Vui lòng chờ tôi một chút.",
-                 "Tôi cần phiên dịch viên ngôn ngữ ký hiệu."]],
-  ["Nhu cầu", ["Tôi đang bị đau.", "Tôi cần đi vệ sinh.", "Tôi muốn uống nước.", "Tôi muốn người nhà vào cùng.",
-               "Tôi bị dị ứng thuốc."]],
-  ["Kết thúc", ["Tôi đã hiểu, cảm ơn bác sĩ."]]
+  ["Trả lời", [["Có.", "check"], ["Không.", "x"], ["Tôi không chắc.", "circle-question-mark"]]],
+  ["Giao tiếp", [["Tôi chưa hiểu, vui lòng viết lại.", "pencil"], ["Vui lòng nói chậm hơn.", "turtle"], ["Vui lòng chờ tôi một chút.", "hourglass"],
+                 ["Tôi cần phiên dịch viên ngôn ngữ ký hiệu.", "hand"]]],
+  ["Nhu cầu", [["Tôi đang bị đau.", "frown"], ["Tôi cần đi vệ sinh.", "toilet"], ["Tôi muốn uống nước.", "glass-water"], ["Tôi muốn người nhà vào cùng.", "users"],
+               ["Tôi bị dị ứng thuốc.", "pill"]]],
+  ["Kết thúc", [["Tôi đã hiểu, cảm ơn bác sĩ.", "thumbs-up"]]]
 ];
 var QUICK_POLICE = [
-  ["Trả lời", ["Có.", "Không.", "Tôi không nhớ."]],
-  ["Giao tiếp", ["Tôi là người Điếc.", "Tôi không nói được.", "Tôi chưa hiểu, vui lòng viết lại.", "Vui lòng chờ tôi một chút.",
-                 "Tôi cần phiên dịch viên ngôn ngữ ký hiệu."]],
-  ["Trình báo", ["Tôi bị mất đồ.", "Tôi không thấy người lấy.", "Tôi có thấy người lấy.", "Xin gọi người nhà giúp tôi."]],
-  ["Kết thúc", ["Tôi đã hiểu, cảm ơn cán bộ."]]
+  ["Trả lời", [["Có.", "check"], ["Không.", "x"], ["Tôi không nhớ.", "circle-question-mark"]]],
+  ["Giao tiếp", [["Tôi là người Điếc.", "ear-off"], ["Tôi không nói được.", "mic-off"], ["Tôi chưa hiểu, vui lòng viết lại.", "pencil"], ["Vui lòng chờ tôi một chút.", "hourglass"],
+                 ["Tôi cần phiên dịch viên ngôn ngữ ký hiệu.", "hand"]]],
+  ["Trình báo", [["Tôi bị mất đồ.", "package-search"], ["Tôi không thấy người lấy.", "eye-off"], ["Tôi có thấy người lấy.", "eye"], ["Xin gọi người nhà giúp tôi.", "phone"]]],
+  ["Kết thúc", [["Tôi đã hiểu, cảm ơn cán bộ.", "thumbs-up"]]]
 ];
 var toastTimer = null;
 function toast(text) {
@@ -495,10 +495,12 @@ function renderQuick() {
     head.className = "quick-group";
     head.textContent = group[0];
     list.appendChild(head);
-    group[1].forEach(function (text) {
+    group[1].forEach(function (item) {
+      var text = item[0];
       var button = document.createElement("button");
       button.type = "button";
       button.className = "quick-phrase";
+      button.dataset.ic = item[1];
       button.textContent = text;
       button.addEventListener("click", function () { sendQuick(text); });
       list.appendChild(button);

@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-29-replay-type";
+var WEB_BUILD = "2026-12-29-icons-clips";
 // Trang /patient/ (iPad bệnh nhân trong phiên khám, 22-12-2026): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/patient\/?$/.test(location.pathname || "") ? "patient" : "";
@@ -726,7 +726,7 @@ function renderHistory() {
   chat.sessions.forEach(function (session) {
     var card = document.createElement("div"); card.className = "history-card";
     var active = session.lifecycle === "active";
-    var open = document.createElement("button"); open.className = "history-item"; open.type = "button";
+    var open = document.createElement("button"); open.className = "history-item"; open.dataset.ic = "messages-square"; open.type = "button";
     var head = document.createElement("span"); head.className = "history-head";
     var when = document.createElement("span"); when.textContent = timeOf(session.createdAt);
     var state = document.createElement("span"); state.className = "history-state" + (active ? " active" : "");
@@ -741,7 +741,7 @@ function renderHistory() {
       else renderHistoryDetail(session);
     };
     var actions = document.createElement("div"); actions.className = "history-actions";
-    var remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Xóa phiên";
+    var remove = document.createElement("button"); remove.type = "button"; remove.dataset.ic = "trash-2"; remove.textContent = "Xóa phiên";
     remove.onclick = function () {
       if (!confirm("Xóa phiên này và mọi lượt trên thiết bị này?")) return;
       chat.sessions = chat.sessions.filter(function (x) { return x.id !== session.id; });
@@ -755,7 +755,7 @@ function renderHistory() {
 function renderHistoryDetail(session) {
   var host = $("history-list"); host.textContent = "";
   var back = document.createElement("button"); back.type = "button"; back.className = "full-action secondary-action";
-  back.textContent = "← Danh sách phiên"; back.onclick = renderHistory; host.appendChild(back);
+  back.dataset.ic = "arrow-left"; back.textContent = "Danh sách phiên"; back.onclick = renderHistory; host.appendChild(back);
   var title = document.createElement("p"); title.className = "history-detail-title";
   title.textContent = timeOf(session.createdAt) + " · Đã kết thúc · " + session.turns.length + " lượt";
   host.appendChild(title);
@@ -787,18 +787,18 @@ function renderQuick() {
   var sample = $("sample-phrases"), personal = $("personal-phrases");
   sample.textContent = ""; personal.textContent = "";
   samplePhrases[quickContext].filter(function (x) { return x.toLocaleLowerCase("vi").includes(query); }).forEach(function (text) {
-    var button = document.createElement("button"); button.className = "phrase-item"; button.textContent = text;
+    var button = document.createElement("button"); button.className = "phrase-item"; button.dataset.ic = "message-square-text"; button.textContent = text;
     button.onclick = function () { choosePhrase(text); }; sample.appendChild(button);
   });
   chat.personal.filter(function (x) { return x.context === quickContext && x.text.toLocaleLowerCase("vi").includes(query); }).forEach(function (phrase) {
     var wrapper = document.createElement("div");
     var row = document.createElement("div"); row.className = "phrase-personal";
-    var button = document.createElement("button"); button.className = "phrase-item"; button.textContent = phrase.text;
+    var button = document.createElement("button"); button.className = "phrase-item"; button.dataset.ic = "message-square-text"; button.textContent = phrase.text;
     button.onclick = function () { choosePhrase(phrase.text); };
     var options = document.createElement("div"); options.className = "phrase-options";
-    var edit = document.createElement("button"); edit.textContent = "Sửa câu";
+    var edit = document.createElement("button"); edit.dataset.ic = "pencil"; edit.textContent = "Sửa câu";
     edit.onclick = function () { openPhraseEditor(phrase); };
-    var remove = document.createElement("button"); remove.textContent = "Xóa câu";
+    var remove = document.createElement("button"); remove.dataset.ic = "trash-2"; remove.textContent = "Xóa câu";
     remove.onclick = function () {
       if (confirm("Xóa câu cá nhân này?")) {
         chat.personal = chat.personal.filter(function (x) { return x.id !== phrase.id; });
@@ -1300,6 +1300,7 @@ $("home-history").addEventListener("click", function () { showPage("history"); }
 $("conversation-menu-button").addEventListener("click", function () { $("conversation-menu").hidden = !$("conversation-menu").hidden; });
 $("auto-speak").addEventListener("click", function () {
   chat.autoSpeak = !chat.autoSpeak; saveChat();
+  this.dataset.ic = chat.autoSpeak ? "volume-2" : "volume-x";
   this.textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
   $("conversation-menu").hidden = true;
 });
@@ -1439,7 +1440,7 @@ var returning = false;
 try { returning = sessionStorage.getItem("dcv_returning") === "1"; sessionStorage.removeItem("dcv_returning"); } catch (e) { /* bị chặn lưu */ }
 if (!returning && ROLE !== "patient") startFreshVisit();
 render();
-$("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
+$("auto-speak").dataset.ic = chat.autoSpeak ? "volume-2" : "volume-x"; $("auto-speak").textContent = "Tự phát sau khi chốt: " + (chat.autoSpeak ? "Bật" : "Tắt");
 if (ROLE === "patient") {
   document.body.classList.add("role-patient");
   $("toggle").hidden = true;

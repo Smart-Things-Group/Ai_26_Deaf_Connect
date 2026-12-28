@@ -135,6 +135,28 @@ class ExtrasTest(unittest.TestCase):
         for name in ("symptom.html", "symptom.css", "symptom.js", "symptom_body.js", "symptom_shape.js", "symptom_icons.js", "symptom_catalog.json", "avatar.js", "signs.js"):
             self.assertEqual(self.call("GET", "/web/" + name)[0], 200, name)
 
+    def test_signer_buttons_have_icons(self):
+        # DCV-105: mọi nút trên màn của người ký có biểu tượng, và tên biểu tượng phải có trong icons.css.
+        css = (WEB / "icons.css").read_text("utf-8")
+        known = set(re.findall(r'\[data-ic="([\w-]+)"\]\{--ic:', css))
+        for name in ("index.html", "symptom.html", "report.html"):
+            html = (WEB / name).read_text("utf-8")
+            self.assertIn("/web/icons.css", html, name)
+            for button in re.findall(r"<button\b.*?</button>", html, re.S):
+                self.assertTrue("data-ic=" in button or "<svg" in button, "%s: %s" % (name, button[:90]))
+            self.assertLessEqual(set(re.findall(r'data-ic="([\w-]+)"', html)), known, name)
+        for name in ("symptom.js", "report.js"):
+            table = re.search(r"(?:const|var) ICONS ?= ?\{(.*?)\};", (WEB / name).read_text("utf-8"), re.S).group(1)
+            icons = set(re.findall(r""": ?["']([\w-]+)["']""", table))
+            self.assertGreater(len(icons), 8, name)
+            self.assertLessEqual(icons, known, name)
+        for name in ("app.js", "avatar.js"):
+            for line in re.findall(r"dataset\.ic = ([^;]+);", (WEB / name).read_text("utf-8")):
+                self.assertLessEqual(set(re.findall(r'"([\w-]+)"', line)), known, line)
+        phrases = re.findall(r'\["[^"\]]+\.", "([\w-]+)"\]', (WEB / "patient.js").read_text("utf-8") + (WEB / "areas.js").read_text("utf-8"))
+        self.assertGreater(len(phrases), 25)
+        self.assertLessEqual(set(phrases), known)
+
     def test_belly_symptoms_have_sign_clips(self):
         # DCV-104: vùng bụng chọn bằng hình động; mỗi mã phải có trong danh mục và có tệp hình động nhiều khung.
         source = (WEB / "symptom.js").read_text("utf-8")

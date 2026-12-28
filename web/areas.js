@@ -38,22 +38,22 @@ var HUBS = {
   health: { name: "Y tế", title: "Bạn cần gì về sức khỏe?", cards: [
       ["kham_benh", "Khám với bác sĩ", "Ký hiệu, xem nhân vật 3D ký lại lời bác sĩ. Dùng hai máy.", "/patient/"],
       ["dau_bung", "Mô tả triệu chứng", "Chạm vào chỗ đau rồi chọn hình. Không cần ký hay gõ chữ.", "/web/symptom.html"]],
-    phrases: ["Tôi bị đau bụng.", "Tôi bị khó thở.", "Tôi cần đi vệ sinh.", "Xin gọi người nhà giúp tôi."] },
+    phrases: [["Tôi bị đau bụng.", "frown"], ["Tôi bị khó thở.", "wind"], ["Tôi cần đi vệ sinh.", "toilet"], ["Xin gọi người nhà giúp tôi.", "phone"]] },
   police: { name: "Trình báo công an", title: "Bạn cần báo chuyện gì?", cards: [
       ["cong_an", "Trình báo với cán bộ", "Ký hiệu, chọn câu nhanh hoặc chọn hình. Dùng hai máy.", "/patient/?area=police"],
       ["trom_cap", "Kể lại bằng hình", "Chọn sự việc, đồ bị mất, nơi và lúc mất.", "/web/report.html"]],
-    phrases: ["Tôi bị mất đồ.", "Tôi là người Điếc.", "Tôi không nói được.", "Xin gọi người nhà giúp tôi."], danger: true }
+    phrases: [["Tôi bị mất đồ.", "package-search"], ["Tôi là người Điếc.", "ear-off"], ["Tôi không nói được.", "mic-off"], ["Xin gọi người nhà giúp tôi.", "phone"]], danger: true }
 };
 function hub(id) {
   var h = HUBS[id], page = $(id + "-page");
-  page.innerHTML = '<header class="area-bar"><button type="button" class="area-back" data-home>← Trang chủ</button><b>EAR CONNEX<small>' + h.name + "</small></b></header>"
+  page.innerHTML = '<header class="area-bar"><button type="button" class="area-back" data-home data-ic="house">Trang chủ</button><b>EAR CONNEX<small>' + h.name + "</small></b></header>"
     + '<div class="hub-body"><h1>' + h.title + "</h1>"
     + h.cards.map(function (c) {
         return '<button type="button" class="hub-card" data-go="' + c[3] + '"><img src="/web/clip_' + c[0] + '.webp" alt="">'
-          + "<span><strong>" + c[1] + "</strong>" + c[2] + '</span><i aria-hidden="true">→</i></button>';
+          + "<span><strong>" + c[1] + "</strong>" + c[2] + '</span><i aria-hidden="true" data-ic="arrow-right"></i></button>';
       }).join("")
-    + '<h2>Câu nhanh</h2><div class="hub-phrases">' + h.phrases.map(function (p) { return '<button type="button" data-say>' + p + "</button>"; }).join("") + "</div>"
-    + (h.danger ? '<button type="button" class="danger-button" data-go="/web/report.html#danger">Tôi đang gặp nguy hiểm. Cần giúp ngay</button>' : "") + "</div>";
+    + '<h2>Câu nhanh</h2><div class="hub-phrases">' + h.phrases.map(function (p) { return '<button type="button" data-say data-ic="' + p[1] + '">' + p[0] + "</button>"; }).join("") + "</div>"
+    + (h.danger ? '<button type="button" class="danger-button" data-ic="siren" data-go="/web/report.html#danger">Tôi đang gặp nguy hiểm. Cần giúp ngay</button>' : "") + "</div>";
   page.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
