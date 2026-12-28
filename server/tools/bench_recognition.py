@@ -74,8 +74,14 @@ def timed(obj, name, spent):
     setattr(obj, name, wrapper)
 
 
-def run(name, frames, fps):
+def run(name, frames, fps, live=False):
     classifier, _ = preflight(MODELS_PATH, name)
+    if live:  # như server/__main__.py --live-signing
+        from ..recognition.classifier import LIVE_CHOOSER, LIVE_FOLDER, LIVE_MODELS
+        from ..recognition.rolling_decoder import live_signing
+        classifier.decoder_config = live_signing(classifier.decoder_config)
+        classifier.single_hand = True
+        classifier.add_voters(MODELS_PATH / LIVE_FOLDER, LIVE_MODELS, LIVE_CHOOSER)
     tracker = (HandPoseTracker(task_path(MODELS_PATH), pose_task_path(MODELS_PATH)) if classifier.uses_pose
                else HandTracker(task_path(MODELS_PATH)))
     spent = {}
@@ -95,7 +101,7 @@ def run(name, frames, fps):
     finally:
         recognizer.close()
     ms = np.array(times[30:])  # bỏ 30 ảnh khởi động
-    return {"model": name, "frames": len(ms), "ms_p50": round(float(np.percentile(ms, 50)), 1),
+    return {"model": name, "live_signing": live, "frames": len(ms), "ms_p50": round(float(np.percentile(ms, 50)), 1),
             "ms_p95": round(float(np.percentile(ms, 95)), 1), "ms_max": round(float(ms.max()), 1),
             "frames_per_s": round(1000 / float(ms.mean()), 1), "words": words,
             "parts": {k: {"calls": len(v), "ms_mean": round(float(np.mean(v)), 1)} for k, v in spent.items()}}
@@ -107,10 +113,11 @@ def main():
     parser.add_argument("--frames", type=int, default=300)
     parser.add_argument("--fps", type=int, default=30, help="camera clock used for timestamps")
     parser.add_argument("--models", default="k12_v11,k12_a5")
+    parser.add_argument("--live-signing", action="store_true", help="measure with --live-signing (k16_a6 only)")
     args = parser.parse_args()
     frames = grab(args.video if args.video else 0, args.frames)
     report = {"machine": platform.node(), "platform": platform.platform(), "source": args.video or "webcam 0",
-              "results": [run(name, frames, args.fps) for name in args.models.split(",")]}
+              "results": [run(name, frames, args.fps, args.live_signing) for name in args.models.split(",")]}
     print(json.dumps(report, ensure_ascii=False, indent=1))
 
 

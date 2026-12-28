@@ -537,7 +537,7 @@ Chỉ dùng với `k16_a6`. Từ hai tay cần ít nhất 30% mẫu thấy đủ
 Thêm 28-12-2026, cùng tùy chọn này:
 - **Ba model cùng quyết định:** cần `server/models/k16_live/mot_tay.onnx` và `doi_vai.onnx` (SHA256 khóa trong `server/recognition/classifier.py`). `doi_vai` chọn từ, A6 và hai model kia bỏ phiếu có phải ký hiệu không. Ngưỡng 0,7 (K04 0,8) giữ nguyên.
 - **Đoán tay bị che** (`server/recognition/hand_fill.py`): tối đa 0,8 s khi tay đã hiện lại, 0,3 s khi còn bị che; màn hình vẽ nét đứt màu cam.
-- **Hết câu sau 1,3 s nghỉ tay** thay vì 2,0 s.
+- **Hết câu sau 1,3 s nghỉ tay** thay vì 2,0 s. Muốn lâu hơn: đặt `phrase_pause_s` và `live_pause_s` trong `server/config.local.json` (Jetson: cả hai 1,5). Bật sẵn cho mọi lần chạy: `"live_signing": true` cũng trong tệp đó.
 
 Số đo: [backlight_spike](../experiments/backlight_spike/README.md).
 

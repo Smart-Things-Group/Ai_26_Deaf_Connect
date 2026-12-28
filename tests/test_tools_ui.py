@@ -104,6 +104,15 @@ class ConfigUpgradeTest(TempCase):
         config = load_or_create(path)
         self.assertEqual((config["token"], config["model"], config["phrase_pause_s"]), ("t" * 40, "k12_a5", 2.0))
 
+    def test_live_pause_is_optional_and_checked(self):
+        path = self.tmp / "live.json"
+        for value, ok in ((1.5, True), (0.1, False), ("1.5", False), (True, False)):
+            path.write_text(json.dumps({"token": "t" * 40, "live_pause_s": value}))
+            if ok:
+                self.assertEqual(load_or_create(path)["live_pause_s"], value)
+            else:
+                self.assertRaises(ValueError, load_or_create, path)
+
 
 class PackageTest(TempCase):
     def test_zip_has_only_client_code_and_no_private_data(self):
