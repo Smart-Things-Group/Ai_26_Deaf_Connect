@@ -82,7 +82,7 @@ function handleState(state) {
 var JOIN_ERROR = { key_used: "Mã QR này đã được dùng. Nhờ người Điếc bấm “Hiện mã mới” rồi quét lại.",
                    code_wrong: "Mã chưa đúng. Xem lại mã trên máy người Điếc.",
                    code_required: "Hãy nhập mã 4 số trên máy người Điếc.",
-                   code_locked: "Nhập sai nhiều lần. Chờ 30 giây rồi nhập mã mới trên máy người Điếc." };
+                   code_locked: "Nhập sai nhiều lần. Chờ ít nhất 30 giây rồi nhập lại, hoặc quét mã QR." };
 var joining = false;
 async function joinRoom(by) {
   if (joining) return;

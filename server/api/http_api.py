@@ -393,12 +393,14 @@ class Handler(BaseHTTPRequestHandler):
                                                     for p in PHRASES[area]()]})
             if action == ("POST", "open"):
                 body = self._consult_body()
-                return self._json(201, rooms.open(body.get("client_id"), body.get("area", "health")), cache=False)
+                return self._json(201, rooms.open(body.get("client_id"), body.get("area", "health"),
+                                                  address=self.client_address[0]), cache=False)
             if action == ("GET", "invite"):
                 return self._json(200, self._invite(rooms.invite(token)), cache=False)
             if action == ("POST", "join"):
                 body = self._consult_body()
-                return self._json(200, rooms.join(body.get("client_id"), body.get("code"), body.get("key")), cache=False)
+                return self._json(200, rooms.join(body.get("client_id"), body.get("code"), body.get("key"),
+                                                  address=self.client_address[0]), cache=False)
             if action == ("POST", "end"):
                 self._consult_body()
                 rooms.end(token)

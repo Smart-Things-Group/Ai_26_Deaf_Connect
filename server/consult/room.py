@@ -26,11 +26,16 @@ MAX_FIELD = 120
 MAX_ITEM_TEXT = 800
 CLOSED_MEMORY = 16
 # Người nghe vào phiên bằng khóa trong mã QR hoặc mã 4 số. Cả hai đổi sau mỗi lần vào và khi người ký bấm "Hiện mã mới".
-# Mã 4 số dễ đoán nên sai 5 lần thì khóa đường nhập mã 30 giây và đổi mã; khóa QR 128 bit không bị ảnh hưởng.
+# Mã 4 số dễ đoán: mỗi máy sai 5 lần thì máy đó phải chờ 30 giây, lần sau gấp đôi, tối đa 15 phút; nhập đúng không xóa số
+# lần sai. Cả mạng sai quá 40 lần trong 10 phút thì tạm ngừng nhập mã. Khóa QR 128 bit và mã của các phiên không bị ảnh hưởng.
 CODE_DIGITS = 4
 MAX_WRONG = 5
 LOCK_S = 30.0
+MAX_LOCK_S = 900.0
+WRONG_MEMORY_S = 3600.0   # quên số lần sai của một máy sau một giờ không sai thêm
+MAX_WRONG_ALL, WRONG_ALL_S = 40, 600.0
 MAX_ROOMS = 4
+MAX_ROOMS_PER_ADDRESS = 2   # một máy không chiếm hết chỗ của các máy khác
 INVITE_IDLE_S = 120.0   # phiên chưa có người nghe mà máy người ký không còn liên lạc thì đóng
 ROLE_KINDS = {
     # camera, sign: người nghe dùng camera máy mình quay người ký (29-12); người ký vẫn là người xác nhận câu
@@ -158,6 +163,7 @@ class _Room:
         self.had_partner = False
         self.camera = False    # người nghe đang bật camera quay người ký
         self.code = self.key = None
+        self.address = None    # IP máy người ký, chỉ để giới hạn số phiên mỗi máy
 
 
 class ConsultRooms:
@@ -171,8 +177,8 @@ class ConsultRooms:
         self.max_waiters = max_waiters
         self.cond = Condition()
         self.rooms = []
-        self.wrong = 0
-        self.locked_until = 0.0
+        self.wrong = {}            # IP -> [số lần sai, lần sai cuối, khóa tới]
+        self.wrong_all = deque(maxlen=MAX_WRONG_ALL)   # thời điểm các lần sai gần nhất của mọi máy
         self.closed = deque(maxlen=CLOSED_MEMORY)  # token của phiên đã đóng -> 410 thay vì 401
         self.waiters = 0
 
@@ -236,7 +242,7 @@ class ConsultRooms:
         return client_id
 
     # --- API ---
-    def open(self, client_id, area="health"):
+    def open(self, client_id, area="health", address=None):
         """Người ký mở phiên. Cùng máy, cùng lĩnh vực thì vào lại phiên cũ; đổi lĩnh vực thì đóng phiên cũ."""
         client_id = self._client(client_id)
         if not isinstance(area, str) or area not in AREAS:
@@ -248,9 +254,11 @@ class ConsultRooms:
                 self._close(room)
                 room = None
             if room is None:
-                if len(self.rooms) >= MAX_ROOMS:
+                own = sum(1 for r in self.rooms if address and r.address == address)
+                if len(self.rooms) >= MAX_ROOMS or own >= MAX_ROOMS_PER_ADDRESS:
                     raise RoomError(503, "rooms_full")
                 room = _Room(self.clock(), self.max_events, area)
+                room.address = address
                 self.rooms.append(room)
                 self._new_token(room, "patient", client_id)
                 self._new_invite(room)
@@ -279,12 +287,12 @@ class ConsultRooms:
         with self.cond:
             self._close(self._auth(token)[0])
 
-    def join(self, client_id, code=None, key=None):
+    def join(self, client_id, code=None, key=None, address=None):
         """Người nghe vào phiên bằng khóa trong QR hoặc mã 4 số. Máy đang ở trong phiên thì vào lại không cần mã."""
         client_id = self._client(client_id)
         with self.cond:
             self._sweep()
-            room = self._invited(code, key, client_id)
+            room = self._invited(code, key, client_id, address)
             if room.clients["doctor"] == client_id and room.tokens["doctor"]:
                 room.seen["doctor"] = room.touched = self.clock()
             else:
@@ -295,7 +303,7 @@ class ConsultRooms:
                 self._add(room, "partner_joined", "server")
             return {"room": room.id, "doctor_token": room.tokens["doctor"], "seq": room.seq, "area": room.area}
 
-    def _invited(self, code, key, client_id):
+    def _invited(self, code, key, client_id, address):
         free = [r for r in self.rooms if not r.tokens["doctor"]]
         seat = next((r for r in self.rooms if r.tokens["doctor"] and r.clients["doctor"] == client_id), None)
         if isinstance(key, str) and key:
@@ -309,20 +317,21 @@ class ConsultRooms:
                 raise RoomError(403, "code_required")
             return seat
         now = self.clock()
-        if now < self.locked_until:
+        for old in [a for a, w in self.wrong.items() if now - w[1] > WRONG_MEMORY_S]:
+            del self.wrong[old]
+        mine = self.wrong.get(address, [0, now, 0.0])
+        busy = len(self.wrong_all) == MAX_WRONG_ALL and now - self.wrong_all[0] < WRONG_ALL_S
+        if now < mine[2] or busy:
             raise RoomError(429, "code_locked")
         given = code.strip().encode("utf-8", "replace")
         found = next((r for r in free if hmac.compare_digest(r.code.encode(), given)), None)
         if found is not None:
-            self.wrong = 0
             return found
-        self.wrong += 1
-        if self.wrong >= MAX_WRONG:
-            self.wrong = 0
-            self.locked_until = now + LOCK_S
-            for room in free:
-                self._new_invite(room)
-            self.cond.notify_all()
+        mine[0], mine[1] = mine[0] + 1, now
+        if mine[0] % MAX_WRONG == 0:
+            mine[2] = now + min(MAX_LOCK_S, LOCK_S * 2 ** min(mine[0] // MAX_WRONG - 1, 10))
+        self.wrong[address] = mine
+        self.wrong_all.append(now)
         raise RoomError(403, "code_wrong")
 
     def release_partner(self, token):

@@ -273,21 +273,48 @@ class RoomTest(unittest.TestCase):
         self.err(410, "room_closed", rooms.post, doc, "message", "z", {"text": "a", "mode": "text"})
         self.assertTrue(rooms.open("tab1")["patient_token"])  # phiên mới mở được ngay
 
-    def test_code_rotates_and_locks_after_five_wrong(self):
+    def test_wrong_codes_lock_only_the_guessing_address(self):
         rooms, now = make()
-        opened = rooms.open("tab1")
-        pat, code = opened["patient_token"], opened["pair_code"]
-        wrong = "0000" if code != "0000" else "1111"
-        key = rooms.invite(pat)["key"]
-        for _ in range(5):
-            self.err(403, "code_wrong", rooms.join, "bad", code=wrong)
-        self.err(429, "code_locked", rooms.join, "phone1", code=code)
-        self.err(403, "key_used", rooms.join, "phone1", key=key)
+        a, b = rooms.open("tab1"), rooms.open("tab2")
+        invites = [rooms.invite(r["patient_token"]) for r in (a, b)]
+        wrong = next(c for c in ("0000", "1111", "2222") if c not in (invites[0]["code"], invites[1]["code"]))
+
+        def guess(n):
+            for _ in range(n):
+                self.err(403, "code_wrong", rooms.join, "bad", code=wrong, address="10.0.0.9")
+
+        guess(4)
+        got = rooms.join("bad", code=invites[1]["code"], address="10.0.0.9")   # nhập đúng không xóa số lần sai
+        self.assertEqual(got["room"], b["room"])
+        guess(1)
+        self.err(429, "code_locked", rooms.join, "bad2", code=invites[0]["code"], address="10.0.0.9")
+        self.assertEqual(rooms.invite(a["patient_token"]), invites[0], "mã và khóa của phiên khác giữ nguyên")
         now[0] += 31
-        new = self.code(rooms, pat)
-        self.assertNotEqual(new, code, "sai 5 lần thì đổi mã")
-        self.err(403, "code_wrong", rooms.join, "phone1", code=code)
-        self.assertTrue(rooms.join("phone1", code=new)["doctor_token"])
+        guess(5)
+        now[0] += 31
+        self.err(429, "code_locked", rooms.join, "bad2", code=invites[0]["code"], address="10.0.0.9")   # lần hai: 60 giây
+        self.assertEqual(rooms.join("pc1", code=invites[0]["code"], address="10.0.0.8")["room"], a["room"])
+
+    def test_guessing_from_many_addresses_pauses_codes_but_not_qr(self):
+        rooms, now = make()
+        pat = rooms.open("tab1")["patient_token"]
+        invite = rooms.invite(pat)
+        wrong = "0000" if invite["code"] != "0000" else "1111"
+        for n in range(40):
+            self.err(403, "code_wrong", rooms.join, "bad", code=wrong, address="10.0.1.%d" % n)
+        self.err(429, "code_locked", rooms.join, "pc1", code=invite["code"], address="10.0.0.8")
+        rooms.join("phone1", key=invite["key"], address="10.0.0.7")
+        rooms.release_partner(pat)
+        now[0] += 601
+        rooms.join("pc1", code=rooms.invite(pat)["code"], address="10.0.0.8")
+
+    def test_one_address_cannot_take_every_room(self):
+        rooms, _ = make()
+        for n in range(2):
+            rooms.open("bad%d" % n, address="10.0.0.9")
+        self.err(503, "rooms_full", rooms.open, "bad2", address="10.0.0.9")
+        rooms.open("bad1", address="10.0.0.9")   # vào lại phiên cũ vẫn được
+        rooms.open("tab1", address="10.0.0.8")
 
     def test_role_of_token(self):
         rooms, _, doc, pat = self.opened()
