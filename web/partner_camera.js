@@ -17,7 +17,7 @@
   function create(h) {
     var turn = 0, on = false, stream = null, facing = "environment", busy = false;
     var session = null, token = null, cursor = 0, seq = 0, lastAt = 0;
-    var seen = [], words = {}, order = [];
+    var seen = [], words = {}, order = [], postFrame = root.DcvFramePost.create();
 
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function stopStream() {
@@ -102,7 +102,7 @@
           var next = sleep(Math.max(0, GAP_MS - (performance.now() - frame.at))).then(function () { return on && stream && !busy ? grab() : null; });
           next.catch(function () { /* camera vừa đóng */ });
           var sent = performance.now();
-          var res = await fetch("/v1/sessions/" + session + "/frames?after=" + cursor, { method: "POST", body: frame.blob,
+          var res = await postFrame("/v1/sessions/" + session + "/frames?after=" + cursor, { method: "POST", body: frame.blob,
             headers: auth({ "Content-Type": "image/jpeg", "X-Frame-Seq": String(++seq), "X-Capture-Ms": String(frame.at),
                             "X-Frame-Age-Ms": (performance.now() - frame.at).toFixed(1) }) });
           if (res.status === 409 || res.status === 401) { session = null; continue; }
@@ -112,6 +112,7 @@
           wait = 200;
         } catch (e) {
           if (my !== turn || !on) continue;
+          if (e.slow) { ready = null; if (e.slow > 1) h.state("off", "WiFi yếu, hình gửi đi bị chậm"); continue; }   // bỏ ảnh kẹt, gửi ảnh mới
           if (/NotAllowed|NotFound|NotReadable|Overconstrained/.test(e.name || "")) {
             stopStream();
             h.state("off", e.name === "NotAllowedError" ? "Hãy cho phép trang dùng camera" : "Không mở được camera");

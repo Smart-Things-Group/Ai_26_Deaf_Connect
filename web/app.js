@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-30-caption";
+var WEB_BUILD = "2026-12-30-network";
 // Trang /ky-hieu (máy người ký trong phiên trò chuyện; địa chỉ cũ /ky-hieu): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/(ky-hieu|patient)\/?$/.test(location.pathname || "") ? "patient" : "";
@@ -330,6 +330,7 @@ function takeFrame(timeoutMs) {
 }
 
 // ---------- vòng gửi ảnh / nhận sự kiện ----------
+var postFrame = window.DcvFramePost ? window.DcvFramePost.create() : function (url, init) { return fetch(url, init); };
 async function loop(id) {
   var backoff = 200;
   var drainUntil = 0;
@@ -355,7 +356,7 @@ async function loop(id) {
         seq += 1;
         sent = now();
         stats.sent += 1;
-        res = await fetch("/v1/sessions/" + sessionId + "/frames?after=" + cursor, {
+        res = await postFrame("/v1/sessions/" + sessionId + "/frames?after=" + cursor, {
           method: "POST", body: frame.blob,
           headers: auth({
             "Content-Type": "image/jpeg",
@@ -382,6 +383,10 @@ async function loop(id) {
       setConn("Đã kết nối", "ok");
     } catch (err) {
       if (id !== loopToken) break;
+      if (err.slow) {   // ảnh kẹt trên WiFi đã bị huỷ: gửi ngay ảnh mới, chỉ báo khi kẹt liên tiếp
+        if (err.slow > 1) { setConn("WiFi yếu", "bad"); showProblem("WiFi yếu", "Hình gửi đi bị chậm. Lại gần bộ phát WiFi hơn."); }
+        continue;
+      }
       if (err.status === 401) { setConn("Sai mã kết nối", "bad"); showProblem("Chưa kết nối", ROLE === "patient" ? "Camera chưa vào được máy nhận diện. Đang thử lại…" : "Mã kết nối không đúng."); }
       else if (err.status === 423) {
         setConn("Thiết bị khác đang dùng · thử lại", "bad");

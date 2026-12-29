@@ -32,7 +32,7 @@ SERVER_SKIP = {"tools", "models", "__pycache__", ".env", "config.local.json", "r
 DEMO_SKIP = {"gemini.py", "nova.py", "vsl_order.py", "vsl_sentences.json"}  # bản Demo không gọi dịch vụ ngoài
 FORBIDDEN = re.compile(r"(\.env$|config\.local\.json|\.key$|\.pem$|\.crt$|/private/|dataset|\.pt$|\.pyc$|/tools/)", re.I)
 DEMO_FORBIDDEN = re.compile(r"(gemini|nova\.py|vsl_order)", re.I)
-OWN_JS = ("app.js", "avatar.js", "mic.js", "mic_worklet.js", "sign_review.js", "skeleton.js", "exposure.js", "consult.js", "partner_camera.js",
+OWN_JS = ("app.js", "avatar.js", "mic.js", "mic_worklet.js", "sign_review.js", "skeleton.js", "exposure.js", "consult.js", "frame_post.js", "partner_camera.js",
           "patient.js", "doctor.js", "signs.js", "areas.js", "report.js", "symptom.js", "symptom_body.js", "symptom_icons.js", "symptom_shape.js")
 DATA_PACKAGES = ("mediapipe", "piper_tts", "sherpa_onnx", "onnxruntime")
 RUNTIME_DLLS = ("mediapipe/tasks/c/libmediapipe.dll", "sherpa_onnx/lib/onnxruntime.dll",

@@ -10,6 +10,7 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { me
   return { getTracks: () => [track], getVideoTracks: () => [track] };
 } } } });
 globalThis.isSecureContext = true;
+require("../web/frame_post.js");
 require("../web/partner_camera.js");
 
 (async () => {

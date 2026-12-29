@@ -198,7 +198,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _frame(self, session_id):
         started = time.monotonic()
-        jpeg = self._read_body(MAX_FRAME_BYTES)
+        try:
+            jpeg = self._read_body(MAX_FRAME_BYTES)
+        except (ConnectionError, TimeoutError):
+            # Trang web huỷ ảnh kẹt trên WiFi (web/frame_post.js): ghi lại để phân biệt lỗi mạng với lỗi nhận diện.
+            log.warning("network_slow frame=%s upload_cut_after_ms=%d", self.headers.get("X-Frame-Seq"), (time.monotonic() - started) * 1000)
+            raise
         received = time.monotonic()
         seq = _integer(self.headers.get("X-Frame-Seq"), "frame_seq")
         captured = _integer(self.headers.get("X-Capture-Ms"), "capture_ms")
@@ -212,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
         if not jpeg:
             raise ApiError(400, "empty_frame")
         if age + (received - started) * 1000 > MAX_FRAME_AGE_MS:
-            trace("frame_unused", session=session_id, frame=seq, source_ms=captured, reason="stale")
+            trace("frame_unused", session=session_id, frame=seq, source_ms=captured, reason="stale",
+                  age_ms=round(age), read_ms=round((received - started) * 1000))
             return "stale"
         return self.server.hub.submit(session_id, seq, captured, jpeg, received)
 
