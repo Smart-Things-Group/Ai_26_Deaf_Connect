@@ -104,7 +104,6 @@ CÁC PHẦN KHÁC Ở TRANG CHỦ
 - Lịch sử: xem lại các lần Trò chuyện nhanh và bấm Trò chuyện tiếp để nói tiếp.
 - Câu nhanh: chọn câu soạn sẵn theo bối cảnh Đời sống, Bệnh viện, Nhà hàng,
   Giao thông, Trường học, hoặc thêm câu của riêng mình.
-- Lịch sử: xem lại các câu đã dùng.
 - Mô tả triệu chứng: chạm vào một vùng cơ thể rồi chọn thẻ triệu chứng.
 - Chữ -> Ký hiệu: gõ chữ hoặc chọn câu mẫu, avatar sẽ ký câu đó (86 ký hiệu).
   Có nút Ký chậm, Tạm dừng và có thể đổi góc nhìn.
