@@ -42,7 +42,8 @@ class _Phrase:
     words: list = field(default_factory=list)
     gaps: list = field(default_factory=list)
     interrupted: bool = False
-    template: str | None = None  # câu theo mẫu, nếu cả cụm khớp
+    template: str | None = None  # câu theo mẫu, nếu cụm chỉ có một cách hiểu
+    fallback: str | None = None  # câu theo quy tắc, khi Gemini hết lượt, lỗi, trễ hoặc bị loại
     job: object = None
     deadline: float = 0.0
 
@@ -144,6 +145,7 @@ class PhraseComposer:
             spoken = phrase.words
             if self._rules:
                 phrase.template = self._rules.render(phrase.words)
+                phrase.fallback = phrase.template or self._rules.fallback(phrase.words)
                 spoken = self._rules.collapse(phrase.words)
             if self._writer and (self._assist or (phrase.template is None and len(spoken) > 1)):
                 phrase.job = (self._writer.submit(spoken, list(self._context)) if self._assist
@@ -157,8 +159,8 @@ class PhraseComposer:
 
     def _sentence(self, phrase):
         text, source = plain_text(phrase.words), "words"
-        if phrase.template is not None:
-            text, source = phrase.template, "template"
+        if phrase.fallback is not None:
+            text, source = phrase.fallback, "template"
         elif len(phrase.words) == 1:
             source = "word"
         elif phrase.interrupted:

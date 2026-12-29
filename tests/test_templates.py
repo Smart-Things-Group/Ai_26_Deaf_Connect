@@ -1,13 +1,14 @@
 """Mẫu câu K12 đã duyệt (docs/phrase_templates.md). Không gọi Internet."""
 import itertools
 import json
+import re
 import time
 import unittest
 
 from server.config import DEFAULTS, MODELS_PATH
 from server.language.composer import Word, k12_composer
-from server.language.gemini import GeminiWriter
-from server.language.templates import MEANINGS, common_sentences, render
+from server.language.gemini import DOCTOR_AS_SUBJECT, NEGATION, PERSON, GeminiWriter
+from server.language.templates import MEANINGS, STATES, common_sentences, fallback, render
 from server.recognition.classifier import MODELS, load_classifier
 from server.recognition.hub import Hub
 from server.tools.try_gemini import compose
@@ -57,12 +58,40 @@ class RenderTest(unittest.TestCase):
         self.check("Tôi đang chảy máu, cần được cấp cứu.", "Chảy máu", "Cấp cứu")
         self.check("Tôi đang chảy máu, cần được cấp cứu.", "Tôi", "Chảy máu", "Cấp cứu")
 
-    def test_unclear_words_have_no_template(self):
-        for text in ("Tôi", "Nguy hiểm", "Gọi điện", "Bác sĩ", "Chữ viết"):
-            self.check(None, text)
-            if text != "Tôi":
-                self.check(None, "Tôi", text)
-                self.check(None, "Ốm đau", text)
+    def test_words_without_a_template(self):
+        for texts in (("Tôi",), ("Chữ viết",), ("Tôi", "Chữ viết"), ("Ốm đau", "Chữ viết")):
+            self.check(None, *texts)
+            self.assertIsNone(fallback(words(*texts)), texts)
+
+    def test_doctor_phone_and_danger(self):
+        # Chủ dự án 30-12-2026: thêm mẫu cho mọi từ; trật tự theo tài liệu QIPEDC 2020 (tân ngữ trước động từ).
+        for texts, expected in {
+                ("Bác sĩ",): "Tôi cần bác sĩ.", ("Gọi điện",): "Tôi cần gọi điện.", ("Nguy hiểm",): "Nguy hiểm.",
+                ("Tôi", "Nguy hiểm"): "Tôi đang gặp nguy hiểm.",
+                ("Tôi", "Bác sĩ", "Gọi điện"): "Tôi cần gọi điện cho bác sĩ.",
+                ("Gọi điện", "Bác sĩ"): "Tôi cần gọi điện cho bác sĩ.",
+                ("Bác sĩ", "Tôi", "Giúp đỡ"): "Tôi cần bác sĩ giúp đỡ.",
+                ("Bác sĩ", "Cấp cứu"): "Tôi cần bác sĩ cấp cứu.",
+                ("Cấp cứu", "Gọi điện"): "Tôi cần gọi điện cấp cứu.",
+                ("Gọi điện", "Bác sĩ", "Cấp cứu"): "Tôi cần gọi điện cho bác sĩ và cần được cấp cứu.",
+                ("Đau bụng", "Bác sĩ"): "Tôi bị đau bụng, cần bác sĩ.",
+                ("Bác sĩ", "Tôi", "Đau bụng"): "Bác sĩ ơi, tôi bị đau bụng.",
+                ("Nguy hiểm", "Giúp đỡ"): "Nguy hiểm, tôi cần giúp đỡ.",
+                ("Khó thở", "Nguy hiểm", "Cấp cứu"): "Tôi bị khó thở, đang gặp nguy hiểm, cần được cấp cứu.",
+        }.items():
+            self.check(expected, *texts)
+
+    def test_long_phrase(self):
+        self.check("Tôi bị đau bụng, nôn ói, tiêu chảy và thấy mệt, cần bác sĩ giúp đỡ.",
+                   "Tôi", "Đau bụng", "Nôn ói", "Tiêu chảy", "Mệt mỏi", "Bác sĩ", "Giúp đỡ")
+
+    def test_two_readings_go_to_gemini_with_a_rule_sentence_in_reserve(self):
+        for texts, expected in {
+                ("Bác sĩ", "Tôi", "Gọi điện"): "Tôi cần bác sĩ gọi điện cho tôi.",
+                ("Gọi điện", "Giúp đỡ"): "Tôi cần gọi điện và cần giúp đỡ.",
+                ("Ho", "Bác sĩ", "Gọi điện", "Giúp đỡ"): "Tôi bị ho, cần gọi điện cho bác sĩ và cần giúp đỡ."}.items():
+            self.check(None, *texts)
+            self.assertEqual(fallback(words(*texts)), expected)
 
     def test_symptoms_then_one_need(self):
         self.check("Tôi bị đau bụng và khó thở.", "Đau bụng", "Khó thở")
@@ -71,34 +100,43 @@ class RenderTest(unittest.TestCase):
         self.check("Tôi bị đau bụng, cần giúp đỡ.", "Tôi", "Đau bụng", "Giúp đỡ")
         self.check("Tôi bị ốm, cần được cấp cứu.", "Ốm đau", "Cấp cứu")
 
-    def test_other_orders_never_match(self):
-        for texts in (("Giúp đỡ", "Tôi"), ("Giúp đỡ", "Đau bụng"), ("Đau bụng", "Tôi"), ("Giúp đỡ", "Cấp cứu"),
-                      ("Đau bụng", "Khó thở", "Đau bụng"), ("Tôi", "Giúp đỡ", "Tôi"), ("Tôi", "Giúp đỡ", "Bác sĩ")):
-            self.check(None, *texts)
+    def test_other_orders_say_the_same_thing(self):
+        self.check("Tôi cần giúp đỡ.", "Giúp đỡ", "Tôi")
+        self.check("Tôi bị đau bụng.", "Đau bụng", "Tôi")
+        self.check("Tôi bị đau bụng, cần giúp đỡ.", "Giúp đỡ", "Đau bụng")
+        self.check("Tôi cần giúp đỡ và cần được cấp cứu.", "Giúp đỡ", "Cấp cứu")
+        self.check("Tôi bị đau bụng và khó thở.", "Đau bụng", "Khó thở", "Đau bụng")
 
     def test_immediate_repeats_are_said_once(self):
         self.check("Tôi bị ốm.", "Ốm đau", "Ốm đau")
         self.check("Tôi cần giúp đỡ.", "Tôi", "Tôi", "Giúp đỡ", "Giúp đỡ")
         self.check("Nguy hiểm.", "Nguy hiểm", "Nguy hiểm", "Nguy hiểm")
 
-    def test_every_template_says_toi_and_loses_no_word(self):
-        spoken = {"Ốm đau": "ốm"}
-        for size in (1, 2, 3):
-            for texts in itertools.product(TEXTS.values(), repeat=size):
-                sentence = render(words(*texts))
-                if sentence is None:
+    def test_every_phrase_of_the_running_model_keeps_all_words_and_adds_nothing(self):
+        part = {"Ốm đau": "ốm", "Mệt mỏi": "mệt"}
+        states = {MEANINGS[label] for label in STATES}
+        texts_a6 = load_classifier(MODELS_PATH, "k16_a6").texts.values()
+        for size in (1, 2, 3, 4):
+            for texts in itertools.product(texts_a6, repeat=size):
+                sentence = fallback(words(*texts))
+                if set(texts) == {"Tôi"}:
+                    self.assertIsNone(sentence)
                     continue
-                if sentence != texts[0] + ".":  # một từ không có mẫu, lặp lại: nói đúng từ đó một lần
-                    self.assertTrue(sentence.startswith("Tôi "), (texts, sentence))
-                for text in texts:
-                    self.assertIn(spoken.get(text, text.lower()), sentence.lower(), (texts, sentence))
-                self.assertTrue(sentence[0].isupper() and sentence.endswith("."), sentence)
+                low, signed = " %s " % re.sub(r"[^\w ]", "", sentence.lower()), set(texts)
+                missing = [text for text in signed if " %s " % part.get(text, text.lower()) not in low]
+                extra = [text for text in set(texts_a6) - signed - {"Tôi"} if " %s " % part.get(text, text.lower()) in low]
+                people = {person.lower() for person in PERSON.findall(sentence)} - {"tôi"}
+                if (missing or extra or NEGATION.search(sentence) or DOCTOR_AS_SUBJECT.search(sentence)
+                        or people - {text.lower() for text in signed} or not sentence.endswith(".")
+                        or (signed & states and "tôi" not in low)):
+                    self.fail((texts, sentence, missing, extra))
+                self.assertIn(render(words(*texts)), (None, sentence))
 
     def test_common_sentences_are_prepared_for_speech(self):
         sentences = common_sentences()
-        self.assertEqual((len(sentences), len(set(sentences))), (32, 32))
+        self.assertEqual((len(sentences), len(set(sentences))), (52, 52))
         a5 = common_sentences(load_classifier(MODELS_PATH, "k12_a5").texts)
-        self.assertEqual((len(a5), len(set(a5))), (17, 17))  # A5 không tạo sẵn câu cho từ nó không nhận được
+        self.assertEqual((len(a5), len(set(a5))), (32, 32))  # A5 không tạo sẵn câu cho từ nó không nhận được
         self.assertNotIn("Tôi bị ho.", a5)
         self.assertIn("Tôi thấy mệt, cần được cấp cứu.", sentences)
         self.assertIn("Tôi cần giúp đỡ.", sentences)
@@ -134,17 +172,25 @@ class ComposerTemplateTest(unittest.TestCase):
         sentence = self.finish(("Tôi", "Giúp đỡ"), Job("Không được dùng."), interrupted=True)
         self.assertEqual((sentence.text, sentence.source, self.writer.received), ("Tôi. Giúp đỡ.", "interrupted", []))
 
-    def test_unclear_single_word_stays_as_it_is(self):
-        sentence = self.finish(("Bác sĩ",))
-        self.assertEqual((sentence.text, sentence.source, self.writer.received), ("Bác sĩ.", "word", []))
+    def test_single_word_without_a_template_stays_as_it_is(self):
+        sentence = self.finish(("Tôi",))
+        self.assertEqual((sentence.text, sentence.source, self.writer.received), ("Tôi.", "word", []))
 
-    def test_unmatched_phrase_goes_to_gemini_once_per_repeat_and_falls_back_to_all_words(self):
-        texts = ("Nguy hiểm", "Nguy hiểm", "Cấp cứu")
-        sentence = self.finish(texts, Job("Nguy hiểm, cần cấp cứu."))
-        self.assertEqual((sentence.text, sentence.source), ("Nguy hiểm, cần cấp cứu.", "gemini"))
-        self.assertEqual(self.writer.received, [["Nguy hiểm", "Cấp cứu"]])
-        sentence = self.finish(texts, Job(None))
-        self.assertEqual((sentence.text, sentence.source), ("Nguy hiểm. Nguy hiểm. Cấp cứu.", "words"))
+    def test_ambiguous_phrase_goes_to_gemini_and_falls_back_to_the_rule_sentence(self):
+        texts = ("Gọi điện", "Gọi điện", "Giúp đỡ")
+        sentence = self.finish(texts, Job("Tôi cần gọi điện nhờ giúp đỡ."))
+        self.assertEqual((sentence.text, sentence.source), ("Tôi cần gọi điện nhờ giúp đỡ.", "gemini"))
+        self.assertEqual(self.writer.received, [["Gọi điện", "Giúp đỡ"]])
+        sentence = self.finish(texts, Job(None))  # hết lượt, lỗi hoặc bị loại
+        self.assertEqual((sentence.text, sentence.source), ("Tôi cần gọi điện và cần giúp đỡ.", "template"))
+        self.assertEqual([word.text for word in sentence.words], list(texts))
+
+    def test_rule_sentence_is_used_without_any_gemini(self):
+        composer = k12_composer(None, pause_s=2.0)
+        for item in words("Bác sĩ", "Tôi", "Gọi điện"):
+            composer.add(item, 0)
+        sentence, = composer.tick(2, False)
+        self.assertEqual((sentence.text, sentence.source), ("Tôi cần bác sĩ gọi điện cho tôi.", "template"))
 
     def test_try_gemini_uses_the_same_templates(self):
         writer = Writer(Job("Không được dùng."))

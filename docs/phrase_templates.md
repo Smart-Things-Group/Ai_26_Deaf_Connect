@@ -4,6 +4,7 @@
 
 **Cập nhật 08-12-2026 (chủ dự án):** câu có triệu chứng hoặc nhu cầu luôn ở ngôi "Tôi", kể cả khi không ký "Tôi", vì người ký nói về chính mình và từ "Tôi" còn hay bị nhận sai. Ví dụ kịch bản 19: Chảy máu → Cấp cứu (có hoặc không có Tôi) → "Tôi đang chảy máu, cần được cấp cứu." Ghi tại [decisions.md](../../docs/project/decisions.md).
 **Cập nhật 11-12-2026 (chủ dự án):** thêm 5 triệu chứng của model `k16_a6`: Nôn ói → bị nôn ói, Ho → bị ho, Tiêu chảy → bị tiêu chảy, Sổ mũi → bị sổ mũi, Mệt mỏi → **thấy mệt**. Ví dụ: Ho, Sổ mũi → "Tôi bị ho và sổ mũi."; Tiêu chảy, Mệt mỏi → "Tôi bị tiêu chảy và thấy mệt." Các câu này chỉ xuất hiện khi server chạy `k16_a6`; A5 không nhận được 5 từ này.
+**Cập nhật 30-12-2026 (chủ dự án yêu cầu):** mẫu câu phủ mọi cụm từ của `k16_a6`, để ký nhiều từ hoặc hết lượt Gemini vẫn ra câu. Trật tự theo tài liệu NNKH (QIPEDC 2020, trang 25–28).
 **Chưa được người biết ngôn ngữ ký hiệu Việt Nam duyệt.** Nghĩa của 12 từ vẫn là bản tạm. Không dùng cho cấp cứu hay khám chữa bệnh.
 
 **Không đổi:** model, nhãn, metadata, ngưỡng, tách đoạn. Từ nhận được vẫn được giữ và hiện riêng với câu.
@@ -18,33 +19,44 @@
 
 ## Mẫu
 
-Thứ tự phải đúng: **[Tôi] → các triệu chứng → [một nhu cầu]**, và phải có ít nhất một triệu chứng hoặc nhu cầu.
+Câu nói gồm: **[lời báo động hoặc gọi bác sĩ] → các triệu chứng theo thứ tự ký → nguy hiểm → các việc cần**. Người ký ký theo trật tự NNKH, máy nói lại bằng trật tự tiếng Việt.
 
 | Nhóm | Từ → cách nói |
 |---|---|
 | Triệu chứng | Ốm đau → bị ốm; Đau bụng → bị đau bụng; Đau mắt → bị đau mắt; Chảy máu → đang chảy máu; Khó thở → bị khó thở; chỉ `k16_a6`: Nôn ói → bị nôn ói; Ho → bị ho; Tiêu chảy → bị tiêu chảy; Sổ mũi → bị sổ mũi; Mệt mỏi → thấy mệt |
-| Nhu cầu | Giúp đỡ → cần giúp đỡ; Cấp cứu → cần được cấp cứu |
+| Việc cần | Giúp đỡ → cần giúp đỡ; Cấp cứu → cần được cấp cứu; Bác sĩ → cần bác sĩ; Gọi điện → cần gọi điện |
+| Nguy hiểm | Sau "Tôi" hoặc triệu chứng → đang gặp nguy hiểm; còn lại → "Nguy hiểm, …" đứng đầu câu |
 
-| Ký | Câu |
+| Quy tắc trong tài liệu | Ký | Câu |
+|---|---|---|
+| Tân ngữ đứng trước động từ ("táo + mua") | Tôi, Bác sĩ, Gọi điện | Tôi cần gọi điện cho bác sĩ. |
+| | Cấp cứu, Gọi điện | Tôi cần gọi điện cấp cứu. |
+| Người làm + người nhận + động từ ("bác sĩ + bạn + giúp đỡ") | Bác sĩ, Tôi, Giúp đỡ | Tôi cần bác sĩ giúp đỡ. |
+| | Bác sĩ, Tôi, Gọi điện | Tôi cần bác sĩ gọi điện cho tôi. |
+
+| Ký | Câu (quy ước của dự án, tài liệu không nêu) |
 |---|---|
-| Giúp đỡ hoặc Tôi, Giúp đỡ | Tôi cần giúp đỡ. |
-| Ốm đau | Tôi bị ốm. |
+| Giúp đỡ; Tôi, Giúp đỡ; Giúp đỡ, Tôi | Tôi cần giúp đỡ. |
 | Đau bụng, Khó thở | Tôi bị đau bụng và khó thở. |
 | Chảy máu, Cấp cứu (kịch bản 19) | Tôi đang chảy máu, cần được cấp cứu. |
-| Tôi, Đau bụng, Giúp đỡ | Tôi bị đau bụng, cần giúp đỡ. |
+| Đau bụng, Bác sĩ | Tôi bị đau bụng, cần bác sĩ. |
+| Bác sĩ, Tôi, Đau bụng | Bác sĩ ơi, tôi bị đau bụng. |
+| Nguy hiểm, Giúp đỡ | Nguy hiểm, tôi cần giúp đỡ. |
+| Khó thở, Nguy hiểm, Cấp cứu | Tôi bị khó thở, đang gặp nguy hiểm, cần được cấp cứu. |
+| Tôi, Đau bụng, Nôn ói, Tiêu chảy, Mệt mỏi, Bác sĩ, Giúp đỡ | Tôi bị đau bụng, nôn ói, tiêu chảy và thấy mệt, cần bác sĩ giúp đỡ. |
 
-Nguy hiểm, Gọi điện, Bác sĩ, Chữ viết và Tôi đứng một mình không có mẫu. Cụm có Nguy hiểm, Gọi điện, Bác sĩ hoặc Chữ viết cũng không khớp mẫu, trừ trường hợp chỉ lặp một từ ở mục 2.
+Không có mẫu: "Tôi" đứng một mình, và cụm có Chữ viết (chỉ A5 nhận được từ này, nghĩa chưa rõ là viết hay đọc).
 
 ## Quy tắc
 
 1. Cụm thiếu ký hiệu hoặc bị gián đoạn: giữ nguyên các từ, không dùng mẫu hay Gemini.
-2. Một từ lặp **liền nhau** chỉ được nói một lần trong mẫu và khi gửi Gemini. Nếu cả cụm chỉ lặp một từ không có mẫu, câu là từ đó, nói một lần, không gọi Gemini (nguồn `template`). Màn hình và sự kiện vẫn giữ đủ các lần nhận. Việc lặp có thể có nghĩa riêng, nên cần người biết ngôn ngữ ký hiệu kiểm tra.
-3. Không đảo thứ tự và không bỏ từ khác nhau để cố khớp. "Giúp đỡ, Tôi" hoặc "Đau bụng, Khó thở, Đau bụng" không khớp mẫu.
-4. Nếu không khớp mẫu và cụm có từ 2 từ trở lên sau khi gộp các lần lặp liền nhau: gửi Gemini. Một từ không có mẫu được giữ nguyên. Nếu Gemini lỗi, quá hạn hoặc trả về `incomplete`, giữ nguyên **mọi** từ đã nhận, kể cả từ lặp.
+2. Một từ lặp lại, liền nhau hay cách quãng, chỉ được nói một lần. Màn hình và sự kiện vẫn giữ đủ các lần nhận. Việc lặp có thể có nghĩa riêng, nên cần người biết ngôn ngữ ký hiệu kiểm tra.
+3. Không bỏ từ đã ký, không thêm phủ định hay người khác, bác sĩ không bao giờ là người bệnh. Bài kiểm tra chạy qua mọi cụm 1–4 từ của `k16_a6`.
+4. Chế độ `strict`: chỉ cụm có hai cách hiểu mới gửi Gemini (Bác sĩ + Tôi + Gọi điện; Gọi điện cùng Giúp đỡ). Chế độ `assist` (exe và Jetson đang dùng): mọi cụm đều hỏi Gemini. Ở cả hai chế độ, khi Gemini hết lượt, lỗi, quá hạn hoặc bị loại thì dùng câu theo mẫu; chỉ cụm không có mẫu mới đọc nguyên các từ.
 5. Laptop loại câu Gemini có đại từ chỉ người trong danh sách (như tôi, mình, bạn, anh, chị, họ, mẹ, bố, con) mà người ký không ký. "tôi" được dùng khi có từ "Tôi" hoặc có triệu chứng/nhu cầu (từ 08-12-2026); không có cả hai thì không được dùng. Danh sách cố định này không phát hiện được mọi cách thêm người, ví dụ "bác sĩ đã đến" hay "bệnh nhân".
 6. Laptop cũng loại câu Gemini nếu thiếu từ đã ký hoặc sai thứ tự (`changed_order`), hoặc biến "Bác sĩ" thành người bị bệnh hay cần giúp (`changed_role`). Khi kiểm tra đủ từ, có thể dùng cách nói ngắn: "giúp", "gọi", "chữ", "ốm". Sau khi câu qua các kiểm tra, laptop chỉ viết hoa chữ đầu và thêm dấu chấm nếu thiếu; không đổi từ. Các quy tắc cố định này **không bảo đảm mọi câu Gemini đúng nghĩa**.
 7. Nguồn của câu theo mẫu là `template`. Màn hình hiện các từ gốc và "Câu theo mẫu, có thể sai".
-8. Câu một từ và câu "một triệu chứng + một nhu cầu" có mẫu được tạo sẵn tiếng, chỉ cho các từ của model đang chạy (17 câu với A5, 32 câu với `k16_a6`). Câu dài hơn cần edge-tts khi cần đọc và vẫn có thể không có tiếng.
+8. Các câu ngắn hay gặp được tạo sẵn tiếng, chỉ cho các từ của model đang chạy (32 câu với A5, 52 câu với `k16_a6`). Câu dài hơn cần edge-tts khi cần đọc và vẫn có thể không có tiếng.
 
 ## Thử Gemini thật, 30-11-2026
 

@@ -214,16 +214,16 @@ class SettingsTest(unittest.TestCase):
 
 
 class TryGeminiTest(unittest.TestCase):
-    TEXTS = {"K01": TOI, "K07": "Bác sĩ", "K10": DAU}
+    TEXTS = {"K01": TOI, "K07": "Bác sĩ", "K10": DAU, "K05": "Gọi điện", "K02": "Giúp đỡ"}
 
     def test_uses_the_same_rules_as_the_server(self):
-        writer = Writer(Job("Đau bụng, cần bác sĩ."))  # không khớp mẫu nào nên phải hỏi Gemini
-        sentence = compose(["k10", "K07"], self.TEXTS, writer)
+        writer = Writer(Job("Tôi cần gọi điện nhờ giúp đỡ."))  # hai cách hiểu nên phải hỏi Gemini
+        sentence = compose(["k05", "K02"], self.TEXTS, writer)
         self.assertEqual((sentence.text, sentence.source, writer.received),
-                         ("Đau bụng, cần bác sĩ.", "gemini", [[DAU, "Bác sĩ"]]))
-        self.assertEqual(compose(["K10", "K07"], self.TEXTS, Writer(Job(None))).source, "words")
+                         ("Tôi cần gọi điện nhờ giúp đỡ.", "gemini", [["Gọi điện", "Giúp đỡ"]]))
+        self.assertEqual(compose(["K05", "K02"], self.TEXTS, Writer(Job(None))).source, "template")
         single = Writer(Job("không được gọi"))
-        self.assertEqual((compose(["K07"], self.TEXTS, single).source, single.received), ("word", []))
+        self.assertEqual((compose(["K01"], self.TEXTS, single).source, single.received), ("word", []))
 
     def test_wrong_codes_are_refused_before_anything_is_sent(self):
         writer = Writer(Job("không được gọi"))
