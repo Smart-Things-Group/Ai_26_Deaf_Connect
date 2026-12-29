@@ -612,6 +612,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class ApiServer(ThreadingHTTPServer):
     daemon_threads = True
+    # Mặc định 5: hai cửa sổ trên cùng laptop tải trang một lúc là Windows từ chối bớt kết nối, trang thiếu app.js.
+    request_queue_size = 128
     # Trên Windows, SO_REUSEADDR cho phép hai server cùng mở một cổng.
     allow_reuse_address = False
 
