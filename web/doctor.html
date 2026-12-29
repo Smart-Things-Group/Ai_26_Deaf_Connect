@@ -70,12 +70,13 @@
     <!-- Camera của máy này quay người đang ký; câu nhận được hiện ở đây, ở cuộc trò chuyện và ở máy người ký. -->
     <div id="camera-view" class="camera-view" hidden>
       <video id="cam-video" autoplay muted playsinline></video>
+      <canvas id="cam-skeleton" class="cam-skeleton" aria-hidden="true"></canvas>
       <canvas id="cam-canvas" width="480" height="640" hidden></canvas>
       <p class="cam-state" id="cam-state" role="status"></p>
       <button id="cam-close" data-ic="x" class="round cam-close" type="button" aria-label="Đóng camera"></button>
       <div class="cam-bottom">
         <div id="cam-caption" class="cam-caption" aria-live="polite" hidden>
-          <small id="cam-who"></small><p id="cam-text"></p><em id="cam-status"></em>
+          <small id="cam-who"></small><p id="cam-text"></p><em id="cam-status"></em><i class="wait-bar" aria-hidden="true"></i>
         </div>
         <div id="cam-draft" class="cam-draft" hidden><p id="cam-draft-text"></p><button id="cam-send" class="primary" type="button">Gửi</button></div>
         <div class="cam-bar">
@@ -114,6 +115,7 @@
 </div>
 <script src="/web/consult.js"></script>
 <script src="/web/mic.js"></script>
+<script src="/web/skeleton.js"></script>
 <script src="/web/partner_camera.js"></script>
 <script src="/web/doctor.js"></script>
 </body>

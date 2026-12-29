@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-30-talk";
+var WEB_BUILD = "2026-12-30-wait";
 // Trang /ky-hieu (máy người ký trong phiên trò chuyện; địa chỉ cũ /ky-hieu): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/(ky-hieu|patient)\/?$/.test(location.pathname || "") ? "patient" : "";
@@ -515,17 +515,38 @@ function render() {
   var last = shownLog[0] || null;
   var pending = phrases.length && phrases[phrases.length - 1].state === "pending";
   var sentence = $("sentence");
-  sentence.textContent = last ? last.text : (pending ? "Đang phiên dịch…" : "…");
-  sentence.className = "ai" + (last ? "" : " empty");
+  // Đang chờ câu mới thì không để câu cũ đứng yên: người ký tưởng máy không nhận.
+  sentence.textContent = pending ? "Đang ghép thành câu…" : last ? last.text : "…";
+  sentence.className = "ai" + (last && !pending ? "" : " empty");
   sentence.parentNode.hidden = !last && !pending;   // khối Phiên dịch chỉ hiện khi có câu hoặc đang dịch
   if (pending && !signSpeaking && voiceKind !== "wait") setVoiceNote("Chờ câu phiên dịch xong để đọc…", "wait");
   $("replay-voice").disabled = !lastSignText;
+  showCompose();
   // Giao diện không nói AI đã sửa hay can thiệp (chủ dự án 04-12); chỗ sửa chỉ ghi trong logs/recognized.csv trên Jetson.
   var notes = [];
   if (last && last.incomplete) notes.push("Có thể thiếu ký hiệu");
   if (signDraftParts.length > 1) notes.push(signDraftParts.length + " câu sẽ đưa về trò chuyện");
   $("source").textContent = notes.join(" · ");
   renderConversation();
+}
+
+// Khung chờ trên camera: các ký hiệu đã nhận (dấu ✓) và thanh chạy trong lúc server ghép câu.
+// partnerLive: câu đang nhận qua camera của người nghe (patient.js đưa vào), hiện cả lúc còn đang ký vì camera máy này nghỉ.
+var partnerLive = null, composeKey = "", composeTimer = null;
+function showCompose() {
+  var own = phrases.filter(function (p) { return p.state === "pending"; })[0], box = $("compose");
+  var words = own ? own.words : partnerLive ? partnerLive.words : [], waiting = !!own || !!(partnerLive && partnerLive.waiting);
+  var key = words.length ? (own ? own.key : "p") + "|" + waiting + "|" + words.join("|") : "";
+  if (key === composeKey) return;
+  composeKey = key;
+  clearTimeout(composeTimer);
+  box.hidden = !key;
+  if (!key) return;
+  box.className = "compose" + (waiting ? " waiting" : "");
+  var list = $("compose-signs"); list.textContent = "";
+  words.forEach(function (w) { var item = document.createElement("li"); item.textContent = w; list.appendChild(item); });
+  $("compose-text").textContent = waiting ? "Đã nhận đủ. Đang ghép thành câu…" : "Đang nhận ký hiệu của bạn…";
+  if (waiting) composeTimer = setTimeout(function () { if (composeKey === key) $("compose-text").textContent = "Sắp xong, chờ thêm một chút…"; }, 5001);
 }
 
 // Mỗi lần mở màn Ký hiệu bắt đầu trống. Cụm còn dở của lần trước đánh dấu đã xong,
@@ -714,10 +735,10 @@ function renderConversation() {
   var translating = !partial && signCaptureActive && currentPage === "conversation" && phrases.length > 0;
   var live = !!(partial || translating || pendingSign);
   $("talk-live").hidden = !live;
-  $("talk-live").className = "bubble live " + (partial ? "partner" : "me");
-  $("latest-heading").textContent = partial ? "Người đối diện · đang nói…" : translating ? "Bạn · đang phiên dịch…"
+  $("talk-live").className = "bubble live " + (partial ? "partner" : "me") + (translating ? " waiting" : "");
+  $("latest-heading").textContent = partial ? "Người đối diện · đang nói…" : translating ? "Bạn · đang ghép thành câu…"
     : pendingSign ? "Câu bạn vừa ký. Đúng chưa?" : "";
-  $("latest-turn").textContent = partial || (translating ? (pendingSign ? pendingSign.text + " …" : "Đang phiên dịch câu vừa ký…")
+  $("latest-turn").textContent = partial || (translating ? ((pendingSign ? pendingSign.text + " " : "") + phrases.map(function (p) { return p.words.join(" · "); }).join(" · ") + " …")
     : pendingSign ? pendingSign.text : "");
   $("sign-review-actions").hidden = !pendingSign || !!partial || translating;
   var signWords = pendingSign && !partial ? signWordsOf(pendingSign) : [];
@@ -1567,6 +1588,7 @@ window.DeafConnectSign = {
   paused: function () { return running && pausedNow(); },
   onSentence: function (fn) { sentenceHooks.push(fn); },
   onActivity: function (fn) { activityHooks.push(fn); },
+  partnerLive: function (live) { partnerLive = live; showCompose(); },
   video: $("video")
 };
 window.__dcvReady = true;

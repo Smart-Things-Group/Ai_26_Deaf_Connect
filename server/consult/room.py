@@ -39,7 +39,7 @@ MAX_ROOMS_PER_ADDRESS = 2   # một máy không chiếm hết chỗ của các m
 INVITE_IDLE_S = 120.0   # phiên chưa có người nghe mà máy người ký không còn liên lạc thì đóng
 ROLE_KINDS = {
     # camera, sign: người nghe dùng camera máy mình quay người ký (29-12); người ký vẫn là người xác nhận câu
-    "doctor": {"message", "danger_ack", "camera", "sign"},
+    "doctor": {"message", "danger_ack", "camera", "sign", "live"},
     # phrase: Câu nhanh (23-12); report, danger: trình báo công an (DCV-107, 29-12)
     "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status", "phrase", "report", "danger"},
 }
@@ -136,6 +136,15 @@ def _payload(kind, body):
         if not isinstance(body.get("on"), bool):
             raise _bad("on")
         return {"on": body["on"]}
+    if kind == "live":
+        # Các từ camera người nghe vừa nhận và câu có đang được ghép không: chỉ để máy người ký hiện lúc chờ, không vào nhật ký.
+        words = body.get("words")
+        if not isinstance(words, list) or len(words) > MAX_WORDS or not all(
+                isinstance(w, str) and 0 < len(w) <= MAX_WORD for w in words):
+            raise _bad("words")
+        if not isinstance(body.get("waiting"), bool):
+            raise _bad("waiting")
+        return {"words": words, "waiting": body["waiting"]}
     if kind == "danger_ack":
         return {"danger": _int(body.get("danger"), "danger")}
     if kind == "status":
@@ -162,6 +171,7 @@ class _Room:
         self.floor = {"doctor": 0, "patient": 0}
         self.had_partner = False
         self.camera = False    # người nghe đang bật camera quay người ký
+        self.live = None       # {"words", "waiting"} của câu đang nhận qua camera đó; xem _payload("live")
         self.code = self.key = None
         self.address = None    # IP máy người ký, chỉ để giới hạn số phiên mỗi máy
 
@@ -342,7 +352,7 @@ class ConsultRooms:
                 raise RoomError(403, "wrong_role")
             had_partner = bool(room.tokens["doctor"])
             room.tokens["doctor"] = room.clients["doctor"] = room.seen["doctor"] = None
-            room.camera = False
+            room.camera, room.live = False, None
             self._new_invite(room)
             if had_partner:
                 self._add(room, "partner_released", "server")
@@ -368,7 +378,13 @@ class ConsultRooms:
             if kind == "camera":
                 if body["on"] == room.camera:
                     return room.seq
-                room.camera = body["on"]
+                room.camera, room.live = body["on"], None
+            elif kind == "live":
+                if not room.camera:
+                    raise RoomError(409, "camera_off")
+                room.live = body if body["words"] else None
+                self.cond.notify_all()
+                return room.seq
             elif kind == "status":
                 state = (body["activity"], body["camera"])
                 if state == room.status:
@@ -390,6 +406,7 @@ class ConsultRooms:
                     if not room.camera:
                         raise RoomError(409, "camera_off")
                     source, body["via"] = "patient", "partner"
+                    room.live = None
                 body["status"] = "unconfirmed"
                 body["replay"] = signs.from_words(body["words"])   # cho nút Xem lại trên máy người ký
             seq = self._add(room, kind, source, body)
@@ -408,8 +425,8 @@ class ConsultRooms:
                 self.waiters += 1
                 try:
                     deadline = time.monotonic() + wait_s
-                    code = room.code
-                    while room.open and room.seq == after and room.code == code and room.tokens[role]:
+                    code, live = room.code, room.live
+                    while room.open and room.seq == after and room.code == code and room.live is live and room.tokens[role]:
                         left = deadline - time.monotonic()
                         if left <= 0:
                             break
@@ -419,6 +436,7 @@ class ConsultRooms:
             view = self._view(room, after, room.floor[role])
             if role == "patient":
                 view["pair_code"] = self._pair_code(room)
+                view["live"] = room.live if view["camera"] else None
             return view
 
     def _view(self, room, after, floor=0):

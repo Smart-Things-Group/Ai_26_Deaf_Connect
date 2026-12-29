@@ -285,6 +285,10 @@ async function partnerCameraSentenceIsSpokenHereAndConfirmed() {
   await wait(250);
   assert.strictEqual(app.get("partner-camera").hidden, false, "báo người nghe đang quay");
   assert.ok(app.window.DeafConnectSign.paused(), "camera máy này nghỉ");
+  app.consult.views.unshift(roomView(7, [], { camera: true, live: { words: ["Tôi", "Ho"], waiting: true } }));
+  let shown = false;
+  for (let i = 0; i < 60 && !shown; i++) { await wait(5); shown = app.get("compose").hidden === false && app.get("compose").className === "compose waiting"; }
+  assert.ok(shown, "người nghe quay hộ: máy người ký vẫn thấy ký hiệu đã nhận và lúc chờ câu");
   assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng."], "đọc bằng giọng nội bộ, đúng một lần");
   assert.strictEqual(app.consult.audioPlayed, 1);
   assert.strictEqual(app.get("sign-review").hidden, false);

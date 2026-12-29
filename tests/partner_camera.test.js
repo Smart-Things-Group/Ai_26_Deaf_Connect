@@ -13,7 +13,7 @@ globalThis.isSecureContext = true;
 require("../web/partner_camera.js");
 
 (async () => {
-  const calls = [], states = [], said = [], words = [], queue = [];
+  const calls = [], bones = [], waits = [], states = [], said = [], words = [], queue = [];
   let closed = 0;
   globalThis.fetch = async (url, o) => {
     const method = (o && o.method) || "GET";
@@ -27,16 +27,21 @@ require("../web/partner_camera.js");
   };
   const canvas = { width: 480, height: 640, getContext: () => ({ drawImage() {} }), toBlob: (cb) => cb({ size: 9 }) };
   const video = { videoWidth: 1280, videoHeight: 960, classList: { toggle() {} }, play: async () => {} };
-  const cam = globalThis.DcvPartnerCamera.create({ video, canvas, state: (k, t) => states.push(t), words: (w) => words.push(w.join("+")),
+  const cam = globalThis.DcvPartnerCamera.create({ video, canvas, state: (k, t) => states.push(t), words: (w, waiting) => { words.push(w.join("+")); waits.push(waiting); }, skeleton: (f) => { if (f) bones.push(f.width); },
     sentence: (s) => said.push(s), closed: () => { closed++; } });
   assert.strictEqual(cam.supported(), true);
   const word = (cursor, text) => ({ cursor, event_id: "p1:" + cursor, phrase: 1, kind: "word", text });
-  queue.push({}, { events: [word(1, "Tôi")] }, { events: [word(1, "Tôi"), word(2, "Đau bụng")] });
+  queue.push({}, { events: [word(1, "Tôi")] }, { events: [word(1, "Tôi"), word(2, "Đau bụng")], skeleton: { width: 480, height: 640, hands: [] } });
   cam.open();
   await wait(250);
   assert.strictEqual(asked[0], "environment", "mở camera sau trước");
   assert.ok(states.indexOf("Đang nhận ký hiệu") >= 0, states.join());
   assert.strictEqual(words[words.length - 1], "Tôi+Đau bụng", "sự kiện lặp lại không thêm từ");
+  assert.deepStrictEqual(bones, [480], "khung xương của ảnh vừa nhận diện phải tới trang");
+  assert.strictEqual(waits[waits.length - 1], false);
+  queue.push({ phrases: [{ phrase: 1, state: "pending" }] });
+  for (let i = 0; i < 40 && !waits.includes(true); i++) await wait(5);
+  assert.ok(waits.includes(true), "ký xong, server đang ghép câu: báo chờ");
   cam.close();
   assert.ok(stopped >= 1, "tắt hình ngay");
   await wait(50);

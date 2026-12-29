@@ -107,6 +107,7 @@ function enterRoom() {
   reportStatus();
 }
 function leaveRoom() {
+  sign.partnerLive(null);
   inRoom = false;
   stopSpeech();
   stopAvatar(false);
@@ -193,6 +194,7 @@ function handleEvents(events, info) {
   if (info.pairCode) { showInvite(info.pairCode); return; }   // chưa có người nghe
   if (!inRoom) enterRoom();
   setPartnerCamera(!!info.camera && peers.doctor !== false);   // máy người nghe mất kết nối thì camera máy này chạy lại
+  sign.partnerLive(partnerCamera ? info.live : null);
   $("room-peer").textContent = T(peers.doctor === false ? "Bác sĩ đang mất kết nối" : "Bác sĩ đang kết nối");
   $("room-peer").classList.toggle("off", peers.doctor === false);
   if (inRoom && peers.doctor === false) {

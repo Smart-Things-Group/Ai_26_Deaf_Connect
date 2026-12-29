@@ -150,7 +150,12 @@ async function cameraSendsSignsAndClosesAfterLastSentence() {
   assert.deepStrictEqual(app.posts("camera").map((b) => b.on), [true]);
   assert.strictEqual(app.get("camera-view").hidden, false);
   app.camera.h.words(["Tôi", "Đau bụng"]);
-  assert.strictEqual(app.get("cam-text").textContent, "Tôi · Đau bụng…", "phụ đề các từ đang ký");
+  await new Promise((r) => setTimeout(r, 60));
+  app.camera.h.words(["Tôi", "Đau bụng"], true);
+  assert.strictEqual(app.get("cam-status").textContent, "Đang ghép thành câu…");
+  assert.strictEqual(app.get("cam-caption").classList.contains("waiting"), true);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.strictEqual(app.get("cam-text").textContent, "Tôi · Đau bụng", "phụ đề các từ đang ký");
   app.get("cam-close").dispatch("click");
   assert.strictEqual(app.get("camera-view").hidden, true);
   for (let i = 0; i < 4; i++) app.server.views.push(view(1, [], { camera: true }));   // server vẫn ghi camera đang bật
@@ -161,7 +166,8 @@ async function cameraSendsSignsAndClosesAfterLastSentence() {
   app.camera.h.closed();
   await wait(80);
   // Báo tắt có thể lặp lại khi server chưa kịp ghi (server bỏ qua lần trùng); thứ tự mới là điều cần đúng.
-  assert.deepStrictEqual(app.posts().map((b) => b.kind + (b.kind === "camera" ? ":" + b.on : "")).filter((k, i, all) => k !== all[i - 1]), ["camera:true", "sign", "camera:false"]);
+  assert.deepStrictEqual(app.posts().map((b) => b.kind + (b.kind === "camera" ? ":" + b.on : "")).filter((k, i, all) => k !== "live" && k !== all[i - 1]), ["camera:true", "sign", "camera:false"]);
+  assert.deepStrictEqual(app.posts("live").map((b) => [b.words.length, b.waiting]).slice(0, 2), [[2, false], [2, true]], "báo máy người ký từ đã nhận và lúc đang ghép câu");
   assert.deepStrictEqual(app.posts("sign").map((b) => [b.ref, b.text, b.words]), [["p1:2", "Tôi đau bụng.", ["Tôi", "Đau bụng"]]]);
   // Tải lại trang khi server còn ghi camera bật: báo tắt để camera máy người ký chạy lại.
   const again = run({ camera: true, session: { dcv_consult_doctor: JSON.stringify({ room: "r1", token: "D", seq: 3, area: "health" }) } });

@@ -175,6 +175,18 @@ button:active { transform: translateY(1px); }
   background: rgba(0, 0, 0, .55); color: white; display: grid; place-items: center;
 }
 .camera-switch svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Chờ ghép câu (30-12-2026): thanh chạy nhanh lúc đầu rồi chậm dần, không báo số giây vì thời gian chờ thay đổi. */
+.wait-bar { display: none; height: 5px; margin-top: 8px; border-radius: 5px; overflow: hidden; background: rgba(128, 160, 160, .35); }
+.wait-bar::before { content: ""; display: block; height: 100%; width: 92%; border-radius: 5px; background: #2fae9e; transform-origin: 0 50%; animation: wait-fill 6s cubic-bezier(.1, .7, .3, 1) both; }
+.waiting .wait-bar { display: block; }
+@keyframes wait-fill { from { transform: scaleX(.04); } to { transform: scaleX(1); } }
+.compose { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .96); color: var(--ink); box-shadow: 0 6px 22px #0006; animation: show .25s ease-out; }
+.compose ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; max-height: 5.2em; overflow: hidden; }
+.compose li { padding: 4px 10px; border-radius: 999px; background: #dff3e6; color: #14602d; font-size: 16px; font-weight: 700; }
+.compose li::before { content: "✓ "; }
+.compose b { display: block; font-size: 17px; line-height: 1.25; }
+.compose .wait-bar { display: none; }
+.compose.waiting .wait-bar { display: block; }
 .camera-toast {
   position: absolute; left: 12px; right: 74px; bottom: 12px; padding: 10px 12px; border-radius: 10px;
   background: rgba(20, 30, 32, .92); color: white; font-size: 14px; line-height: 1.35;
@@ -401,7 +413,7 @@ button:active { transform: translateY(1px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ready-pill i, .sentence .item { animation: none !important; }
+  .ready-pill i, .sentence .item, .compose { animation: none !important; }
 }
 
 /* ---------- Phiên trò chuyện: máy người ký (/ky-hieu, Samsung Galaxy Tab S11 đặt dọc, 22-12-2026) ----------
@@ -533,7 +545,7 @@ button:active { transform: translateY(1px); }
 /* Người nghe đang quay bằng máy của họ: phủ lên ô camera. */
 .partner-camera { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px; text-align: center; background: #e9efef; color: #43595e; font-size: 16px; }
 .partner-camera[hidden] { display: none; }
-.partner-filming #guidance { visibility: hidden; }
+.partner-filming #guidance, .partner-filming .translate, .partner-filming #words { visibility: hidden; }
 /* Câu đã có ở ô xác nhận thì không lặp lại ở dòng phiên dịch. */
 .role-patient .sign-body:has(#sign-review:not([hidden])) .translate { display: none; }
 .partner-camera i::before { width: 44px; height: 44px; }

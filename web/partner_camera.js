@@ -12,7 +12,8 @@
   };
   function label(phase, hands) { return PHASES[phase] || ["ready", hands ? "Đang nhận ký hiệu" : "Đưa tay người ký vào khung"]; }
 
-  // h: { video, canvas, state(kind, text), words(list), sentence({id, text, words}), closed() }
+  // waiting: đã ký xong, server đang ghép câu. skeleton(khung xương, ms đi đường): tùy chọn.
+  // h: { video, canvas, state(kind, text), words(list, waiting), skeleton(frame, ms), sentence({id, text, words}), closed() }
   function create(h) {
     var turn = 0, on = false, stream = null, facing = "environment", busy = false;
     var session = null, token = null, cursor = 0, seq = 0, lastAt = 0;
@@ -60,7 +61,8 @@
       fetch("/v1/sessions/" + session, { method: "DELETE", headers: auth(), keepalive: true }).catch(function () { /* server tự dọn */ });
       session = null;
     }
-    function receive(state) {
+    function receive(state, ms) {
+      if (on && h.skeleton) h.skeleton(state.skeleton, ms || 0);
       if (on) { var now = label(state.phase, state.hands_visible); h.state(now[0], now[1]); }
       (state.events || []).forEach(function (e) {
         if (e.cursor > cursor) cursor = e.cursor;
@@ -74,7 +76,8 @@
           if (e.kind === "sentence") h.sentence({ id: e.event_id, text: e.text, words: (e.words || []).slice() });
         }
       });
-      h.words(order.length ? words[order[order.length - 1]].slice() : []);
+      var last = order[order.length - 1];
+      h.words(order.length ? words[last].slice() : [], (state.phrases || []).some(function (p) { return p.phrase === last && p.state === "pending"; }));
     }
     async function loop(my) {
       var wait = 200, drainUntil = 0, ready = null;
@@ -98,13 +101,14 @@
           if (!frame) { await sleep(60); continue; }
           var next = sleep(Math.max(0, GAP_MS - (performance.now() - frame.at))).then(function () { return on && stream && !busy ? grab() : null; });
           next.catch(function () { /* camera vừa đóng */ });
+          var sent = performance.now();
           var res = await fetch("/v1/sessions/" + session + "/frames?after=" + cursor, { method: "POST", body: frame.blob,
             headers: auth({ "Content-Type": "image/jpeg", "X-Frame-Seq": String(++seq), "X-Capture-Ms": String(frame.at),
                             "X-Frame-Age-Ms": (performance.now() - frame.at).toFixed(1) }) });
           if (res.status === 409 || res.status === 401) { session = null; continue; }
           if (!res.ok) throw Object.assign(new Error("frame"), { status: res.status });
           ready = next;   // ảnh kế tiếp đã nén trong lúc ảnh này đang gửi
-          receive(await res.json());
+          receive(await res.json(), performance.now() - sent);
           wait = 200;
         } catch (e) {
           if (my !== turn || !on) continue;
@@ -118,7 +122,7 @@
       }
       if (my !== turn) return;
       closeSession();
-      h.words([]);
+      h.words([], false);
       h.closed();
     }
     return {

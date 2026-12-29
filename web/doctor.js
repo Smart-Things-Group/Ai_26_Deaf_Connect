@@ -503,7 +503,8 @@ var cameraPosts = 0, cameraClosing = false, signSending = Promise.resolve();
 var camera = window.DcvPartnerCamera ? window.DcvPartnerCamera.create({
   video: $("cam-video"), canvas: $("cam-canvas"),
   state: function (kind, text) { $("cam-state").className = "cam-state " + kind; $("cam-state").textContent = text; },
-  words: showLive,
+  words: function (words, waiting) { showLive(words, waiting); tellLive(words, waiting); },
+  skeleton: function (frame, ms) { camSkeleton.update(frame, ms); },
   sentence: function (said) {
     var text = String(said.text || "").trim().slice(0, 500);
     if (!text) return;
@@ -513,6 +514,28 @@ var camera = window.DcvPartnerCamera ? window.DcvPartnerCamera.create({
   },
   closed: function () { signSending.then(function () { cameraClosing = false; if (!cameraOn()) setCamera(false); }); }   // câu cuối tới trước rồi mới báo tắt
 }) : null;
+// Khung xương vẽ trên hình camera, để người quay thấy máy có bắt được tay không. Tọa độ theo ảnh 3:4 cắt giữa đã gửi đi.
+var camSkeleton = window.SignSkeleton ? window.SignSkeleton.create($("cam-skeleton"), function () {
+  var v = $("cam-video");
+  if (!cameraOn() || !v.videoWidth || !v.videoHeight) return null;
+  return { width: v.clientWidth, height: v.clientHeight, sourceWidth: v.videoWidth, sourceHeight: v.videoHeight,
+    cropped: true, cover: true, mirrored: v.classList.contains("mirror") };
+}) : { clear: function () {}, update: function () {} };
+// Báo máy người ký các từ vừa nhận và lúc đang ghép câu. Chỉ gửi trạng thái mới nhất, lần lượt; lỗi thì bỏ qua.
+var liveSent = "", liveNext = null, liveBusy = false;
+function tellLive(words, waiting) {
+  liveNext = { words: words.slice(0, 16).map(function (w) { return String(w).slice(0, 40); }).filter(function (w) { return w; }), waiting: !!waiting };
+  pumpLive();
+}
+function pumpLive() {
+  if (liveBusy || !liveNext) return;
+  var next = liveNext, key = JSON.stringify(next);
+  liveNext = null;
+  if (key === liveSent) return;
+  liveSent = key; liveBusy = true;
+  signSending.then(function () { return client.send("live", next); }).catch(function () { /* chỉ là phần hiển thị */ })
+    .then(function () { liveBusy = false; pumpLive(); });
+}
 function cameraOn() { return !!camera && camera.isOn(); }
 function setCamera(on) {
   cameraPosts++;
@@ -523,7 +546,7 @@ async function openCamera() {
   if (cameraOn()) return;
   $("camera-view").hidden = false;
   $("cam-state").textContent = "Đang mở camera…"; $("cam-state").className = "cam-state wait";
-  lastSign = null; showCaption();
+  lastSign = null; liveSent = JSON.stringify({ words: [], waiting: false }); showCaption();
   cameraClosing = false;
   camera.open();
   renderStatus();
@@ -531,35 +554,41 @@ async function openCamera() {
 }
 function hideCamera() { $("camera-view").hidden = true; renderStatus(); toEnd(); }
 // Tắt hình ngay nhưng câu đang ghép dở vẫn được gửi; closed() ở trên báo server khi xong.
-function closeCamera() { cameraClosing = true; camera.close(); hideCamera(); }
-function dropCamera() { cameraClosing = false; if (camera) camera.drop(); showLive([]); $("camera-view").hidden = true; }
+function closeCamera() { cameraClosing = true; camera.close(); camSkeleton.clear(); hideCamera(); }
+function dropCamera() { cameraClosing = false; if (camera) camera.drop(); camSkeleton.clear(); showLive([]); $("camera-view").hidden = true; }
 $("open-camera").addEventListener("click", openCamera);
 $("open-camera-top").addEventListener("click", openCamera);
 $("cam-close").addEventListener("click", closeCamera);
 $("cam-flip").addEventListener("click", function () {
+  camSkeleton.clear();
   camera.flip().then(function (ok) { if (!ok) setComposerStatus("Máy này không đổi được camera."); });
 });
 // Các từ đang ký: phụ đề trên camera và dòng nét đứt cuối cuộc trò chuyện.
-function showLive(words) {
+function showLive(words, waiting) {
   var text = words.join(" · ");
   if (!text) { if (live) { live.item.remove(); live = null; showCaption(); } return; }
   if (!live) {
     var item = el("li", "event patient live");
     live = { item: item, text: item.appendChild(el("p", "text")) };
-    item.appendChild(el("div", "meta", "Đang ký"));
+    live.meta = item.appendChild(el("div", "meta"));
+    item.appendChild(el("i", "wait-bar"));
     $("timeline-empty").hidden = true;
     $("timeline").appendChild(item);
   }
-  live.text.textContent = text + "…";
+  live.waiting = !!waiting;
+  live.text.textContent = text + (waiting ? "" : "…");
+  live.meta.textContent = waiting ? "Đã nhận đủ ký hiệu, đang ghép thành câu…" : "Đang ký";
+  live.item.classList.toggle("waiting", live.waiting);
   showCaption(); toEnd();
 }
 function showCaption() {
   var now = live ? "live" : lastSign ? lastSign.status : "";
   $("cam-caption").hidden = !now;
+  $("cam-caption").classList.toggle("waiting", !!(live && live.waiting));
   if (!now) return;
   $("cam-caption").classList.toggle("dropped", now === "discarded");
   $("cam-text").textContent = live ? live.text.textContent : lastSign.text;
-  $("cam-status").textContent = live ? "Đang ký" : now === "unconfirmed" ? T("Chờ bệnh nhân xác nhận") : STATUS[now];
+  $("cam-status").textContent = live ? live.waiting ? "Đang ghép thành câu…" : "Đang ký" : now === "unconfirmed" ? T("Chờ bệnh nhân xác nhận") : STATUS[now];
   $("cam-status").className = now;
 }
 

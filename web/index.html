@@ -65,6 +65,7 @@ window.addEventListener("unhandledrejection", function (e) {
         <small id="latest-heading"></small>
         <p id="latest-turn"></p>
         <p id="sign-words" class="sign-words" hidden></p>
+        <i class="wait-bar" aria-hidden="true"></i>
         <div id="sign-review-actions" class="sign-review-actions" hidden>
           <button id="use-sign-result" data-ic="check" type="button">Đúng</button>
           <button id="replay-sign-result" data-ic="rotate-ccw" type="button" hidden>Xem lại</button>
@@ -187,6 +188,8 @@ window.addEventListener("unhandledrejection", function (e) {
       <!-- Máy tính bảng đặt ngang: phần ảnh không gửi đi (ngoài khung 3:4 dọc ở giữa) được làm mờ. -->
       <!-- Người nghe đang quay bằng máy của họ (29-12): camera máy này nghỉ. -->
       <div id="partner-camera" class="partner-camera" hidden><i data-ic="video" aria-hidden="true"></i><b>Bác sĩ đang quay bạn</b><span>Camera máy này tạm nghỉ</span></div>
+      <!-- Từ lúc ký xong tới lúc có câu (2–3 giây): cho thấy máy đã nhận đúng ký hiệu nào và đang ghép câu (30-12-2026). -->
+      <div id="compose" class="compose" role="status" hidden><ol id="compose-signs"></ol><b id="compose-text"></b><i class="wait-bar" aria-hidden="true"></i></div>
       <div id="crop-guide" class="crop-guide" aria-hidden="true" hidden><i class="left"></i><i class="right"></i></div>
     </div>
 

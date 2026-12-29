@@ -106,6 +106,22 @@ class RoomTest(unittest.TestCase):
         self.assertIn("Tôi đau bụng", str(rooms.events(pat, 0, wait_s=0)))
 
     # --- người nghe quay người ký bằng máy của mình ---
+    def test_live_words_from_partner_camera_reach_only_the_signer(self):
+        rooms, _, doc, pat = self.opened()
+        live = {"words": ["Tôi", "Đau bụng"], "waiting": True}
+        self.err(409, "camera_off", rooms.post, doc, "live", "l0", live)
+        self.err(403, "wrong_role", rooms.post, pat, "live", "l0", live)
+        seq = rooms.post(doc, "camera", "c1", {"on": True})
+        self.err(400, "invalid_waiting", rooms.post, doc, "live", "l1", {"words": [], "waiting": 1})
+        self.assertEqual(rooms.post(doc, "live", "l2", live), seq, "không vào nhật ký sự kiện")
+        self.assertEqual(rooms.events(pat, seq, wait_s=0)["live"], live)
+        self.assertNotIn("live", rooms.events(doc, seq, wait_s=0))
+        rooms.post(doc, "sign", "s1", {"ref": "r", "text": "Tôi đau bụng.", "words": ["Tôi", "Đau bụng"]})
+        self.assertIsNone(rooms.events(pat, seq, wait_s=0)["live"], "có câu thì hết chờ")
+        rooms.post(doc, "live", "l3", live)
+        rooms.post(doc, "camera", "c2", {"on": False})
+        self.assertIsNone(rooms.events(pat, seq, wait_s=0)["live"])
+
     def test_partner_camera_sign_is_confirmed_by_signer(self):
         rooms, _, doc, pat = self.opened()
         body = {"ref": "e1", "text": "Tôi bị đau bụng.", "words": ["Tôi", "Đau bụng"]}

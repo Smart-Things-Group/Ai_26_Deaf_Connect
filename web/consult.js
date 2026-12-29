@@ -99,7 +99,7 @@
         if (data.area && saved.area !== data.area) saved.area = data.area;
         setState("open");
         var info = { reset: !!data.reset || rebuild, open: data.open, peers: data.peers || {}, handled: handled,
-                     pairCode: data.pair_code || null, camera: !!data.camera };
+                     pairCode: data.pair_code || null, camera: !!data.camera, live: data.live || null };
         rebuild = false;
         after = data.seq;
         // passive (trang trình báo mở từ phiên): không nhớ seq, để /ky-hieu vẫn xử lý các sự kiện này khi quay lại.
