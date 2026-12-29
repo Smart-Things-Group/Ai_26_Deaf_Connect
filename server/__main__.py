@@ -232,7 +232,7 @@ def main():
     wifi_admin = None
     if config.get("wifi_admin_pin") is not None:
         if not wifi.valid_pin(config["wifi_admin_pin"]):
-            log.warning("WiFi settings page /cai-dat-wifi: OFF (wifi_admin_pin must be 4-12 digits)")
+            log.warning("WiFi settings page /cai-dat-wifi: OFF (wifi_admin_pin must be 6-12 digits)")
         elif not os.path.isfile(wifi.HELPER):
             log.warning("WiFi settings page /cai-dat-wifi: OFF (%s not installed: network/install_wifi_admin.sh)",
                         wifi.HELPER)

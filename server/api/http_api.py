@@ -448,16 +448,22 @@ class Handler(BaseHTTPRequestHandler):
         raise ApiError(404, "not_found")
 
     def _wifi(self, parts):
-        """Trang Cài đặt WiFi và hai lệnh của nó, khóa bằng mã PIN. Không ghi log tên hay mật khẩu WiFi."""
+        """Trang Cài đặt WiFi và hai lệnh của nó, khóa bằng mã PIN. Không ghi log tên hay mật khẩu WiFi.
+
+        PIN và mật khẩu WiFi chỉ đi qua HTTPS (hoặc trong chính máy này), kể cả khi bật --public-view.
+        """
+        if not self._is_loopback() and not isinstance(self.connection, ssl.SSLSocket):
+            raise ApiError(403, "https_required")
         if self.command == "GET" and parts == ["cai-dat-wifi"]:
             return self._send(200, WEB_TYPES["html"], (self.server.web_root / "wifi.html").read_bytes(), cache=False)
         if self.command != "POST" or parts[2:] not in (["status"], ["save"]):
             raise ApiError(404, "not_found")
-        self._own_page_only()
+        if not self._same_origin_phone() or self.headers.get("X-Requested-With") != "DeafConnect":
+            raise ApiError(403, "origin_forbidden")
         body = self._consult_body()
         wifi = self.server.wifi_admin
         try:
-            if not wifi.check_pin(body.get("pin")):
+            if not wifi.check_pin(body.get("pin"), self.client_address[0]):
                 raise ApiError(403, "wrong_pin")
         except WifiLocked:
             raise ApiError(429, "pin_locked") from None
@@ -582,6 +588,12 @@ class Handler(BaseHTTPRequestHandler):
             return False
         address = ipaddress.ip_address(self.client_address[0])
         return address.is_loopback or any(address in network for network in self.server.trusted_networks)
+
+    def _is_loopback(self):
+        try:
+            return ipaddress.ip_address(self.client_address[0]).is_loopback
+        except ValueError:
+            return False
 
     def _preview_stream(self):
         """MJPEG: gửi lại đúng ảnh JPEG client đã gửi, không nén lại. Dừng khi trình duyệt đóng."""

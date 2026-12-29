@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 
 from server.api.http_api import make_server
-from server.wifi import LOCK_S, MAX_FAILURES, HELPER, WifiControl, WifiError, WifiLocked, valid_pin
+from server.api import http_api
+from server.wifi import (HELPER, LOCK_S, MAX_FAILURES, MAX_TOTAL_FAILURES, TOTAL_S, WifiControl, WifiError,
+                         WifiLocked, valid_pin)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -39,27 +41,41 @@ class WifiControlTest(unittest.TestCase):
         self.run, self.clock = FakeRun(**options), Clock()
         return WifiControl("246810", run=self.run, clock=self.clock)
 
-    def test_pin_must_be_4_to_12_digits(self):
-        for pin in ("1234", "123456789012"):
+    def test_pin_must_be_6_to_12_digits(self):
+        for pin in ("123456", "123456789012"):
             self.assertTrue(valid_pin(pin))
-        for pin in ("123", "1234567890123", "12a4", "", None, 1234, "12 34"):
+        for pin in ("1234", "12345", "1234567890123", "12a456", "", None, 123456, "123 456"):
             self.assertFalse(valid_pin(pin), pin)
             with self.assertRaises(ValueError):
                 WifiControl(pin)
 
-    def test_wrong_pins_lock_the_page_for_a_while_even_for_the_right_pin(self):
+    def test_a_device_that_guesses_is_locked_without_locking_the_others(self):
         wifi = self.control()
-        self.assertTrue(wifi.check_pin("246810"))
+        self.assertTrue(wifi.check_pin("246810", "10.0.0.5"))
         with self.assertLogs("server.wifi", "WARNING"):
             for _ in range(MAX_FAILURES):
-                self.assertFalse(wifi.check_pin("000000"))
+                self.assertFalse(wifi.check_pin("000000", "10.0.0.5"))
         with self.assertRaises(WifiLocked):
-            wifi.check_pin("246810")
+            wifi.check_pin("246810", "10.0.0.5")
+        self.assertTrue(wifi.check_pin("246810", "10.0.0.6"))   # máy khác (của chủ dự án) vẫn vào được
         self.clock.now += LOCK_S
-        self.assertTrue(wifi.check_pin("246810"))
+        self.assertTrue(wifi.check_pin("246810", "10.0.0.5"))
         for given in (None, 246810, "", "2468100"):
             with self.assertLogs("server.wifi", "WARNING"):
-                self.assertFalse(wifi.check_pin(given), given)
+                self.assertFalse(wifi.check_pin(given, "10.0.0.7"), given)
+
+    def test_guessing_from_many_addresses_locks_everyone_for_an_hour(self):
+        wifi = self.control()
+        with self.assertLogs("server.wifi", "WARNING"):
+            for n in range(MAX_TOTAL_FAILURES):
+                self.assertFalse(wifi.check_pin("000000", "10.0.%d.1" % n))
+        with self.assertRaises(WifiLocked):
+            wifi.check_pin("246810", "10.9.9.9")
+        self.clock.now += LOCK_S
+        with self.assertRaises(WifiLocked):
+            wifi.check_pin("246810", "10.9.9.9")
+        self.clock.now += TOTAL_S
+        self.assertTrue(wifi.check_pin("246810", "10.9.9.9"))
 
     def test_password_goes_through_stdin_never_on_the_command_line(self):
         wifi = self.control()
@@ -158,6 +174,15 @@ class WifiHttpTest(unittest.TestCase):
                 self.call("POST", "/v1/wifi/status", {"pin": "000000"})
         self.assertEqual(self.call("POST", "/v1/wifi/status", {"pin": "246810"}), (429, {"error": "pin_locked"}))
 
+    def test_plain_http_from_another_device_is_refused(self):
+        self.start(self.wifi())
+        original = http_api.Handler._is_loopback
+        http_api.Handler._is_loopback = lambda handler: False   # như máy khác gọi qua HTTP (cổng 8090, --public-view)
+        self.addCleanup(setattr, http_api.Handler, "_is_loopback", original)
+        self.assertEqual(self.call("GET", "/cai-dat-wifi"), (403, {"error": "https_required"}))
+        self.assertEqual(self.call("POST", "/v1/wifi/status", {"pin": "246810"}), (403, {"error": "https_required"}))
+        self.assertEqual(self.run.calls, [])
+
     def test_other_sites_cannot_call_it(self):
         self.start(self.wifi())
         for options in ({"header": False}, {"origin": "http://evil.example"}):
@@ -172,7 +197,7 @@ echo "$*" >> "$STUB_LOG"
 case "$*" in
   "-g 802-11-wireless.ssid connection show DeafConnect-AP") echo EarConnex ;;
   "-t networking connectivity") echo full ;;
-  "connection add"*) exit "${STUB_ADD_RC:-0}" ;;
+  "connection load"*) exit "${STUB_ADD_RC:-0}" ;;
 esac
 """
 STUB_IW = """#!/bin/sh
@@ -202,6 +227,12 @@ class HelperScriptTest(unittest.TestCase):
         script = (ROOT / "network" / "dc-wifi").read_text(encoding="utf-8")
         self.assertIn("\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\n", script)
         script = script.replace("\nPATH=/usr/sbin:/usr/bin:/sbin:/bin\n", '\nPATH="%s:$PATH"\n' % _sh_path(stubs))
+        self.connections = self.dir / "system-connections"
+        self.connections.mkdir()
+        self.assertIn("\nDIR=/etc/NetworkManager/system-connections\n", script)
+        script = script.replace("\nDIR=/etc/NetworkManager/system-connections\n", '\nDIR="%s"\n' % _sh_path(self.connections))
+        self.assertIn("$(cat /proc/sys/kernel/random/uuid 2> /dev/null)", script)
+        script = script.replace("$(cat /proc/sys/kernel/random/uuid 2> /dev/null)", "0b4e6f6c-1111-4222-8333-444455556666")
         self.script = self.dir / "dc-wifi"
         self.script.write_text(script, encoding="utf-8", newline="\n")
         self.log = self.dir / "nmcli.log"
@@ -218,18 +249,32 @@ class HelperScriptTest(unittest.TestCase):
     def test_status(self):
         self.assertEqual(self.helper("status"), (0, "Nhà Lan\nfull\n"))
 
-    def test_saves_a_wifi_with_the_password_from_stdin(self):
-        self.assertEqual(self.helper("set", "Nhà Lan", stdin="matkhau123\n")[0], 0)
+    def keyfile(self):
+        files = list(self.connections.iterdir())
+        self.assertEqual([f.name for f in files], ["DeafConnect-Nguon.nmconnection"])
+        if os.name != "nt":
+            self.assertEqual(files[0].stat().st_mode & 0o777, 0o600)
+        return files[0].read_text(encoding="utf-8")
+
+    def test_saves_a_wifi_without_the_password_on_any_command_line(self):
+        password = " p a\\ss#;=x "
+        self.assertEqual(self.helper("set", "Nhà ;\\", stdin=password + "\n")[0], 0)
+        self.assertEqual(self.keyfile(), (
+            "[connection]\nid=DeafConnect-Nguon\nuuid=0b4e6f6c-1111-4222-8333-444455556666\ntype=wifi\n"
+            "interface-name=wlan0\nautoconnect=true\nautoconnect-priority=10\n\n"
+            "[wifi]\nmode=infrastructure\nssid=78;104;195;160;32;59;92;\n\n"
+            "[wifi-security]\nkey-mgmt=wpa-psk\npsk=\\sp\\sa\\\\ss#;=x\\s\n\n"
+            "[ipv4]\nmethod=auto\n\n[ipv6]\naddr-gen-mode=stable-privacy\nmethod=auto\n"))
         calls = self.nmcli()
-        self.assertEqual(calls[1], "connection delete DeafConnect-Nguon")
-        self.assertEqual(calls[2], "connection add type wifi ifname wlan0 con-name DeafConnect-Nguon ssid Nhà Lan "
-                                   "autoconnect yes connection.autoconnect-priority 10 wifi-sec.key-mgmt wpa-psk "
-                                   "wifi-sec.psk matkhau123")
+        self.assertEqual(calls[1:], ["connection delete DeafConnect-Nguon",
+                                     "connection load %s/DeafConnect-Nguon.nmconnection" % _sh_path(self.connections)])
+        self.assertFalse(any("p a" in line or "ss#" in line for line in calls), "mật khẩu không được lên dòng lệnh")
 
     def test_open_wifi_has_no_password(self):
         self.assertEqual(self.helper("set", "Quan ca phe", stdin="\n")[0], 0)
-        self.assertNotIn("wifi-sec", self.nmcli()[-1])
+        self.assertNotIn("wifi-security", self.keyfile())
         self.assertEqual(self.helper("set", "Quan ca phe")[0], 0)  # không có dòng nào
+        self.assertNotIn("wifi-security", self.keyfile())
 
     def test_refuses_bad_calls_without_touching_wifi(self):
         for args, stdin, code in ((("set", "a" * 33), "matkhau123\n", 3), (("set", "EarConnex"), "matkhau123\n", 3),
@@ -238,11 +283,12 @@ class HelperScriptTest(unittest.TestCase):
                                   (("set", "Nhà Lan"), "mật khẩu dài\n", 4), (("set", "A", "B"), "", 2),
                                   (("set",), "", 2), (("status", "x"), "", 2), (("rm", "-rf"), "", 2), ((), "", 2)):
             self.assertEqual(self.helper(*args, stdin=stdin)[0], code, (args, stdin))
-        self.assertFalse(any(line.startswith(("connection add", "connection delete")) for line in self.nmcli()))
+        self.assertFalse(any(line.startswith(("connection load", "connection delete")) for line in self.nmcli()))
+        self.assertEqual(list(self.connections.iterdir()), [])
 
-    def test_failed_save_is_reported(self):
+    def test_failed_load_is_reported_and_leaves_no_file(self):
         self.assertEqual(self.helper("set", "Nhà Lan", stdin="matkhau123\n", add_rc=1)[0], 5)
-
+        self.assertEqual(list(self.connections.iterdir()), [])
 
 if __name__ == "__main__":
     unittest.main()

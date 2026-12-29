@@ -5,9 +5,11 @@
 #   dc-wifi set <tên>    đọc mật khẩu từ stdin (một dòng; rỗng = WiFi mở), lưu thành WiFi nguồn.
 #                        Script 90-deafconnect-ap tự nối khi wlan0 chưa có WiFi; EarConnex có thể ngắt chừng nửa phút.
 # Mã thoát: 0 xong; 2 sai cách gọi; 3 tên WiFi sai; 4 mật khẩu sai; 5 không lưu được.
-# Mật khẩu không nằm trên dòng lệnh (sudo ghi dòng lệnh vào nhật ký) và không được ghi log.
+# Mật khẩu không nằm trên dòng lệnh nào (sudo ghi dòng lệnh vào nhật ký; ai cũng xem được dòng lệnh đang chạy) và không
+# được ghi log: script ghi thẳng file cấu hình của NetworkManager (chỉ root đọc được) bằng printf có sẵn của shell, rồi nạp.
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DIR=/etc/NetworkManager/system-connections
 CON=DeafConnect-Nguon
 AP=DeafConnect-AP
 
@@ -30,14 +32,25 @@ set)
         [ "$LEN" -ge 8 ] && [ "$LEN" -le 63 ] || exit 4
         case "$PSK" in *[![:print:]]*) exit 4 ;; esac
     fi
+    UUID=$(cat /proc/sys/kernel/random/uuid 2> /dev/null)
+    [ -n "$UUID" ] || exit 5
+    # Tên WiFi ghi dạng dãy byte ("78;104;195;...;"): chữ có dấu, dấu ";" hay "\" không cần thoát.
+    BYTES=$(printf %s "$SSID" | od -An -tu1 | tr -s ' \n' ';' | sed 's/^;//')
+    # Mật khẩu theo cách thoát của tệp khóa: "\" -> "\\", dấu cách -> "\s" (giữ cả dấu cách ở đầu, ở cuối).
+    ESC=$(printf %s "$PSK" | sed 's/\\/\\\\/g; s/ /\\s/g')
     nmcli connection delete "$CON" > /dev/null 2>&1
-    if [ -n "$PSK" ]; then
-        nmcli connection add type wifi ifname wlan0 con-name "$CON" ssid "$SSID" autoconnect yes \
-            connection.autoconnect-priority 10 wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" > /dev/null 2>&1 || exit 5
-    else
-        nmcli connection add type wifi ifname wlan0 con-name "$CON" ssid "$SSID" autoconnect yes \
-            connection.autoconnect-priority 10 > /dev/null 2>&1 || exit 5
-    fi
+    FILE=$DIR/$CON.nmconnection
+    TMP=$DIR/.$CON.tmp
+    umask 077
+    {
+        printf '[connection]\nid=%s\nuuid=%s\ntype=wifi\ninterface-name=wlan0\nautoconnect=true\nautoconnect-priority=10\n\n' \
+            "$CON" "$UUID"
+        printf '[wifi]\nmode=infrastructure\nssid=%s\n\n' "$BYTES"
+        [ -z "$PSK" ] || printf '[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n\n' "$ESC"
+        printf '[ipv4]\nmethod=auto\n\n[ipv6]\naddr-gen-mode=stable-privacy\nmethod=auto\n'
+    } > "$TMP" || { rm -f "$TMP"; exit 5; }
+    mv -f "$TMP" "$FILE" || { rm -f "$TMP"; exit 5; }
+    nmcli connection load "$FILE" > /dev/null 2>&1 || { rm -f "$FILE"; exit 5; }
     logger -t deafconnect-wifi "đã lưu WiFi nguồn mới qua trang Cài đặt WiFi"
     ;;
 *)

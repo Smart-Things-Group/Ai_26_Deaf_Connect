@@ -15,9 +15,11 @@ from collections import deque
 
 log = logging.getLogger(__name__)
 HELPER = "/usr/local/bin/dc-wifi"
-PIN = re.compile(r"\A[0-9]{4,12}\Z")
-MAX_FAILURES = 5          # sai PIN quá số lần này trong LOCK_S giây thì khóa
+PIN = re.compile(r"\A[0-9]{6,12}\Z")
+MAX_FAILURES = 5          # một máy sai PIN chừng này lần trong LOCK_S giây thì máy đó bị khóa
 LOCK_S = 300.0
+MAX_TOTAL_FAILURES = 20   # mọi máy cộng lại sai chừng này lần trong TOTAL_S giây thì khóa tất cả (máy có thể đổi IP)
+TOTAL_S = 3600.0
 TIMEOUT_S = 30.0
 CONNECTIVITY = ("full", "limited", "portal", "none", "unknown")
 # Mã thoát của dc-wifi -> lỗi trả về trang.
@@ -55,26 +57,32 @@ def check_password(password):
 class WifiControl:
     def __init__(self, pin, command=("sudo", "-n", HELPER), run=None, clock=time.monotonic):
         if not valid_pin(pin):
-            raise ValueError("wifi_admin_pin must be 4-12 digits")
+            raise ValueError("wifi_admin_pin must be 6-12 digits")
         self._pin = pin.encode("ascii")
         self._command = list(command)
         self._run = run or _run
         self._clock = clock
-        self._failures = deque()
+        self._failures = {}   # địa chỉ máy -> các lần sai gần đây
+        self._total = deque()
         self._lock = threading.Lock()
 
-    def check_pin(self, given):
-        """True nếu đúng PIN. Sai quá MAX_FAILURES lần trong LOCK_S giây: WifiLocked, kể cả khi đúng."""
+    def check_pin(self, given, client=""):
+        """True nếu đúng PIN. Máy (client) sai nhiều lần, hoặc cả mạng sai quá nhiều: WifiLocked, kể cả khi đúng."""
         with self._lock:
             now = self._clock()
-            while self._failures and now - self._failures[0] >= LOCK_S:
-                self._failures.popleft()
-            if len(self._failures) >= MAX_FAILURES:
+            _expire(self._total, now - TOTAL_S)
+            for address in list(self._failures):
+                if not _expire(self._failures[address], now - LOCK_S):
+                    del self._failures[address]
+            mine = self._failures.get(client, ())
+            if len(mine) >= MAX_FAILURES or len(self._total) >= MAX_TOTAL_FAILURES:
                 raise WifiLocked()
             ok = isinstance(given, str) and hmac.compare_digest(given.encode("utf-8", "replace"), self._pin)
             if not ok:
-                self._failures.append(now)
-                log.warning("wifi_admin_bad_pin failures=%d", len(self._failures))
+                self._failures.setdefault(client, deque()).append(now)
+                self._total.append(now)
+                log.warning("wifi_admin_bad_pin client_failures=%d total=%d", len(self._failures[client]),
+                            len(self._total))
             return ok
 
     def status(self):
@@ -92,6 +100,12 @@ class WifiControl:
             log.warning("wifi_admin_save_failed code=%s", code)
             raise WifiError(EXIT_CODES.get(code, "command_failed"))
         log.info("wifi_admin_saved")
+
+
+def _expire(times, before):
+    while times and times[0] <= before:
+        times.popleft()
+    return times
 
 
 def _run(args, stdin):

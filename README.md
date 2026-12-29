@@ -108,11 +108,12 @@ Logic đã thử 10 trường hợp với `iw`/`nmcli` giả lập trên laptop;
 Hotspot điện thoại làm nguồn: đặt 2,4 GHz, tắt "tự tắt hotspot khi không có thiết bị". Kênh 5 GHz DFS (52–144) thường không phát được.
 
 **Trang Cài đặt WiFi cho người dùng (30-12):** đổi WiFi nguồn từ trình duyệt, không cần mật khẩu `sudo` hay `proe`.
-Cài một lần: `sudo bash network/install_wifi_admin.sh` (hỏi mã PIN 4–12 chữ số; đổi PIN: `--pin`; gỡ: `--remove`). Script cài
+Cài một lần: `sudo bash network/install_wifi_admin.sh` (tự kiểm bằng một WiFi giả rồi hỏi mã PIN 6–12 chữ số; đổi PIN: `--pin`; gỡ: `--remove`). Script cài
 [`dc-wifi`](network/dc-wifi) vào `/usr/local/bin` (thuộc root) và cho tài khoản `proe` chạy riêng file đó bằng sudo không mật khẩu; PIN ghi
 `wifi_admin_pin` trong `server/config.local.json`. Người dùng nối EarConnex, mở `https://192.168.50.1:8443/cai-dat-wifi`, nhập PIN, tên và
 mật khẩu WiFi. Trang chỉ **lưu** WiFi (tên kết nối `DeafConnect-Nguon`, thay bản lưu trước); script canh chừng ở trên tự nối khi `wlan0` chưa có
-WiFi. Sai PIN 5 lần thì khoá 5 phút. Mật khẩu WiFi đi qua stdin, không nằm trên dòng lệnh hay trong log. Không có PIN hoặc chưa cài script thì
+WiFi. Một máy sai PIN 5 lần trong 5 phút thì máy đó bị khoá 5 phút; cả mạng sai 20 lần trong một giờ thì khoá hết. Chỉ nhận qua
+HTTPS (hoặc từ chính Jetson). Mật khẩu WiFi đi qua stdin rồi được ghi thẳng vào tệp cấu hình chỉ root đọc được: không nằm trên dòng lệnh nào, không có trong log. Không có PIN hoặc chưa cài script thì
 trang tắt (exe trên Windows luôn tắt). WiFi cần đăng nhập trên trang web (khách sạn, sân bay) không dùng được.
 
 Lưu ý: WiFi phát bị buộc theo kênh của WiFi `wlan0` đang bắt. Android có thể gửi yêu cầu qua 4G khi WiFi "không có Internet": tắt 4G khi thử.
