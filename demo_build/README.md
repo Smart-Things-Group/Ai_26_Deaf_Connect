@@ -60,6 +60,12 @@ Cách chạy (hỏi khi mở, từ 29-12): laptop là máy của 1 Người Đi�
 - Còn sai trong bản mới: Sổ mũi (che tay) và Ho (ngược sáng) của S09/S08 ra Khó thở. Giúp đỡ của S04 khi ngược sáng: bản trước ra, bản mới không ra.
 - S11 thật: NOT_RUN.
 
+### Bản 29-12 20:53 (kết nối bằng mã QR)
+
+- 301.592.576 byte, sha256 bea85d5a…, code `1b325bc`. Thay bản 29-12 02:13 (fdb62e18…), giữ ở `dist/full/DeafConnectFull_29_12_02h13.exe`.
+- Hai lựa chọn khi mở (Người Điếc, Người nghe); trang `/ky-hieu`, `/tro-chuyen`; camera của người nghe; giới hạn đoán mã.
+- Kiểm: 518 test Python, 12 bộ test JS. Exe chạy cả hai lựa chọn: tạo mã QR, vào phiên qua WiFi bằng mã, câu qua camera người nghe, giọng nội bộ, kết thúc. Tab S11, điện thoại, người ký thật: NOT_RUN.
+
 ### Bản 29-12 02:13 (vào Trang chủ trước)
 
 - 301.676.032 byte, sha256 fdb62e18…, code `6d63a87`. Thay bản 29-12 01:34 (e8da2cec…).
