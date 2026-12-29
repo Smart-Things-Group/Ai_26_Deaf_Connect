@@ -65,7 +65,7 @@ def main():
     finally:
         writer.stop()
     meaning = {"gemini": "câu do Gemini viết", "template": "câu theo mẫu trên laptop, KHÔNG gọi Gemini", "word": "chỉ có một từ nên KHÔNG gọi Gemini",
-               "words": "KHÔNG dùng được câu của Gemini, giữ nguyên các từ (xem Log; không có Log là quá 2 giây)"}
+               "words": "KHÔNG dùng được câu của Gemini, giữ nguyên các từ (xem Log; không có Log là quá 3,5 giây)"}
     print("Từ gốc:    " + " · ".join(word.text for word in sentence.words))
     print("Kết quả:   " + sentence.text)
     print("Nguồn:     %s (%s)" % (sentence.source, meaning[sentence.source]))

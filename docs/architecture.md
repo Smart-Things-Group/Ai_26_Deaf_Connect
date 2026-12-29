@@ -45,7 +45,7 @@ flowchart LR
    - `--scanner` không có tác dụng với A5.
 3. Một từ chỉ hiện sau 5 bước ổn định (khoảng 0,75 s). Sau K12, K01 và K10 bị chặn cho tới khi có 2 bước trống.
 4. Composer đóng cụm khi nghỉ 2 s, đủ 8 từ hoặc bị gián đoạn, rồi tạo câu:
-   - **Gemini assist** nhận top-3 ứng viên của mỗi từ và chờ tối đa 2 s. Không được đổi từ có điểm ≥ 0,9.
+   - **Gemini assist** nhận top-3 ứng viên của mỗi từ và chờ tối đa 3,5 s. Không được đổi từ có điểm ≥ 0,9.
    - Nếu không dùng được Gemini: dùng câu mẫu; nếu không có câu mẫu: nối nguyên các từ.
 5. Web nhận sự kiện `word` và `sentence`, chỉ có chữ tiếng Việt. Giao diện không hiện điểm.
 
@@ -113,7 +113,7 @@ flowchart LR
 Khi một phần bị chậm:
 - **Nhận diện chậm:** ảnh cũ đang chờ bị ảnh mới thay thế; yêu cầu HTTP không phải chờ MediaPipe.
 - **TTS chậm hoặc lỗi:** chữ vẫn hiện. Âm thanh của từ cố định được thử lại sau 60 giây; câu mới được thử tối đa 2 lần và được tạo trước từ cố định; robot thử tải lại cho đến khi lượt đọc hết hạn (mặc định 8 giây).
-- **Gemini chậm hoặc lỗi:** nhận diện vẫn chạy. Quá 2 giây thì dùng câu mẫu, và câu trả lời đến muộn bị bỏ. Các câu luôn được gửi theo thứ tự ký.
+- **Gemini chậm hoặc lỗi:** nhận diện vẫn chạy. Quá 3,5 giây thì dùng câu mẫu, và câu trả lời đến muộn bị bỏ. Các câu luôn được gửi theo thứ tự ký.
 - **Mạng chậm:** luồng camera vẫn chạy, và ảnh quá 500 ms bị bỏ.
 
 ## Module

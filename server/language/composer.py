@@ -7,8 +7,8 @@ from . import templates
 
 MAX_EARLY_GAPS = 8
 # Chờ Gemini tối đa chừng này rồi dùng câu mẫu (chủ dự án 30-12). 80 lần gọi gần nhất trên laptop và Jetson: lần thành công
-# hoặc xong trước 1,8 s, hoặc kéo dài 3-9 s; ở giữa không có lần nào, nên chờ lâu hơn 2 s hầu như không được thêm gì.
-GEMINI_WAIT_S = 2.0
+# hoặc xong trước 1,8 s, hoặc kéo dài 3-9 s.
+GEMINI_WAIT_S = 3.5
 
 
 @dataclass(frozen=True)

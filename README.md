@@ -250,7 +250,7 @@ sudo bash install_autostart.sh       # WiFi DeafConnect, server, camera, màn h�
 - **AI phiên dịch `--llm assist`** (mặc định trong script): gửi kèm 3 ứng viên mỗi từ, các cặp hay nhầm, 3 câu trước. AI được sửa một ký
   hiệu sang ứng viên của chính vị trí đó (khai báo, có lý do), được đổi thứ tự câu cho tự nhiên; bị loại nếu thêm/bớt ký hiệu, dùng nhãn
   ngoài ứng viên, sửa ký hiệu model chắc ≥ 0,9, hoán đổi giả làm sửa, thêm người/phủ định, thiếu ký hiệu, hoặc coi bác sĩ là người bệnh.
-  Câu hiện nguyên văn, giao diện không ghi AI sửa hay can thiệp (04-12); chỗ sửa và mức chắc chắn chỉ có trong logs/recognized.csv. Chờ tối đa 2 s (30-12), quá hạn dùng câu mẫu. Gemini thật 10 lượt: 5 dùng được (trước khi sửa
+  Câu hiện nguyên văn, giao diện không ghi AI sửa hay can thiệp (04-12); chỗ sửa và mức chắc chắn chỉ có trong logs/recognized.csv. Chờ tối đa 3,5 s (30-12), quá hạn dùng câu mẫu. Gemini thật 10 lượt: 5 dùng được (trước khi sửa
   kiểm tra vai trò bác sĩ), có lần 503 quá tải hoặc 8–10 s. Test: `tests/test_assist.py`. `--llm strict` giữ cách cũ.
 - **Nhật ký trên Jetson:** `tail -f logs/recognized.csv` (giờ, từ, 3 ứng viên, câu, nguồn, mức chắc của AI, chỗ AI sửa).
 - **Kiểm tra nhãn:** `.venv/bin/python -m server.tools.check_labels` (04-12 trên laptop: PASS, ONNX 17/17 tensor đối chiếu).
@@ -357,7 +357,7 @@ Bản đồ thành phần, luồng nhận diện, cách đọc điểm và bản
 
 **Câu, giọng, giao diện**
 
-11. Gemini có lúc 503 hoặc 8–10 s; quá 2 s thì dùng câu mẫu/ghép từ, nên câu "Phiên dịch" có thể đến chậm hoặc kém tự nhiên. Cần Internet qua `wlan0`.
+11. Gemini có lúc 503 hoặc 8–10 s; quá 3,5 s thì dùng câu mẫu/ghép từ, nên câu "Phiên dịch" có thể đến chậm hoặc kém tự nhiên. Cần Internet qua `wlan0`.
 12. Giọng NOVA dùng `gpt-4o-mini-tts`, API có lịch ngừng 06-01-2027; cần chuyển trước ngày đó nếu dùng NOVA.
 13. Qua `http://192.168.50.1:8090` điện thoại **không dùng được camera của chính nó** (WebView chỉ cấp camera cho HTTPS tin cậy);
     mọi máy xem chung một luồng camera USB và cùng nhận các từ ký. Chế độ đa phiên HTTPS: chưa chạy trên Jetson/điện thoại.
@@ -419,7 +419,7 @@ Key không được chép lên robot hay ghi vào log. Gemini chỉ chạy khi c
 | Cụm khớp mẫu đã duyệt, ví dụ "Giúp đỡ" hoặc "Tôi", "Ốm đau" | Dùng câu mẫu: "Cần giúp đỡ.", "Tôi bị ốm." Không gọi Gemini và không thêm "Tôi" nếu người ký không ký. Xem [docs/phrase_templates.md](docs/phrase_templates.md) |
 | Một từ không có mẫu | Đọc nguyên từ đó, không gọi Gemini |
 | Từ 2 đến 8 từ không khớp mẫu, sau khoảng 2 giây không ký (`phrase_pause_s`) | Gemini viết câu. Đủ 8 từ thì chốt luôn |
-| Gemini lỗi, bận, quá 2 giây, trả `incomplete`, thêm từ phủ định hoặc đại từ chỉ người trong danh sách, thiếu từ, sai thứ tự, hay biến "Bác sĩ" thành người cần giúp | Đọc nguyên các từ |
+| Gemini lỗi, bận, quá 3,5 giây, trả `incomplete`, thêm từ phủ định hoặc đại từ chỉ người trong danh sách, thiếu từ, sai thứ tự, hay biến "Bác sĩ" thành người cần giúp | Đọc nguyên các từ |
 | Có đoạn mang bằng chứng đang ký nhưng ra UNKNOWN hoặc bị hủy | Giữ nguyên các từ, báo "Chưa nhận đủ", **không gọi Gemini**. Không phát hiện được ký hiệu không tạo ra đoạn |
 | Bị mất hình, mất mạng hoặc lỗi xử lý giữa cụm | Không gửi cụm đó cho Gemini; nguyên các từ vẫn hiện và có thể được đọc |
 | Lỗi 401, 403 hoặc 429 | Ngừng gọi Gemini 60 giây |
