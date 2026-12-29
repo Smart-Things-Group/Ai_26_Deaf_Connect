@@ -3,6 +3,7 @@ import argparse
 import dataclasses
 import logging
 import logging.handlers
+import os
 import socket
 import ssl
 import sys
@@ -27,6 +28,7 @@ from .speech.tts import AudioStore, edge_synthesize_retry
 from .speech.offline import MODEL_NAME as OFFLINE_MODEL, OfflineVoice
 from .speech.stt import MODEL_NAME as STT_MODEL, OfflineRecognizer
 from .speech.worker import SpeechWorker
+from . import wifi
 # Bản Demo (--edition demo): model riêng 5 từ, không Gemini, không giọng qua Internet; đủ chức năng nhưng dữ liệu cắt
 # (avatar 5 từ, câu khám 23/60). Quyết định chủ dự án 23-12 và 24-12-2026 (docs/project/decisions.md).
 DEMO_MODEL = "k5_demo"
@@ -227,12 +229,23 @@ def main():
         found = lan_addresses() if args.tls_cert and args.host == "0.0.0.0" else []
         return "https://%s:%d" % (found[0], args.port) if found else None
 
+    wifi_admin = None
+    if config.get("wifi_admin_pin") is not None:
+        if not wifi.valid_pin(config["wifi_admin_pin"]):
+            log.warning("WiFi settings page /cai-dat-wifi: OFF (wifi_admin_pin must be 4-12 digits)")
+        elif not os.path.isfile(wifi.HELPER):
+            log.warning("WiFi settings page /cai-dat-wifi: OFF (%s not installed: network/install_wifi_admin.sh)",
+                        wifi.HELPER)
+        else:
+            wifi_admin = wifi.WifiControl(config["wifi_admin_pin"])
+            log.info("WiFi settings page /cai-dat-wifi: ON (PIN set)")
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
                          nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                          voice_name="nova" if nova_voice else "edge",
                          extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                         consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url)
+                         consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url,
+                         wifi_admin=wifi_admin)
     log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
              else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:
@@ -247,7 +260,8 @@ def main():
                             nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                             voice_name="nova" if nova_voice else "edge",
                             extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                            consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url)
+                            consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url,
+                            wifi_admin=wifi_admin)
         threading.Thread(target=local.serve_forever, name="local-http", daemon=True).start()
         log.info("Also serving http://127.0.0.1:%d (this computer only)", args.local_port)
     if not args.multi_session:

@@ -24,6 +24,7 @@ from ..recognition.hub import SessionBusy, SessionGone
 from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
 from ..speech.stt import MAX_SECONDS as MAX_SPEECH_SECONDS
 from ..trace import trace
+from ..wifi import WifiError, WifiLocked
 
 log = logging.getLogger(__name__)
 MAX_FRAME_BYTES = 1000000
@@ -131,6 +132,10 @@ class Handler(BaseHTTPRequestHandler):
             if not (self.server.extras and self.server.consult is not None):
                 raise ApiError(404, "not_found")
             return self._consult(parts, url)
+        if parts == ["cai-dat-wifi"] or parts[:2] == ["v1", "wifi"]:
+            if self.server.wifi_admin is None or self.server.web_root is None:
+                raise ApiError(404, "not_found")
+            return self._wifi(parts)
         hub = self.server.hub
         if self.command == "POST" and parts == ["v1", "phone-sessions"] and hasattr(hub, "open_phone_session"):
             if not self._same_origin_phone():
@@ -442,6 +447,27 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(exc.status, exc.code) from None
         raise ApiError(404, "not_found")
 
+    def _wifi(self, parts):
+        """Trang Cài đặt WiFi và hai lệnh của nó, khóa bằng mã PIN. Không ghi log tên hay mật khẩu WiFi."""
+        if self.command == "GET" and parts == ["cai-dat-wifi"]:
+            return self._send(200, WEB_TYPES["html"], (self.server.web_root / "wifi.html").read_bytes(), cache=False)
+        if self.command != "POST" or parts[2:] not in (["status"], ["save"]):
+            raise ApiError(404, "not_found")
+        self._own_page_only()
+        body = self._consult_body()
+        wifi = self.server.wifi_admin
+        try:
+            if not wifi.check_pin(body.get("pin")):
+                raise ApiError(403, "wrong_pin")
+        except WifiLocked:
+            raise ApiError(429, "pin_locked") from None
+        if parts[2] == "save":
+            try:
+                wifi.save(body.get("ssid"), body.get("password", ""))
+            except WifiError as exc:
+                raise ApiError(400, str(exc)) from None
+        return self._json(200, wifi.status(), cache=False)
+
     def _invite(self, invite):
         """Địa chỉ và mã QR cho người nghe. Trang người ký mở bằng IP nào thì dùng IP đó (điện thoại cùng WiFi vào được);
         mở bằng 127.0.0.1 (exe) thì dùng địa chỉ WiFi của máy này. url None: máy chưa nối mạng.
@@ -678,7 +704,8 @@ def _literal_host(host):
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
                 max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
-                speech_recognizer=None, consult=None, edition="full", vsl_order=None, lan_url=None):
+                speech_recognizer=None, consult=None, edition="full", vsl_order=None, lan_url=None,
+                wifi_admin=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -688,6 +715,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     extras: bật avatar ký hiệu (/v1/signs/gloss) và Mô tả triệu chứng (giọng /v1/voice/offline từ offline_voice).
     consult: ConsultRooms cho phiên trò chuyện (/ky-hieu, /tro-chuyen, /v1/consult/*); chỉ dùng khi extras.
     vsl_order: VslOrderer (Gemini sắp thứ tự ký hiệu theo NNKH cho câu bác sĩ, /v1/consult/order); None thì tắt.
+    wifi_admin: WifiControl cho trang /cai-dat-wifi (đổi WiFi nguồn của Jetson, khóa bằng PIN); None thì tắt.
     lan_url: hàm trả về "https://<IP WiFi>:<cổng>" cho mã QR khi trang mở bằng 127.0.0.1, hoặc None.
     """
     if not token:
@@ -701,6 +729,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.consult = consult
     server.vsl_order = vsl_order
     server.lan_url = lan_url
+    server.wifi_admin = wifi_admin
     server.edition = edition  # "demo": giao diện ẩn phần không có trong bản Demo (/web/features.json)
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth

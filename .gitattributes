@@ -1,6 +1,7 @@
 # Script chạy trên Jetson (Linux) phải luôn là LF, kể cả khi commit từ Windows.
 *.sh text eol=lf
 network/90-deafconnect-ap text eol=lf
+network/dc-wifi text eol=lf
 # Model, âm thanh, dữ liệu kiểm thử: nhị phân, không đổi xuống dòng.
 *.onnx binary
 *.task binary

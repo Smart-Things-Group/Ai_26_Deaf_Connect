@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cài đặt WiFi · Deaf Connect</title>
+<style>
+  :root { --bg: #f5f7f7; --card: #fff; --ink: #1b2f33; --muted: #586c70; --line: #e2e9e9; --soft: #e3f0ee;
+          --accent: #006368; --accent-dark: #004b4f; --red: #ad2a22; --green: #1f7a4c; --amber: #8a5200;
+          font-family: Roboto, "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); min-height: 100vh; display: flex; justify-content: center; padding: 24px 16px; }
+  main { width: 100%; max-width: 440px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; font: inherit; font-size: 18px; padding: 12px 14px; border: 1px solid #c9d6d6;
+          border-radius: 10px; background: #fff; color: var(--ink); }
+  input:focus { outline: 3px solid var(--soft); border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .row input { flex: 1; }
+  button { font: inherit; font-size: 18px; font-weight: 600; border: 0; border-radius: 10px; cursor: pointer;
+           padding: 14px 16px; background: var(--accent); color: #fff; width: 100%; margin-top: 18px; }
+  button:hover { background: var(--accent-dark); }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.plain { width: auto; margin: 0; background: var(--soft); color: var(--accent-dark); font-size: 15px; padding: 0 14px; }
+  .status { background: var(--soft); border-radius: 12px; padding: 14px; margin-bottom: 18px; line-height: 1.5; }
+  .status b { font-size: 18px; }
+  .msg { margin-top: 16px; padding: 12px 14px; border-radius: 10px; line-height: 1.5; }
+  .msg.ok { background: #e3f3ea; color: var(--green); }
+  .msg.err { background: #fbe9e7; color: var(--red); }
+  .msg.warn { background: #fdf1e0; color: var(--amber); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cài đặt WiFi</h1>
+  <p class="lead">Chọn WiFi có Internet cho thiết bị. Ký hiệu và giọng đọc vẫn chạy khi không có Internet.</p>
+
+  <form id="pin-form" class="card" autocomplete="off">
+    <label for="pin">Mã PIN</label>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" required autofocus>
+    <button type="submit">Mở</button>
+    <div id="pin-msg" class="msg err" hidden></div>
+  </form>
+
+  <form id="wifi-form" class="card" autocomplete="off" hidden>
+    <div class="status" id="status">Đang xem WiFi hiện tại…</div>
+    <label for="ssid">Tên WiFi</label>
+    <input id="ssid" maxlength="32" required autocapitalize="off" spellcheck="false">
+    <label for="password">Mật khẩu WiFi</label>
+    <div class="row">
+      <input id="password" type="password" maxlength="63" autocapitalize="off" spellcheck="false">
+      <button type="button" class="plain" id="show">Hiện</button>
+    </div>
+    <div class="hint">8–63 ký tự, không dấu. Để trống nếu WiFi không có mật khẩu.</div>
+    <button type="submit" id="save">Lưu WiFi</button>
+    <div id="msg" class="msg" hidden></div>
+  </form>
+</main>
+<script>
+(function () {
+  "use strict";
+  var pin = "";
+  var $ = function (id) { return document.getElementById(id); };
+  var ERRORS = {
+    wrong_pin: "Mã PIN không đúng.",
+    pin_locked: "Nhập sai quá nhiều lần. Chờ 5 phút rồi thử lại.",
+    invalid_ssid: "Tên WiFi không hợp lệ (tối đa 32 ký tự).",
+    invalid_password: "Mật khẩu phải có 8–63 ký tự, không dấu.",
+    save_failed: "Không lưu được WiFi này. Thử lại.",
+    command_failed: "Thiết bị chưa đổi được WiFi. Thử lại sau."
+  };
+  var INTERNET = { full: "có Internet", limited: "chưa có Internet", none: "chưa có Internet",
+                   portal: "WiFi này cần đăng nhập trên trang web, thiết bị không dùng được" };
+
+  function call(action, body) {
+    body.pin = pin;
+    return fetch("/v1/wifi/" + action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) { throw new Error(data.error || "command_failed"); }
+        return data;
+      });
+    });
+  }
+
+  function show(el, text, kind) {
+    el.textContent = text;
+    el.className = "msg " + kind;
+    el.hidden = !text;
+  }
+
+  function showStatus(data) {
+    var box = $("status");
+    box.textContent = "";
+    if (data.ssid) {
+      box.appendChild(document.createTextNode("Đang nối: "));
+      var b = document.createElement("b");
+      b.textContent = data.ssid;
+      box.appendChild(b);
+      box.appendChild(document.createTextNode(" — " + (INTERNET[data.internet] || "chưa rõ có Internet không") + "."));
+    } else {
+      box.textContent = "Chưa nối WiFi nào có Internet.";
+    }
+  }
+
+  $("pin-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    pin = $("pin").value;
+    show($("pin-msg"), "", "err");
+    call("status", {}).then(function (data) {
+      $("pin-form").hidden = true;
+      $("wifi-form").hidden = false;
+      showStatus(data);
+      $("ssid").focus();
+    }).catch(function (err) {
+      pin = "";
+      show($("pin-msg"), ERRORS[err.message] || ERRORS.command_failed, "err");
+    });
+  });
+
+  $("show").addEventListener("click", function () {
+    var input = $("password");
+    input.type = input.type === "password" ? "text" : "password";
+    this.textContent = input.type === "password" ? "Hiện" : "Ẩn";
+  });
+
+  $("wifi-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ssid = $("ssid").value, password = $("password").value;
+    var save = $("save");
+    save.disabled = true;
+    show($("msg"), "", "ok");
+    call("save", { ssid: ssid, password: password }).then(function (data) {
+      showStatus(data);
+      $("password").value = "";
+      show($("msg"), "Đã lưu WiFi “" + ssid + "”. Thiết bị tự nối trong khoảng 1 phút. WiFi EarConnex có thể " +
+           "ngắt chừng nửa phút; máy này sẽ tự nối lại. Nếu thiết bị đang nối một WiFi khác, nó chỉ chuyển khi " +
+           "WiFi đó không còn bắt được.", "ok");
+    }).catch(function (err) {
+      if (err.message === "wrong_pin" || err.message === "pin_locked") {
+        pin = "";
+        $("wifi-form").hidden = true;
+        $("pin-form").hidden = false;
+        show($("pin-msg"), ERRORS[err.message], "err");
+        return;
+      }
+      show($("msg"), ERRORS[err.message] || ERRORS.command_failed, "err");
+    }).then(function () { save.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+#!/bin/sh
+# Đổi WiFi nguồn (wlan0) cho Deaf Connect. Cài ở /usr/local/bin/dc-wifi, thuộc root (network/install_wifi_admin.sh).
+# Server gọi qua sudo không mật khẩu; chỉ cấp cho đúng file này, nên file chỉ làm hai việc:
+#   dc-wifi status       dòng 1: tên WiFi wlan0 đang nối (rỗng nếu chưa nối); dòng 2: full|limited|portal|none|unknown
+#   dc-wifi set <tên>    đọc mật khẩu từ stdin (một dòng; rỗng = WiFi mở), lưu thành WiFi nguồn.
+#                        Script 90-deafconnect-ap tự nối khi wlan0 chưa có WiFi; EarConnex có thể ngắt chừng nửa phút.
+# Mã thoát: 0 xong; 2 sai cách gọi; 3 tên WiFi sai; 4 mật khẩu sai; 5 không lưu được.
+# Mật khẩu không nằm trên dòng lệnh (sudo ghi dòng lệnh vào nhật ký) và không được ghi log.
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+CON=DeafConnect-Nguon
+AP=DeafConnect-AP
+
+case "${1:-}" in
+status)
+    [ $# -eq 1 ] || exit 2
+    SSID=$(iw dev wlan0 link 2>/dev/null | sed -n 's/^[[:space:]]*SSID: //p' | head -n 1)
+    printf '%s\n%s\n' "$SSID" "$(nmcli -t networking connectivity 2>/dev/null || echo unknown)"
+    ;;
+set)
+    [ $# -eq 2 ] || exit 2
+    SSID=$2
+    LEN=$(printf %s "$SSID" | wc -c)
+    [ "$LEN" -ge 1 ] && [ "$LEN" -le 32 ] || exit 3
+    case "$SSID" in *[[:cntrl:]]*) exit 3 ;; esac
+    [ "$SSID" != "$(nmcli -g 802-11-wireless.ssid connection show "$AP" 2>/dev/null)" ] || exit 3
+    IFS= read -r PSK || true
+    if [ -n "$PSK" ]; then
+        LEN=$(printf %s "$PSK" | wc -c)
+        [ "$LEN" -ge 8 ] && [ "$LEN" -le 63 ] || exit 4
+        case "$PSK" in *[![:print:]]*) exit 4 ;; esac
+    fi
+    nmcli connection delete "$CON" > /dev/null 2>&1
+    if [ -n "$PSK" ]; then
+        nmcli connection add type wifi ifname wlan0 con-name "$CON" ssid "$SSID" autoconnect yes \
+            connection.autoconnect-priority 10 wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" > /dev/null 2>&1 || exit 5
+    else
+        nmcli connection add type wifi ifname wlan0 con-name "$CON" ssid "$SSID" autoconnect yes \
+            connection.autoconnect-priority 10 > /dev/null 2>&1 || exit 5
+    fi
+    logger -t deafconnect-wifi "đã lưu WiFi nguồn mới qua trang Cài đặt WiFi"
+    ;;
+*)
+    exit 2
+    ;;
+esac
