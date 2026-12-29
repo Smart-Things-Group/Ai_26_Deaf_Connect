@@ -171,22 +171,18 @@ button:active { transform: translateY(1px); }
   background: rgba(255, 255, 255, .94); color: var(--amber); font-size: 13px; font-weight: 600;
 }
 .camera-switch {
-  position: absolute; right: 10px; bottom: 10px; width: 52px; height: 52px; border: 0; border-radius: 50%;
+  position: absolute; z-index: 6; right: 10px; bottom: 10px; width: 52px; height: 52px; border: 0; border-radius: 50%;
   background: rgba(0, 0, 0, .55); color: white; display: grid; place-items: center;
 }
 .camera-switch svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* Chờ ghép câu (30-12-2026): thanh chạy nhanh lúc đầu rồi chậm dần, không báo số giây vì thời gian chờ thay đổi. */
-.wait-bar { display: none; height: 5px; margin-top: 8px; border-radius: 5px; overflow: hidden; background: rgba(128, 160, 160, .35); }
-.wait-bar::before { content: ""; display: block; height: 100%; width: 92%; border-radius: 5px; background: #2fae9e; transform-origin: 0 50%; animation: wait-fill 6s cubic-bezier(.1, .7, .3, 1) both; }
-.waiting .wait-bar { display: block; }
-@keyframes wait-fill { from { transform: scaleX(.04); } to { transform: scaleX(1); } }
-.compose { position: absolute; z-index: 5; left: 10px; right: 10px; bottom: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .96); color: var(--ink); box-shadow: 0 6px 22px #0006; animation: show .25s ease-out; }
-.compose ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; max-height: 5.2em; overflow: hidden; }
-.compose li { padding: 4px 10px; border-radius: 999px; background: #dff3e6; color: #14602d; font-size: 16px; font-weight: 700; }
-.compose li::before { content: "✓ "; }
-.compose b { display: block; font-size: 17px; line-height: 1.25; }
-.compose .wait-bar { display: none; }
-.compose.waiting .wait-bar { display: block; }
+/* Chờ dịch (30-12-2026): chữ của các ký hiệu sáng dần từ trái sang phải, ba chấm hiện lần lượt; không hộp, không thanh chạy. */
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes dots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.compose { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 44px 74px 18px 18px; pointer-events: none; background: linear-gradient(transparent, rgba(0, 0, 0, .72) 60%); animation: show .25s ease-out; }
+.compose p { display: inline; color: white; font-size: 24px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-shadow: 0 1px 4px #000a; }
+.compose.waiting p { color: transparent; text-shadow: none; background: linear-gradient(90deg, #ffffff80 40%, white 50%, #ffffff80 60%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 1.4s linear infinite; }
+.compose.waiting::after { content: "..."; display: inline-block; margin-left: 3px; color: white; font-size: 24px; font-weight: 700; line-height: 1.3; animation: dots 1.2s steps(4, jump-none) infinite; }
+.bubble.live.waiting > #latest-turn { color: transparent; background: linear-gradient(90deg, #8aa0a3 40%, #17383d 50%, #8aa0a3 60%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 1.4s linear infinite; }
 .camera-toast {
   position: absolute; left: 12px; right: 74px; bottom: 12px; padding: 10px 12px; border-radius: 10px;
   background: rgba(20, 30, 32, .92); color: white; font-size: 14px; line-height: 1.35;
@@ -342,6 +338,8 @@ button:active { transform: translateY(1px); }
   .ready-pill { font-size: 19px; padding: 11px 18px 11px 14px; }
   .fps { font-size: 15px; }
   .camera-note, .camera-toast { font-size: 17px; }
+  .compose p, .compose.waiting::after { font-size: 34px; }
+  .compose { padding-right: 100px; }
   .camera-switch { width: 64px; height: 64px; }
   .camera-toast { right: 90px; }
 }
@@ -413,7 +411,9 @@ button:active { transform: translateY(1px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ready-pill i, .sentence .item, .compose { animation: none !important; }
+  .ready-pill i, .sentence .item, .compose, .compose::after { animation: none !important; }
+  .compose.waiting p { animation: none !important; color: white; background: none; }
+  .bubble.live.waiting > #latest-turn { animation: none !important; color: var(--ink); background: none; }
 }
 
 /* ---------- Phiên trò chuyện: máy người ký (/ky-hieu, Samsung Galaxy Tab S11 đặt dọc, 22-12-2026) ----------

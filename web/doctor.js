@@ -571,13 +571,12 @@ function showLive(words, waiting) {
     var item = el("li", "event patient live");
     live = { item: item, text: item.appendChild(el("p", "text")) };
     live.meta = item.appendChild(el("div", "meta"));
-    item.appendChild(el("i", "wait-bar"));
     $("timeline-empty").hidden = true;
     $("timeline").appendChild(item);
   }
   live.waiting = !!waiting;
   live.text.textContent = text + (waiting ? "" : "…");
-  live.meta.textContent = waiting ? "Đã nhận đủ ký hiệu, đang ghép thành câu…" : "Đang ký";
+  live.meta.textContent = waiting ? "Đang dịch" : "Đang ký";
   live.item.classList.toggle("waiting", live.waiting);
   showCaption(); toEnd();
 }
@@ -588,7 +587,7 @@ function showCaption() {
   if (!now) return;
   $("cam-caption").classList.toggle("dropped", now === "discarded");
   $("cam-text").textContent = live ? live.text.textContent : lastSign.text;
-  $("cam-status").textContent = live ? live.waiting ? "Đang ghép thành câu…" : "Đang ký" : now === "unconfirmed" ? T("Chờ bệnh nhân xác nhận") : STATUS[now];
+  $("cam-status").textContent = live ? live.waiting ? "Đang dịch" : "Đang ký" : now === "unconfirmed" ? T("Chờ bệnh nhân xác nhận") : STATUS[now];
   $("cam-status").className = now;
 }
 

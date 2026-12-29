@@ -6,7 +6,9 @@ from ..trace import now_ms, trace
 from . import templates
 
 MAX_EARLY_GAPS = 8
-ASSIST_TIMEOUT_S = 9.0
+# Chờ Gemini tối đa chừng này rồi dùng câu mẫu (chủ dự án 30-12). 80 lần gọi gần nhất trên laptop và Jetson: lần thành công
+# hoặc xong trước 1,8 s, hoặc kéo dài 3-9 s; ở giữa không có lần nào, nên chờ lâu hơn 2 s hầu như không được thêm gì.
+GEMINI_WAIT_S = 2.0
 
 
 @dataclass(frozen=True)
@@ -66,7 +68,7 @@ MISSING_NOTICE = "Chưa nhận đủ."
 
 
 class PhraseComposer:
-    def __init__(self, writer, pause_s=2.0, timeout_s=6.0, max_words=8, session=None, rules=None):
+    def __init__(self, writer, pause_s=2.0, timeout_s=GEMINI_WAIT_S, max_words=8, session=None, rules=None):
         self._writer = writer
         self._pause_s, self._timeout_s, self._max_words = pause_s, timeout_s, max_words
         self.session = session  # chỉ để ghi trace
@@ -77,9 +79,6 @@ class PhraseComposer:
         self._waiting = deque()  # mỗi cụm có hạn chờ, nên hàng đợi không tăng mãi
         # assist: AI được gọi cho MỌI cụm (kể cả khớp mẫu hay một từ) vì AI có thể sửa từ; mẫu là phương án dự phòng.
         self._assist = getattr(writer, "mode", "strict") == "assist"
-        if self._assist:
-            # Gemini có lúc mất 8-10 s khi quá tải (đo 04-12); từ vẫn hiện ngay, chỉ câu phiên dịch đến sau.
-            self._timeout_s = max(self._timeout_s, ASSIST_TIMEOUT_S)
         self._context = deque(maxlen=3)  # vài câu trước, để AI hiểu ngữ cảnh
 
     def add(self, word, now):

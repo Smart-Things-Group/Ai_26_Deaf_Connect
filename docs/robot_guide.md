@@ -100,5 +100,5 @@ Tính `t1 − t0` và `t2 − t0`, rồi báo số lượt, trung vị và p95. 
 - Dòng `text`: thời gian tới khi Tkinter vẽ xong chữ, chưa tính độ trễ của màn hình.
 - Dòng `audio`: thời gian tới khi khởi động `mpg123`, chưa tính lúc loa thật sự phát tiếng.
 - `ms_after_boundary`: tính từ mốc hệ thống **ước lượng** tay bắt đầu nghỉ, không phải mốc người ký xác nhận.
-- Với câu ghép từ K12, thời gian của `text` và `audio` gồm cả lúc chờ chốt cụm (2 giây) và Gemini (tối đa 6 giây).
+- Với câu ghép từ K12, thời gian của `text` và `audio` gồm cả lúc chờ chốt cụm (2 giây) và Gemini (tối đa 2 giây).
 - `ms_after_ready`: tính từ ảnh cuối cùng cần để chốt vùng ký. Khi chốt nhờ tay nghỉ, khoảng từ `boundary` đến `ready` luôn ≥ 250 ms.

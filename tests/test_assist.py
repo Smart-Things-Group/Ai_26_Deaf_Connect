@@ -145,6 +145,19 @@ class ComposerAssistTest(unittest.TestCase):
         sentence, = composer.tick(2.0, False)
         self.assertEqual((sentence.text, sentence.source), ("Tôi bị ốm.", "template"))
 
+    def test_template_is_used_after_two_seconds_without_an_answer(self):
+        # Chủ dự án 30-12-2026: Gemini không trả lời kịp thì dùng câu mẫu, không bắt người ký đợi.
+        writer = AssistWriter(None)
+        writer.submit = lambda words, context=(): job
+        job = Job(None)
+        job.done = False
+        composer = PhraseComposer(writer, pause_s=1.0, rules=templates)
+        composer.add(word("K11", ("K11", .9)), 0.0)
+        self.assertEqual(composer.tick(1.0, False), [])
+        self.assertEqual(composer.tick(2.9, False), [])
+        sentence, = composer.tick(3.0, False)
+        self.assertEqual((sentence.text, sentence.source), ("Tôi bị ốm.", "template"))
+
     def test_ai_may_say_toi_for_a_symptom_and_need_without_the_toi_sign(self):
         words = [word("K06", ("K06", .8)), word("K03", ("K03", .8), start=2000)]
         result = parse_assist_reply(reply("Tôi đang chảy máu, cần được cấp cứu.", ["K06", "K03"]), words)

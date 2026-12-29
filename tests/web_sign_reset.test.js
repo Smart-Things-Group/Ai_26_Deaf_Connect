@@ -112,16 +112,16 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   await tick(20);
   assert.notStrictEqual(app.get("sentence").textContent, "Nguy hiểm.", "câu muộn của lần trước lọt vào lần mới");
 
-  // Ký xong mà câu chưa về: phải thấy các ký hiệu đã nhận và báo đang ghép câu, không để câu cũ đứng yên (30-12-2026).
+  // Ký xong mà câu chưa về: phải thấy các ký hiệu đã nhận chạy như phụ đề, không để câu cũ đứng yên (30-12-2026).
   app.push(Object.assign(state([{ cursor: 5.5, event_id: "s1:55", phrase: 9, kind: "word", text: "Bác sĩ", age_ms: 10 }]), { phrases: [{ phrase: 9, state: "pending" }] }));
   await tick(12);
-  assert.strictEqual(app.get("compose").hidden, false, "phải hiện khung chờ");
-  assert.strictEqual(app.get("compose-signs").text, "Bác sĩ");
+  assert.strictEqual(app.get("compose").hidden, false, "phải hiện phụ đề");
+  assert.strictEqual(app.get("compose-signs").textContent, "Bác sĩ");
   assert.strictEqual(app.get("compose").className, "compose waiting");
-  assert.strictEqual(app.get("sentence").textContent, "Đang ghép thành câu…");
+  assert.strictEqual(app.get("sentence").textContent, "…");
   app.push(state([{ cursor: 5.6, event_id: "s1:56", phrase: 9, kind: "sentence", text: "Tôi cần bác sĩ.", words: ["Bác sĩ"], source: "ai", age_ms: 10 }]));
   await tick(20);
-  assert.strictEqual(app.get("compose").hidden, true, "có câu thì khung chờ tắt");
+  assert.strictEqual(app.get("compose").hidden, true, "có câu thì phụ đề tắt");
 
   // Ký mới ở lần mở lại vẫn hiện bình thường.
   app.push(state([{ cursor: 6, event_id: "s1:6", phrase: 3, kind: "word", text: "Gọi điện", age_ms: 10 }]));

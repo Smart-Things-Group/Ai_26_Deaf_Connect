@@ -152,7 +152,7 @@ async function cameraSendsSignsAndClosesAfterLastSentence() {
   app.camera.h.words(["Tôi", "Đau bụng"]);
   await new Promise((r) => setTimeout(r, 60));
   app.camera.h.words(["Tôi", "Đau bụng"], true);
-  assert.strictEqual(app.get("cam-status").textContent, "Đang ghép thành câu…");
+  assert.strictEqual(app.get("cam-status").textContent, "Đang dịch");
   assert.strictEqual(app.get("cam-caption").classList.contains("waiting"), true);
   await new Promise((r) => setTimeout(r, 60));
   assert.strictEqual(app.get("cam-text").textContent, "Tôi · Đau bụng", "phụ đề các từ đang ký");

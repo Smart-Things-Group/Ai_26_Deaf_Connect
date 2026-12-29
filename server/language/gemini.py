@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 HOST = "generativelanguage.googleapis.com"
 PATH = "/v1beta/openai/chat/completions"
 NETWORK_TIMEOUT_S = 12.0
+PHRASE_NETWORK_TIMEOUT_S = 3.0  # câu ký chỉ được chờ 2 s: bỏ sớm lần gọi bị treo để không chặn câu kế tiếp
 MAX_RESPONSE_BYTES = 200000
 MAX_TEXT = 200
 STOP_STATUSES = (401, 403, 429)  # sai key hoặc hết hạn mức: tạm ngừng gọi
@@ -101,9 +102,9 @@ def load_settings(path):
     return key, model
 
 
-def post_to_google(body, api_key):
+def post_to_google(body, api_key, timeout_s=NETWORK_TIMEOUT_S):
     # http.client không tự theo chuyển hướng, nên key chỉ được gửi tới đúng máy chủ này.
-    connection = http.client.HTTPSConnection(HOST, timeout=NETWORK_TIMEOUT_S)
+    connection = http.client.HTTPSConnection(HOST, timeout=timeout_s)
     try:
         connection.request("POST", PATH, body, {
             "Content-Type": "application/json", "Authorization": "Bearer " + api_key})
@@ -354,8 +355,12 @@ class _Job:
         self.done = False
 
 
+def post_phrase(body, api_key):
+    return post_to_google(body, api_key, PHRASE_NETWORK_TIMEOUT_S)
+
+
 class GeminiWriter:
-    def __init__(self, api_key, model, post=post_to_google, cooldown_s=60.0, mode="strict", labels=None):
+    def __init__(self, api_key, model, post=post_phrase, cooldown_s=60.0, mode="strict", labels=None):
         """mode: "strict" (chỉ diễn đạt lại, như trước) hoặc "assist" (được sửa trong ứng viên, xem trên).
         labels: các từ model đang chạy nhận được (chế độ assist chỉ giới thiệu các từ này cho Gemini)."""
         self._labels = None if labels is None else tuple(labels)
