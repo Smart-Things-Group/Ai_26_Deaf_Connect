@@ -380,9 +380,14 @@ button:active { transform: translateY(1px); }
 .role-patient .sign-body {
   display: grid; gap: 10px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); flex: 1; min-height: 0; overflow: auto;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto auto auto auto auto;
-  grid-template-areas: "camera avatar" "offline offline" "doctor doctor" "sign sign" "review review" "symptoms symptoms" "foot foot";
+  /* Hai ô chữ cao cố định, nằm cạnh nhau dưới hai khung hình (29-12): câu của mình dưới camera, lời bác sĩ dưới avatar.
+     Có câu mới hay không thì camera và avatar vẫn giữ nguyên cỡ. */
+  grid-template-rows: minmax(0, 1fr) auto 46px 194px auto auto;
+  grid-template-areas: "camera avatar" "offline offline" "sign doctor" "review doctor" "symptoms symptoms" "foot foot";
 }
+.role-patient .sign-body:has(#sign-review[hidden]) .sign-panel { grid-row: 3 / 5; }
+.role-patient .sign-panel { min-height: 0; overflow: hidden; }
+.role-patient .sign-body:has(#sign-review:not([hidden])) .sign-panel .sentence { font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .role-patient .patient-panel { display: contents; }
 .role-patient .camera { grid-area: camera; min-height: 0; }
 .role-patient .patient-avatar { grid-area: avatar; }
@@ -500,26 +505,48 @@ button:active { transform: translateY(1px); }
 .role-patient .sign-body:has(#sign-review:not([hidden])) .translate { display: none; }
 .partner-camera i::before { width: 44px; height: 44px; }
 .partner-camera b { color: var(--ink); font-size: 19px; }
-/* Đặt ngang (dự phòng): camera bên trái cao hết màn, mọi thứ khác ở cột phải. */
-@media (orientation: landscape) and (min-width: 700px) {
+/* Hai ô chữ gọn: chữ dài thì patient.js thu nhỏ cho vừa ô, vẫn dài thì cuộn trong ô; nút có biểu tượng ở trên, chữ ở dưới. */
+.role-patient .doctor-card, .role-patient .patient-review { min-height: 0; min-width: 0; padding: 10px 12px; gap: 6px; overflow: hidden; }
+.role-patient .doctor-card h2, .role-patient .patient-review h2 { font-size: 14px; }
+.role-patient .doctor-text, .role-patient .patient-review-text { flex: 1; min-height: 0; margin: 0; overflow: auto; line-height: 1.22; }
+.role-patient .doctor-text { font-size: 28px; }
+.role-patient .patient-review-text { font-size: 24px; }
+.role-patient .doctor-text.empty { font-size: 20px; }
+.role-patient .doctor-signs { flex: none; flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+.role-patient .doctor-signs li { flex: none; padding: 1px 9px; font-size: 14px; }
+.role-patient .review-note { font-size: 14px; }
+.role-patient .patient-review:has(#sign-review-note:not([hidden])) .doctor-signs { display: none; }
+.role-patient .ack-row { flex: none; gap: 6px; }
+.role-patient .ack-row button { min-width: 0; min-height: 56px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14.5px; line-height: 1.1; white-space: nowrap; }
+.role-patient .ack-row button::before { margin: 0; width: 22px; height: 22px; }
+/* Đặt ngang (laptop, máy tính bảng xoay ngang): camera và avatar cao hết màn, chữ và nút ở cột thứ ba. */
+@media (orientation: landscape) and (min-width: 900px) {
   .role-patient .sign-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
-    grid-template-areas: "camera offline" "camera avatar" "camera doctor" "sign review" "sign symptoms" "sign foot";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(290px, 27vw, 380px);
+    grid-template-rows: auto minmax(0, 1fr) auto minmax(0, auto) auto auto;
+    grid-template-areas: "camera avatar offline" "camera avatar doctor" "camera avatar sign" "camera avatar review" "camera avatar symptoms" "camera avatar foot";
   }
+  .role-patient .sign-body:has(#sign-review[hidden]) .sign-panel { grid-row: 3 / 5; }
+  .role-patient .patient-review-text { max-height: 118px; }
+  .role-patient .patient-actions { gap: 6px; }
+  .role-patient .patient-actions .android-button { min-height: 62px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 15px; line-height: 1.1; }
+  .role-patient .patient-actions .android-button::before { margin: 0; width: 22px; height: 22px; }
 }
 /* Điện thoại dọc (thử nghiệm, màn hẹp hơn Tab S11): thu nhỏ chữ và nút để vẫn vừa một màn. */
 @media (max-width: 599px) {
   .role-patient .sign-body { gap: 8px; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .role-patient .doctor-card, .role-patient .patient-review { padding: 10px; gap: 6px; }
-  .role-patient .doctor-text { font-size: 22px; }
-  .role-patient .doctor-text.empty { font-size: 17px; }
-  .role-patient .ack-row { gap: 6px; }
-  .role-patient .ack-row button { min-height: 48px; font-size: 15px; padding: 0 4px; }
+  .role-patient .sign-body { grid-template-rows: minmax(0, 1fr) auto 38px 168px auto auto; }
+  .role-patient .doctor-card, .role-patient .patient-review { padding: 8px; gap: 5px; }
+  .role-patient .doctor-text { font-size: 21px; }
+  .role-patient .doctor-text.empty { font-size: 16px; }
+  .role-patient .ack-row { gap: 4px; }
+  .role-patient .ack-row button { min-height: 50px; font-size: 11.5px; padding: 0; }
+  .role-patient .sign-panel .status { font-size: 13.5px; }
+  .role-patient .patient-review .doctor-signs { display: none; }
   .role-patient .patient-actions .android-button { min-height: 50px; font-size: 16px; }
   .quick-phrase { font-size: 17px; min-height: 52px; }
   .role-patient .sign-panel .sentence { font-size: 20px; }
-  .role-patient .patient-review-text { font-size: 20px; }
+  .role-patient .patient-review-text { font-size: 19px; }
   .role-patient .avatar-note { font-size: 13px; }
   .role-patient .ready-pill { font-size: 13px; }
   .room-head h1 { font-size: 17px; }

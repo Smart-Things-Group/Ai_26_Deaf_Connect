@@ -16,6 +16,9 @@ let heard=false, leaving=false;
 // sentList: danh sách đã gửi bác sĩ; còn đúng danh sách đó thì về /ky-hieu không cần hỏi.
 const END_LABEL=PATIENT?'Về phiên khám':'Kết thúc phiên';
 let sentList=null;
+// Trong phiên trò chuyện: xác nhận triệu chứng là gửi luôn cho bác sĩ, không qua màn danh sách và màn đưa cho người khác xem (29-12).
+const inRoom=()=>!!(consult&&consult.hasRoom());
+let sending=false,leaveTimer;
 // Set while one answer is being changed from the review screen: {page, draft before the change}.
 let change=null;
 // Phóng to trên hình: '' cả người, 'face' khuôn mặt, 'belly' vùng bụng.
@@ -28,6 +31,45 @@ const icon = (name,badge) => `<span class="icon" aria-hidden="true"><svg viewBox
 // server/tools/build_sign_clips.py. Vùng có trong bảng này chỉ hiện triệu chứng đã có hình; đầy hơi, ợ nóng, chán ăn,
 // có cục ở bụng chưa tìm được video nên tạm ẩn (vẫn còn trong danh mục), người dùng vào "Không có ở đây" để gõ chữ.
 const CLIPS={abdomen:{pain:'bung_dau',nausea:'bung_buon_non',vomit:'bung_non_oi',diarrhea:'bung_tieu_chay',constipation:'bung_tao_bon'}};
+// Ký hiệu của từng ý ở bước hỏi thêm (29-12): chạm ý nào thì khung bên cạnh ký ý đó. Mỗi bước là "tệp|chữ|giây";
+// "~" là hình minh hoạ (từ điển chưa có ký hiệu, server/tools/build_symptom_drawings.py). Ý nhiều ký hiệu xếp theo thứ tự NNKH:
+// hoàn cảnh hoặc thời gian trước, triệu chứng, rồi mức độ; phủ định sau cùng. Chưa có người thạo VSL duyệt.
+const PAIN='bung_dau|Đau bụng|2.4',MORE='nhieu_hon|Nhiều hơn|2.3',TOILET='di_ve_sinh|Đi vệ sinh|1.9',BLOOD='mau|Máu|2.4';
+const SIGNS={abdomen:{
+  pain:{kinds:[['dau_tung_con|Đau từng cơn|3.7'],['~am_i|Đau âm ỉ|4'],['dau_nhoi|Đau nhói|2.8'],['dau_nong_rat|Đau nóng rát|2.7'],['~tuc_nang|Tức, nặng|2.4']],
+    facts:[['an|Ăn|2.4',PAIN,MORE],['doi|Đói|1.9',PAIN,MORE],['an_vao|Ấn vào|2.3',PAIN,MORE],[PAIN,'dau_dot_ngot|Đột ngột|2.6']]},
+  nausea:{kinds:[],facts:[['~khong_an|Không ăn được|3'],['mang_thai|Mang thai?|2.5']]},
+  vomit:{kinds:[['do_an|Đồ ăn|2.3'],['~nuoc|Nước|2'],['~vang_xanh|Màu vàng hoặc xanh|3'],[BLOOD]],facts:[['~uong_nuoc|Uống nước|2.6','bung_non_oi|Nôn|2.4']]},
+  diarrhea:{kinds:[['~long_nuoc|Lỏng như nước|2.2'],['nhay|Nhầy|3.7'],[BLOOD],['mau_den|Màu đen|1.9']],facts:[['ca_ngay|Cả ngày|2',TOILET,'lien_tuc|Liên tục|2.2'],['khat|Khát|1.9','met|Mệt|2.4']]},
+  constipation:{kinds:[[TOILET,'kho_khan|Khó khăn|1.9'],[TOILET,'dau|Đau|1.8'],['~phan_cung|Phân cứng|2.4'],[TOILET,BLOOD]],facts:[['~nhieu_ngay|Nhiều ngày|3.6',TOILET,'khong_co|Không có|2.2']]}
+}};
+const stepOf=t=>{const [file,label,seconds]=t.split('|');return {src:file[0]==='~'?`/web/hinh_${file.slice(1)}.svg`:`/web/clip_${file}.webp`,label,ms:seconds*1000};};
+const signsOf=(d,key,i)=>(SIGNS[d.region]?.[d.symptom]?.[key]?.[i]||[]).map(stepOf);
+// Triệu chứng chính; all: kèm mọi ý đã chọn, theo đúng thứ tự câu ở màn xem lại.
+function told(d,all){
+  const main=clipOf(d.region,d.symptom);if(!main)return [];
+  const list=[{src:`/web/clip_${main}.webp`,label:symptom(d).label,ms:2600}];
+  if(all)for(const key of ['kinds','facts'])for(const i of d[key]||[])list.push(...signsOf(d,key,i));
+  return list.filter((x,n)=>!n||x.src!==list[n-1].src);
+}
+const signer=()=>`<div class="signer"><img class="clip" id="sign-clip" alt=""><ol id="sign-words" class="sign-words" aria-live="polite"></ol></div>`;
+let signTurn=0,shown=null;const clipData=new Map(),signURLs=[];
+// Tải trước, và mỗi lần chiếu dùng một địa chỉ mới để hình động chạy lại từ đầu.
+const loadClip=src=>{if(!clipData.has(src))clipData.set(src,fetch(src).then(r=>{if(!r.ok)throw Error();return r.blob();}).catch(()=>{clipData.delete(src);return null;}));return clipData.get(src);};
+async function showSigns(list){
+  const turn=++signTurn,img=app.querySelector('#sign-clip'),words=app.querySelector('#sign-words');
+  if(!img||!list.length)return;
+  words.innerHTML=list.length>1?list.map(x=>`<li>${esc(x.label)}</li>`).join(''):`<li class="now">${esc(list[0].label)}</li>`;
+  const data=await Promise.all(list.map(x=>loadClip(x.src)));
+  for(let n=0;turn===signTurn;n=(n+1)%list.length){
+    if(!img.isConnected)return;
+    const old=signURLs.splice(0);
+    img.src=data[n]?signURLs[signURLs.push(URL.createObjectURL(data[n]))-1]:list[n].src;old.forEach(u=>URL.revokeObjectURL(u));
+    if(list.length<2)return;
+    [...words.children].forEach((li,k)=>li.classList.toggle('now',k===n));
+    await new Promise(done=>setTimeout(done,list[n].ms+(n===list.length-1?700:0)));
+  }
+}
 const clipOf=(id,s)=>CLIPS[id]?.[s];
 const clip=name=>`<img class="clip" src="/web/clip_${name}.webp" alt="">`;
 const choices=id=>region(id).symptoms.filter(s=>!CLIPS[id]||clipOf(id,s.id));
@@ -54,7 +96,9 @@ function sentence(item){
 function title(item){return `${place(item)} · ${item.custom?'Mô tả của tôi':item.help?'Nhờ hỗ trợ':symptom(item).label}`;}
 function navigate(next){
   if(next==='home'){stopSpeech();items=[];draft={};location.replace(HOME);return;}
-  stopSpeech();message('');deleted=null;heard=false;if(next==='review')change=null;
+  clearTimeout(leaveTimer);
+  stopSpeech();message('');deleted=null;heard=false;shown=null;if(next==='review')change=null;
+  if(next==='details'){told(draft).forEach(x=>loadClip(x.src));for(const key of ['kinds','facts'])(SIGNS[draft.region]?.[draft.symptom]?.[key]||[]).flat().forEach(t=>loadClip(stepOf(t).src));}
   page=next;render();(app.querySelector('textarea')||app).focus();app.scrollTop=0;
   // One extra history entry lets the device Back button go back one step instead of leaving the page.
   if(page!=='home'&&!history.state?.symptom)history.pushState({symptom:true},'');
@@ -67,12 +111,13 @@ function end(){
 }
 function confirmEnd(home=false){if(page==='end-confirm')return;leaving=home;returnFromEnd=page;navigate('end-confirm');}
 function finish(){
-  if(PATIENT)return sentList!==null&&sentList===JSON.stringify(items)?navigate('home'):confirmEnd(true);
+  if(PATIENT)return sentList!==null&&sentList===JSON.stringify(items)&&!draft.region?navigate('home'):confirmEnd(true);
   if(page==='present'&&heard){leaving=false;end();}else confirmEnd();
 }
 function goBack(){
   if(page==='home')return;
   if(page==='end-confirm')return navigate(returnFromEnd);
+  if(page==='sent')return navigate('home');
   if(page==='list')return confirmEnd();
   if(page==='region'&&zoom){zoom='';if(!change)draft=draft.custom||draft.help?draft:{};return navigate('region');}
   if(change&&(page===change.page||page==='region')){draft=change.draft;return navigate('review');}
@@ -101,7 +146,7 @@ function step(n){
 }
 // Mỗi nút có một biểu tượng (DCV-105, icons.css); nút đi tới thì mũi tên ở cuối.
 const ICONS={back:'arrow-left',unzoom:'zoom-out','region-names':'list',front:'smile','back-view':'refresh-ccw','after-region':'arrow-right',review:'arrow-right','custom-review':'arrow-right','help-review':'plus',
-  custom:'keyboard',help:'hand-helping',save:'check',undo:'undo-2',begin:'plus',present:'presentation',stop:'square',speak:'volume-2','send-doctor':'send',finish:'log-out',end:'trash-2','list-prev':'chevron-left','list-next':'chevron-right'};
+  custom:'keyboard',help:'hand-helping',save:'check','save-send':'send','save-more':'plus',more:'plus',undo:'undo-2',begin:'plus',present:'presentation',stop:'square',speak:'volume-2','send-doctor':'send',finish:'log-out',end:'trash-2','list-prev':'chevron-left','list-next':'chevron-right'};
 function button(text,action,cls='',extra=''){const ic=ICONS[action];return `<button class="${cls}" data-action="${action}" data-ic="${ic}" ${/-right$/.test(ic)?'data-ic-end':''} ${extra}>${text}</button>`;}
 function dock(actions='',back=true){return `<nav class="step-dock" aria-label="Điều hướng bước">${back?button('Quay lại','back','back quiet'):''}<div class="actions">${actions}</div></nav>`;}
 function picks(){
@@ -125,7 +170,8 @@ const screens={
   alternatives:()=>`${step(1)}<h1>Bạn muốn mô tả cách khác?</h1><div class="options">${button('Tôi muốn nhập chữ','custom','option')}${button('Tôi chưa biết mô tả','help','option')}</div>${dock()}`,
   details(){
     const s=symptom(draft),group=(key,q,list)=>list.length?`<section class="ask"><h2>${esc(q)}</h2><div class="chips ${key}">${list.map((t,i)=>{const on=(draft[key]||[]).includes(i);return `<button class="chip" data-toggle="${key}:${i}" aria-pressed="${on}"><span class="check" aria-hidden="true">${on?'✓':''}</span>${esc(t)}</button>`;}).join('')}</div></section>`:'';
-    return `${step(2)}<div class="chosen-symptom">${clipOf(draft.region,s.id)?clip(clipOf(draft.region,s.id)):icon(s.icon,s.mark)}<h1>${esc(s.label)}</h1><p class="muted">Chọn một hoặc nhiều ý. Không có ý đúng thì bấm Xem lại.</p></div><div class="asks">${group('kinds',s.ask?.q||'',(s.ask?.options||[]).map(o=>o.label))}${group('facts','Điều nào đúng với bạn?',s.facts)}</div>${dock(button('Xem lại','review','primary'))}`;
+    const signed=!!clipOf(draft.region,s.id),asks=`<div class="asks">${group('kinds',s.ask?.q||'',(s.ask?.options||[]).map(o=>o.label))}${group('facts','Điều nào đúng với bạn?',s.facts)}</div>`,help='Không có ý đúng thì bấm Xem lại.';
+    return `${step(2)}${signed?`<div class="telling">${signer()}<div class="tell-head"><h1>${esc(s.label)}</h1><p class="muted">Chạm một ý để xem ký hiệu. Chọn được nhiều ý. ${help}</p></div>${asks}</div>`:`<div class="chosen-symptom">${icon(s.icon,s.mark)}<h1>${esc(s.label)}</h1><p class="muted">Chọn một hoặc nhiều ý. ${help}</p></div>${asks}`}${dock(button('Xem lại','review','primary'))}`;
   },
   custom:()=>`${step(1)}<h1><label for="custom">Bạn muốn mô tả điều gì?</label></h1><textarea id="custom" maxlength="300" placeholder="Nhập điều bạn muốn nói…">${esc(draft.custom||'')}</textarea>${dock(button('Xem lại','custom-review','primary',(draft.custom||'').trim()?'':'disabled'))}`,
   help:()=>`${step(1)}<h1>Đưa màn hình cho nhân viên</h1><section class="panel"><p class="help-text">Tôi chưa biết mô tả. Xin giúp tôi diễn đạt điều tôi đang cảm thấy.</p><p>Vị trí tôi chọn: <strong>${esc(place(draft))}</strong></p></section><p class="small-note">Màn hình này không gửi thông báo hay gọi nhân viên.</p>${dock(button('Thêm vào danh sách','help-review','primary'))}`,
@@ -133,17 +179,23 @@ const screens={
     const row=(label,value,target)=>`<div class="answer"><span>${label}</span><strong>${esc(value)}</strong><button data-change="${target}" data-ic="pencil" aria-label="Đổi ${label.toLowerCase()}">Đổi</button></div>`;
     const rows=draft.custom||draft.help?row('Mô tả',draft.custom?'Tôi tự nhập':'Nhờ hỗ trợ',draft.custom?'custom':'symptom')
       :row('Triệu chứng',symptom(draft).label,'symptom')+row('Mô tả thêm',(n=>n?`${n} ý`:'Không chọn')((draft.kinds||[]).length+(draft.facts||[]).length),'details');
-    return `${step(3)}<h1>Đây có đúng ý bạn không?</h1><div class="review-line">${clipOf(draft.region,draft.symptom)?clip(clipOf(draft.region,draft.symptom)):''}<div class="review">${esc(sentence(draft))}</div></div><div class="answers">${row('Vị trí',place(draft),'region')}${rows}</div>${dock(button(editing<0?'Đúng, thêm vào danh sách':'Lưu thay đổi','save','primary'))}`;
+    return `${step(3)}<h1>Đây có đúng ý bạn không?</h1><div class="review-line">${clipOf(draft.region,draft.symptom)?signer():''}<div class="review">${esc(sentence(draft))}</div></div><div class="answers">${row('Vị trí',place(draft),'region')}${rows}</div>${dock(inRoom()?button('Thêm triệu chứng','save-more')+button('Đúng, gửi cho bác sĩ','save-send','primary')
+      :button(editing<0?'Đúng, thêm vào danh sách':'Lưu thay đổi','save','primary'))}`;
   },
   list(){
     const start=listPage*pageSize();
     const rows=items.slice(start,start+pageSize()).map((i,j)=>`<article class="item"><span class="number">${start+j+1}</span><div class="text"><h2>${esc(title(i))}</h2><p>${esc(sentence(i))}</p></div><div class="item-actions"><button data-edit="${start+j}" data-ic="pencil" aria-label="Sửa mục ${start+j+1}">Sửa</button><button data-delete="${start+j}" data-ic="trash-2" aria-label="Xóa mục ${start+j+1}">Xóa</button></div></article>`).join('');
-    return `<h1>${items.length?'Bạn còn triệu chứng nào khác không?':'Chưa có triệu chứng nào'}</h1><p class="muted">${items.length?`Danh sách của bạn: ${items.length} mục.`:'Thêm một triệu chứng để tiếp tục.'}</p>${items.length?`<section class="panel summary-panel">${rows}</section>`:''}${deleted?`<div class="undo" role="status"><span>Đã xóa “${esc(title(deleted.item))}”.</span>${button('Hoàn tác','undo')}</div>`:''}${pager()}${dock(button('Thêm triệu chứng','begin',items.length?'':'primary')+(items.length?button('Cho nhân viên xem','present','primary'):''),false)}`;
+    return `<h1>${items.length?'Bạn còn triệu chứng nào khác không?':'Chưa có triệu chứng nào'}</h1><p class="muted">${items.length?`Danh sách của bạn: ${items.length} mục.`:'Thêm một triệu chứng để tiếp tục.'}</p>${items.length?`<section class="panel summary-panel">${rows}</section>`:''}${deleted?`<div class="undo" role="status"><span>Đã xóa “${esc(title(deleted.item))}”.</span>${button('Hoàn tác','undo')}</div>`:''}${pager()}${dock(button('Thêm triệu chứng','begin',items.length?'':'primary')+(!items.length?'':inRoom()?button('Gửi cho bác sĩ','send-doctor','primary'):button('Cho nhân viên xem','present','primary')),false)}`;
   },
   present(){
     const start=listPage*pageSize();
     const state=voiceReady===false?'Giọng đọc chưa sẵn sàng. Hãy đưa màn hình cho nhân viên đọc.':reading>=0?`🔊 Máy đang đọc câu ${reading+1} / ${items.length}`:'Đưa màn hình cho nhân viên xem, hoặc bấm đọc thành tiếng.';
-    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock((reading>=0?button('Dừng','stop','primary stop','id="speech"'):button(heard?'Đọc lại':'Đọc toàn bộ','speak',heard?'':'primary',`id="speech" ${voiceReady===false?'disabled':''}`))+(consult&&consult.hasRoom()?button('Gửi cho bác sĩ','send-doctor','primary'):'')+button(END_LABEL,'finish',heard&&reading<0?'primary':''))}`;
+    return `<h1>Điều tôi muốn nói</h1><p class="muted reading-state ${reading>=0?'on':''}">${state}</p><div class="panel presenter">${items.slice(start,start+pageSize()).map((i,j)=>`<p class="${reading===start+j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div>${pager()}${dock((reading>=0?button('Dừng','stop','primary stop','id="speech"'):button(heard?'Đọc lại':'Đọc toàn bộ','speak',heard?'':'primary',`id="speech" ${voiceReady===false?'disabled':''}`))+button(END_LABEL,'finish',heard&&reading<0?'primary':''))}`;
+  },
+  // Đã gửi (phiên trò chuyện): đọc to xong thì tự về cuộc trò chuyện để thấy bác sĩ trả lời.
+  sent(){
+    if(sending)return `<section class="sent"><h1>Đang gửi cho bác sĩ…</h1></section>`;
+    return `<section class="sent"><h1><span class="sent-mark" data-ic="check" aria-hidden="true"></span>Đã gửi cho bác sĩ</h1><p class="muted reading-state ${reading>=0?'on':''}">${reading>=0?`Máy đang đọc to${items.length>1?` câu ${reading+1} / ${items.length}`:''}. Đọc xong sẽ về cuộc trò chuyện.`:'Bác sĩ đã thấy triệu chứng của bạn.'}</p><div class="panel presenter">${items.map((i,j)=>`<p class="${reading===j?'reading':''}">${esc(sentence(i))}</p>`).join('')}</div></section>${dock(button('Thêm triệu chứng','more')+button('Về cuộc trò chuyện','finish','primary'),false)}`;
   },
   'end-confirm':()=>`<section class="confirm"><h1>${leaving?(PATIENT?'Về phiên khám?':'Về Trang chủ?'):'Kết thúc phiên này?'}</h1><p>Nội dung đã chọn, bản nháp và âm thanh sẽ được bỏ. Không lưu vào Lịch sử.</p></section>${dock(button('Tiếp tục mô tả','back')+button(leaving?(PATIENT?'Xóa và về phiên khám':'Xóa và về Trang chủ'):'Xóa và kết thúc','end','primary'),false)}`
 };
@@ -162,18 +214,29 @@ function render(){
   const small=window.innerWidth<720,tall=!small&&window.innerHeight>window.innerWidth;
   fit(app.querySelector('.presenter'),small?36:tall?64:48,20);fit(app.querySelector('.review'),small?21:tall?34:26,16);
   if(key)(app.querySelector(key)||app).focus();
+  signTurn++;
+  if(page==='details')showSigns(shown||told(draft));else if(page==='review')showSigns(told(draft,true));
 }
 // Máy chủ vừa bật cần vài giây nạp giọng: hỏi lại mỗi khi mở màn cho nhân viên xem.
 function checkVoice(){fetch('/web/features.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{const was=voiceReady;voiceReady=f.offline_voice;if(page==='present'&&was!==voiceReady)render();}).catch(()=>{});}
 // Gửi danh sách cho máy bác sĩ (phiên khám). Mỗi mục: vị trí, loại triệu chứng, câu đầy đủ như màn đọc.
 async function sendDoctor(){
-  if(!consult||!consult.hasRoom())return;
-  message('Đang gửi cho bác sĩ…');
+  if(!inRoom()||sending)return;
+  sending=true;navigate('sent');
   const list=items.slice(0,20).map(i=>({place:place(i).slice(0,120),label:(i.custom?'Mô tả của tôi':i.help?'Nhờ hỗ trợ':symptom(i).label).slice(0,120),text:sentence(i).slice(0,800)}));
+  let error=null;
+  try{await consult.send('symptoms',{items:list});sentList=JSON.stringify(items);}catch(e){error=e;}
+  sending=false;
+  if(error){   // giữ danh sách, nút Gửi cho bác sĩ vẫn còn để thử lại
+    navigate('list');
+    message(error.status===401||error.status===410?'Phiên khám đã kết thúc, chưa gửi được.':'Chưa gửi được cho bác sĩ. Hãy thử lại.');return;
+  }
+  render();
   // 23-12 (chủ dự án): máy tính bảng đọc to triệu chứng vừa gửi để bác sĩ nghe.
-  try{await consult.send('symptoms',{items:list});sentList=JSON.stringify(items);message('Đã gửi cho bác sĩ.');speak('Đã gửi cho bác sĩ.');}
-  catch(e){message(e.status===401||e.status===410?'Phiên khám đã kết thúc, chưa gửi được.':'Chưa gửi được cho bác sĩ. Hãy thử lại.');}
+  await speak('Đã gửi cho bác sĩ.');
+  if(page==='sent'){clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>{if(page==='sent')navigate('home');},heard?1500:6000);}
 }
+function keep(){if(editing<0){items.push({...draft});listPage=lastPage();}else items[editing]={...draft};draft={};editing=-1;}
 async function speak(note=''){
   stopSpeech();const epoch=speechEpoch;const lines=items.map(sentence);request=new AbortController();const signal=request.signal;
   const show=n=>{reading=n;if(n>=0)listPage=Math.floor(n/pageSize());render();};
@@ -201,7 +264,7 @@ app.addEventListener('click',e=>{
  if(d.pick){setPart(d.pick);render();return;}
  if(d.name){setRegion(d.name);showRegion(draft);if(placed(draft))afterRegion();else navigate('region');return;}
  if(d.symptom){if(draft.symptom!==d.symptom)draft={region:draft.region,part:draft.part,symptom:d.symptom};navigate('details');return;}
- if(d.toggle){const [key,i]=d.toggle.split(':'),n=Number(i),list=key==='kinds'&&symptom(draft).ask.one?(draft[key]||[]).filter(x=>x===n):draft[key]||[];draft={...draft,[key]:(list.includes(n)?list.filter(x=>x!==n):[...list,n]).sort((a,b)=>a-b)};render();return;}
+ if(d.toggle){const [key,i]=d.toggle.split(':'),n=Number(i),list=key==='kinds'&&symptom(draft).ask.one?(draft[key]||[]).filter(x=>x===n):draft[key]||[];const on=!list.includes(n),signs=on?signsOf(draft,key,n):[];shown=signs.length?signs:null;draft={...draft,[key]:(on?[...list,n]:list.filter(x=>x!==n)).sort((a,b)=>a-b)};render();return;}
  if(d.change){change={page:d.change,draft:{...draft}};showRegion(draft);navigate(d.change);return;}
  if(d.edit){editing=Number(d.edit);draft={...items[editing]};navigate('review');return;}
  if(d.delete){const n=Number(d.delete);deleted={n,item:items[n]};items.splice(n,1);render();return;}
@@ -217,7 +280,10 @@ app.addEventListener('click',e=>{
   case 'custom':draft={region:draft.region,part:draft.part,custom:draft.custom||''};return navigate('custom');
   case 'custom-review':draft.custom=(draft.custom||'').trim();if(draft.custom)navigate('review');return;
   case 'help-review':draft={region:draft.region,part:draft.part,help:true};return navigate('review');
-  case 'save':if(editing<0){items.push({...draft});listPage=lastPage();}else items[editing]={...draft};draft={};editing=-1;return navigate('list');
+  case 'save':keep();return navigate('list');
+  case 'save-more':keep();return begin();
+  case 'save-send':if(sending)return;keep();return sendDoctor();
+  case 'more':items=[];sentList='[]';return begin();
   case 'undo':items.splice(deleted.n,0,deleted.item);listPage=Math.floor(deleted.n/pageSize());deleted=null;return render();
   case 'list-next':case 'list-prev':listPage+=d.action==='list-next'?1:-1;return render();
   case 'present':listPage=0;checkVoice();return navigate('present');
@@ -231,7 +297,7 @@ document.querySelector('#end').onclick=finish;
 document.querySelector('#end').textContent=END_LABEL;
 document.querySelector('#brand').onclick=e=>{e.preventDefault();if(page!=='home')confirmEnd(true);};
 window.addEventListener('popstate',()=>goBack());
-window.addEventListener('resize',()=>{if(['list','present','review'].includes(page))render();});
+window.addEventListener('resize',()=>{if(['list','present','review','sent'].includes(page))render();});
 window.addEventListener('pagehide',()=>{stopSpeech();items=[];draft={};});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 try{catalog=await fetch('/web/symptom_catalog.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});begin();checkVoice();}catch{app.innerHTML='<h1>Chưa tải được danh mục</h1><p>Kiểm tra kết nối tới máy chủ rồi tải lại trang.</p>';}

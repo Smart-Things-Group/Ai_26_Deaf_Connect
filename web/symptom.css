@@ -94,8 +94,18 @@ main:has(.clips){max-width:1320px}
 .cards.clips{grid-template-columns:repeat(6,1fr);max-height:410px;min-height:0;grid-auto-rows:minmax(0,1fr)}
 .clips .symptom-card{padding:10px;gap:8px;min-height:0;min-width:0}.clips .clip{width:100%;flex:1;min-height:0;object-fit:contain;background:transparent}   /* không cắt: tay ký ở bụng phải thấy đủ */
 .clips .symptom-card.selected{border-width:3px}.clips .other span{font-size:16px;font-weight:400}
-.chosen-symptom .clip{grid-row:1/3;width:84px;height:140px}
-.review-line{display:flex;gap:16px;align-items:stretch}.review-line .review{flex:1;min-width:0}.review-line .clip{width:96px;height:160px;flex:none}
+/* Khung ký hiệu của ý vừa chạm (29-12): chữ của từng ký hiệu theo thứ tự ký, ký hiệu đang chiếu thì tô đậm. */
+.signer{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;min-height:0}
+.signer .clip{width:100%;flex:1;min-height:0;object-fit:contain;background:#e6f2ec}
+.sign-words{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;margin:0;padding:0;list-style:none;font-size:17px;font-weight:650;color:var(--muted);min-height:32px}
+.sign-words li{padding:3px 11px;border-radius:99px;background:#fff;border:1px solid var(--line)}
+.sign-words li.now{background:var(--teal);border-color:var(--teal);color:#fff}
+.telling{flex:1;min-height:0;display:grid;grid-template:"sign head" auto "sign asks" minmax(0,1fr)/minmax(200px,270px) minmax(0,1fr);gap:14px 26px}
+.telling .signer{grid-area:sign}.tell-head{grid-area:head;display:grid;gap:4px}.telling .asks{grid-area:asks;overflow:auto;grid-template-columns:1fr 1fr;gap:20px}
+.telling .chips.kinds{grid-template-columns:1fr}
+.review-line{display:flex;gap:16px;align-items:stretch}.review-line .review{flex:1;min-width:0}.review-line .signer{width:200px;flex:none}.review-line .signer .clip{flex:none;height:220px;width:132px}
+.sent{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}.sent h1{display:flex;align-items:center;gap:12px}
+.sent-mark{width:46px;height:46px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:20px}.sent-mark::before{margin:0}
 .icon{position:relative;width:72px;height:72px;color:#17524b;background:#e6f2ec;border-radius:18px;padding:8px;flex-shrink:0}
 .icon>svg:first-child{display:block;width:100%;height:100%}
 .mark{position:absolute;right:-9px;bottom:-7px;width:32px;height:32px}
@@ -151,7 +161,9 @@ textarea{flex:1;min-height:110px;max-height:260px;width:100%;border:1px solid #8
  .region-tools:not(.two){grid-template-columns:repeat(3,1fr)}.region-tools:not(.two) button:last-child{grid-column:auto}.picks button{font-size:20px}
  .cards{grid-template-columns:repeat(3,1fr);max-height:860px;gap:16px}.symptom-card{gap:12px}.symptom-card strong{font-size:22px}.icon{width:82px;height:82px;border-radius:22px}.mark{width:38px;height:38px}
  .cards.clips{grid-template-columns:repeat(3,1fr);max-height:none}.clips .symptom-card strong{font-size:24px}.clips .other span{font-size:19px}
- .chosen-symptom .clip{width:150px;height:250px}.review-line .clip{width:180px;height:300px}
+ .telling{grid-template:"sign head" auto "asks asks" minmax(0,1fr)/330px minmax(0,1fr);gap:18px 26px}.telling .signer .clip{flex:none;height:410px;width:246px}.tell-head{align-self:center;gap:12px}
+ .sign-words{font-size:18px;gap:6px}.telling .asks{grid-template-columns:1fr;gap:20px}.telling .chips.kinds{grid-template-columns:1fr 1fr}.telling .chip{min-height:64px}
+ .review-line .signer{width:270px}.review-line .signer .clip{width:222px;height:370px}
  .asks{grid-template-columns:1fr;gap:30px}.ask{gap:14px}.ask h2{font-size:25px}.chips{gap:12px}.chip{font-size:22px;min-height:72px;padding:12px 18px;gap:14px}.chips.facts{grid-template-columns:1fr 1fr}
  
  .options{gap:18px}.option{min-height:104px;font-size:25px;padding:16px 26px;gap:20px}.check{width:36px;height:36px}
@@ -175,7 +187,9 @@ textarea{flex:1;min-height:110px;max-height:260px;width:100%;border:1px solid #8
  .regions{max-height:640px}.regions button{font-size:15px;line-height:1.15}
  .cards{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(64px,1fr);gap:9px;max-height:none}.symptom-card{flex-direction:row;justify-content:flex-start;text-align:left;gap:14px;padding:7px 8px}.symptom-card strong{font-size:16px}.symptom-card.other{justify-content:center}.symptom-card.other:last-child:nth-child(odd){grid-column:1/-1}
  .cards.clips{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);max-height:none}.clips .symptom-card{flex-direction:column;justify-content:center;text-align:center;gap:5px;padding:6px}.clips .other span{font-size:14px}
- .chosen-symptom .clip{width:54px;height:86px}.review-line .clip{width:84px;height:140px}
+ .telling{grid-template:"sign head" auto "asks asks" minmax(0,1fr)/132px minmax(0,1fr);gap:10px 14px}.telling .signer{gap:5px}.telling .signer .clip{flex:none;height:190px;width:114px}.tell-head{align-self:center}.tell-head .muted{font-size:14px;line-height:1.3}
+ .sign-words{font-size:12.5px;gap:3px;min-height:24px}.sign-words li{padding:1px 7px}.telling .asks{grid-template-columns:1fr;gap:10px}.telling .chips.kinds,.telling .chips.facts{grid-template-columns:1fr 1fr}.telling .chips.facts .chip{font-size:14px;padding:5px 8px}
+ .review-line{gap:10px}.review-line .signer{width:120px}.review-line .signer .clip{width:108px;height:180px}
  .icon{width:52px;height:52px;padding:5px;border-radius:14px}.mark{width:25px;height:25px;right:-8px}
  .asks{grid-template-columns:1fr;gap:14px}.ask{gap:7px}.ask h2{font-size:17px}.chips{gap:7px}.chip{font-size:15.5px;min-height:48px;padding:6px 10px;gap:8px}.chip .check{width:22px;height:22px;font-size:13px}
  .chosen-symptom{column-gap:16px}.chosen-symptom .muted{font-size:14px;line-height:1.3}

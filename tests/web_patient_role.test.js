@@ -341,7 +341,7 @@ async function blockedMessageShowsTextOnlyAndNeverPauses() {
   await wait(500);
   assert.strictEqual(app.get("doctor-text").textContent, "Không nguy hiểm");
   assert.deepStrictEqual(app.consult.played, []);
-  assert.strictEqual(app.get("avatar-note").textContent, "Câu này chỉ có chữ, hãy đọc câu phía dưới.");
+  assert.strictEqual(app.get("avatar-note").textContent, "Câu này chỉ có chữ, hãy đọc lời bác sĩ.");
   assert.strictEqual(app.window.DeafConnectSign.paused(), false);
   assert.strictEqual(app.get("avatar-replay").hidden, true);
   app.window.DeafConnectSign.stop();

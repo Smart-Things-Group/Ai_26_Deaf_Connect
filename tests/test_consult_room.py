@@ -132,9 +132,13 @@ class RoomTest(unittest.TestCase):
         rooms.post(doc, "message", "m1", {"text": "Bạn đau bụng ở đâu?", "mode": "sign"})
         last = rooms.events(pat, 0, wait_s=0)["events"][-1]
         self.assertEqual((last["kind"], last["from"]), ("message", "doctor"))
-        self.assertEqual(last["gloss"]["missing"], ["bạn", "ở", "đâu"])
+        self.assertEqual(last["gloss"]["missing"], ["ở", "đâu"])
         rooms.post(doc, "message", "m2", {"text": "Chờ một chút", "mode": "text"})
         self.assertNotIn("gloss", rooms.events(pat, 0, wait_s=0)["events"][-1])
+        # Gửi trước khi trang nhận được thứ tự: máy chủ vẫn xếp theo quy tắc NNKH.
+        rooms.post(doc, "message", "m3", {"text": "Bác sĩ giúp đỡ bạn.", "mode": "sign"})
+        last = rooms.events(pat, 0, wait_s=0)["events"][-1]
+        self.assertEqual([s["meaning"] for s in last["gloss"]["signs"]], ["Bác sĩ", "bạn", "Giúp đỡ"])
 
     def test_sign_arrives_unconfirmed_then_confirmed(self):
         rooms, _, doc, pat = self.opened()

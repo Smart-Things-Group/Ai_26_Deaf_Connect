@@ -23,6 +23,14 @@ class ArrangeTest(unittest.TestCase):
                     ("Lúc nào mệt, nghỉ ngơi.", "lúc nào | mệt | nghỉ ngơi"),
                     ("Mỗi ngày đi vệ sinh bao nhiêu lần?", "mỗi ngày | đi vệ sinh | bao nhiêu?")])
 
+    def test_you_as_object_and_owner(self):
+        self.check([("Bác sĩ giúp đỡ bạn.", "Bác sĩ | bạn | Giúp đỡ"),
+                    ("Bạn giúp tôi.", "bạn | Tôi | Giúp đỡ"),
+                    ("Bác sĩ khám bệnh cho bạn.", "Bác sĩ | bạn | khám"),
+                    ("Bác sĩ khám bụng cho bạn.", "Bác sĩ | bạn | bụng | khám"),
+                    ("Bác sĩ gọi điện cho gia đình của bạn.", "Bác sĩ | bạn | gia đình | Gọi điện"),
+                    ("Gia đình bạn gọi điện cho bác sĩ.", "bạn | gia đình | Bác sĩ | Gọi điện")])
+
     def test_negation_after_what_it_negates(self):
         self.check([("Bệnh nhân không có sốt.", "bệnh nhân | sốt | không có"),
                     ("Đau bụng, không có sốt.", "Đau bụng | sốt | không có"),
@@ -80,8 +88,9 @@ class SubjectStaysBeforeVerbTest(unittest.TestCase):
     def test_subject_cannot_move_behind_its_verb(self):
         text = "Tôi là bác sĩ, tôi giúp đỡ bạn."
         plan = G.arrange(text, [s["code"] for s in signs.coverage(text)["signs"]])
-        self.assertTrue(G.allows(plan, [0, 1, 2, 3]))
-        self.assertFalse(G.allows(plan, [0, 1, 3, 2]))
+        self.assertTrue(G.allows(plan, [0, 1, 2, 4, 3]))
+        self.assertFalse(G.allows(plan, [0, 1, 2, 3, 4]))
+        self.assertFalse(G.allows(plan, [0, 1, 4, 3, 2]))
 
     def test_time_may_still_move(self):
         text = "Bác sĩ hẹn bệnh nhân tuần sau."

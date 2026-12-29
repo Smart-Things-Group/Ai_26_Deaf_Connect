@@ -4,7 +4,8 @@ Nguồn: "Tài liệu bồi dưỡng giáo viên dạy học sinh khiếm thính
 Hà Nội biên soạn, 2020), trang 25-28. Chưa có người thạo VSL duyệt phần áp dụng vào câu khám.
   - từ để hỏi làm cuối câu:             Bạn + nhà + ở đâu?
   - ý phủ định làm cuối (trước từ hỏi): Tôi + màu đỏ + thích + không
-  - tân ngữ trước động từ:              táo + mua
+  - tân ngữ trước động từ:              táo + mua;  bác sĩ + bạn + giúp đỡ
+  - người sở hữu trước vật sở hữu:      Bạn + nhà + ở đâu? (nhà của bạn ở đâu)
 Từ phụ ("là", "bị", ...) đã được signs.coverage() bỏ. Số chỉ có ở dạng "số ba" nên không cần đổi chỗ với danh từ.
 Chỗ không chắc thì KHÔNG đổi: nhất là phủ định theo sau bởi nhiều ý, vì dời chữ "không có" có thể làm đảo nghĩa.
 """
@@ -15,8 +16,9 @@ from . import signs
 
 NOT_HAVE, NOT_UNDERSTAND = "khong-co-7494", "khong-hieu-11135"
 VERBS = {"K02", "K05", "kham-benh-11037", "xet-nghiem-7754", "chup-anh-11888", "hen-7840", "hieu-10571", NOT_UNDERSTAND}
-OBJECTS = {"K01", "K07", "benh-nhan-10633", "gia-dinh-4341", "vien-thuoc-7284", "chai-nuoc-11662", "mau-7304",
+OBJECTS = {"K01", "K07", signs.YOU, "benh-nhan-10633", "gia-dinh-4341", "vien-thuoc-7284", "chai-nuoc-11662", "mau-7304",
            "phoi-9285", "tim-8759", "hong-10713", "bung-11189", "ruot-gia-9108", "ruot-non-9109"}
+PEOPLE = {"K01", "K07", signs.YOU, "benh-nhan-10633"}
 # Thời gian: tài liệu không nêu quy tắc, nên bộ này giữ nguyên chỗ; Gemini được dời trong câu theo câu mẫu.
 TIME = {"tuan-8525", "tuan-nay-8469", "tuan-truoc-8483", "moi-ngay-7853", "ban-dem-10351", "lien-tuc-11504",
         "thuong-xuyen-7825", "sau-9101"}
@@ -26,6 +28,7 @@ SOURCE = "tài liệu QIPEDC 2020"
 RULE_QUESTION = "từ để hỏi làm cuối câu"
 RULE_NEGATION = "phủ định làm sau điều bị phủ định"
 RULE_OBJECT = "tân ngữ đứng trước động từ"
+RULE_OWNER = "người sở hữu đứng trước"
 AMBIGUOUS = "Câu phủ định có nhiều ý nên giữ nguyên thứ tự. Hãy tách thành các câu ngắn, mỗi câu một ý."
 FACE_NOTE = ("Câu hỏi này không có ký hiệu hỏi: người Điếc hỏi bằng nét mặt, avatar chưa làm được, "
              "nên bệnh nhân có thể hiểu thành câu kể.")
@@ -44,7 +47,7 @@ def _walk(text):
             items.append(("sep",))
             i += 1
             continue
-        hit = next(((codes, len(p)) for p, codes in signs.PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+        hit = signs.match(tokens, i)
         if hit:
             for code in hit[0]:
                 items.append(("sign", n, code))
@@ -57,7 +60,21 @@ def _walk(text):
     return [(items, asked) for items, asked in sentences if any(x[0] == "sign" for x in items)]
 
 
-def _objects(items, at):
+def _owners_first(items):
+    """«gia đình của bạn», «gia đình bạn» -> bạn, gia đình. Trả về (items mới, {(người, vật)})."""
+    items, owned, i = list(items), set(), 0
+    while i < len(items):
+        j = i + 2 if items[i + 1:i + 2] == [("word", "của")] else i + 1
+        if (items[i][0] == "sign" and items[i][2] in OBJECTS - PEOPLE and j < len(items)
+                and items[j][0] == "sign" and items[j][2] in signs.PERSONS):
+            owned.add((items[j][1], items[i][1]))
+            items[i:j + 1] = [items[j], items[i]]
+            i += 1
+        i += 1
+    return items, owned
+
+
+def _objects(items, at, owned=()):
     """Vị trí trong items của các tân ngữ ngay sau động từ items[at]."""
     found, i = [], at + 1
     while i < len(items) and items[i][0] == "word" and items[i][1] in LINK:
@@ -65,6 +82,8 @@ def _objects(items, at):
     while i < len(items) and items[i][0] == "sign" and items[i][2] in OBJECTS:
         found.append(i)
         i += 1
+        if i < len(items) and items[i][0] == "sign" and (items[i - 1][1], items[i][1]) in owned:
+            continue
         if i + 1 < len(items) and items[i] in (("sep",), ("word", "và")) and items[i + 1][0] == "sign":
             i += 1
         else:
@@ -75,6 +94,9 @@ def _objects(items, at):
         until = next((n for n, x in enumerate(rest) if x == ("sep",) or x == ("word", "và")), len(rest))
         if any(x[0] == "sign" and x[2] in VERBS for x in rest[:until]):
             found.pop()
+        elif (i + 1 < len(items) and items[i][0] == "word" and items[i][1] in LINK
+              and items[i + 1][0] == "sign" and items[i + 1][2] in signs.PERSONS):
+            found.insert(0, i + 1)   # «khám bụng cho bạn»: người nhận đứng trước vật
     return found
 
 
@@ -98,8 +120,11 @@ def arrange(text, codes):
         return None
     order, rules, pairs, before = [], [], set(), []
     for items, asked in sentences:
+        items, owned = _owners_first(items)
         here = [x for x in items if x[0] == "sign"]
-        line, clause, fixed = [x[1] for x in here], _clause_ids(items), set()
+        line, clause, fixed = [x[1] for x in here], _clause_ids(items), set(owned)
+        if owned:
+            rules.append(RULE_OWNER)
         for negation in (x for x in here if x[2] == NOT_HAVE):
             after = [x for x in here if x[1] > negation[1] and x[2] not in signs.QUESTION]
             if len(after) > 1:
@@ -111,7 +136,7 @@ def arrange(text, codes):
                 rules.append(RULE_NEGATION)
         for at, item in enumerate(items):
             if item[0] == "sign" and item[2] in VERBS:
-                objects = [items[i][1] for i in _objects(items, at)]
+                objects = [items[i][1] for i in _objects(items, at, owned)]
                 if objects:
                     subjects = [n for n in line[:line.index(item[1])] if clause[n] == clause[item[1]]
                                 and codes[n] not in signs.QUESTION]
@@ -149,6 +174,13 @@ def arrange(text, codes):
         before += line
         order += line
     return {"order": order, "rules": list(dict.fromkeys(rules)), "pairs": pairs, "ambiguous": False}
+
+
+def by_rules(text, gloss):
+    """Bản sao gloss có ký hiệu xếp theo quy tắc (không gọi Gemini); không chắc thì giữ thứ tự câu tiếng Việt."""
+    found = gloss.get("signs") or []
+    plan = arrange(text, [s["code"] for s in found]) if len(found) > 1 and not gloss.get("blocked") and not gloss.get("catalog") else None
+    return dict(gloss, signs=[found[n] for n in plan["order"]]) if plan else gloss
 
 
 def allows(plan, order):

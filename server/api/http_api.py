@@ -19,7 +19,7 @@ except ImportError:  # bản Demo đóng gói không có phiên khám
     class RoomError(Exception):
         pass
 from ..language import signs
-from ..language.vsl_grammar import question_note
+from ..language.vsl_grammar import by_rules, question_note
 from ..recognition.hub import SessionBusy, SessionGone
 from ..speech.offline import MAX_TEXT as MAX_OFFLINE_TEXT, VoiceBusy
 from ..speech.stt import MAX_SECONDS as MAX_SPEECH_SECONDS
@@ -425,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(text, str) or not 0 < len(text.strip()) <= signs.MAX_TEXT:
                     raise ApiError(400, "invalid_text")
                 gloss = signs.coverage(text)
-                return self._json(200, dict(gloss, note=question_note(text, gloss)), cache=False)
+                return self._json(200, dict(by_rules(text, gloss), note=question_note(text, gloss)), cache=False)
             if action == ("POST", "order"):
                 # Thứ tự NNKH theo quy tắc và Gemini (vsl_order), bác sĩ xem trước rồi mới gửi kèm message.
                 body = self._consult_body()

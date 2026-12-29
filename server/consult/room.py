@@ -12,7 +12,7 @@ import time
 from collections import OrderedDict, deque
 from threading import Condition
 
-from server.language import signs
+from server.language import signs, vsl_grammar
 
 log = logging.getLogger("deafconnect.consult")
 
@@ -382,6 +382,8 @@ class ConsultRooms:
                         raise _bad("order")
                     gloss = dict(gloss, signs=[gloss["signs"][n] for n in order],
                                  order_source="nnkh_ai" if order != sorted(order) else "unchanged")
+                else:   # gửi trước khi trang nhận được thứ tự: vẫn xếp theo quy tắc, không để avatar ký theo tiếng Việt
+                    gloss = vsl_grammar.by_rules(body["text"], gloss)
                 body["gloss"] = gloss
             elif kind == "sign":
                 if role == "doctor":   # nhận từ camera của người nghe: vẫn là lời người ký, chờ người ký xác nhận

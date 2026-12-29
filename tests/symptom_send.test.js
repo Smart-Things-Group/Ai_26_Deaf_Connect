@@ -1,5 +1,5 @@
 // Chạy: node jetson/tests/symptom_send.test.js
-// Màn Mô tả triệu chứng mở từ iPad bệnh nhân trong phiên khám (22-12-2026): nút "Gửi cho bác sĩ" và quay về /ky-hieu.
+// Màn Mô tả triệu chứng mở từ máy người ký trong phiên khám: xác nhận là gửi luôn cho bác sĩ (29-12-2026) và quay về /ky-hieu.
 // Chạy symptom.js thật (ES module) với DOM giả tối giản: màn hình là chuỗi HTML trong #app.
 "use strict";
 const fs = require("fs");
@@ -46,6 +46,9 @@ async function addChestPain(page) {
   page.click({ action: "after-region" });
   page.click({ symptom: "pain" });
   page.click({ action: "review" });
+}
+// Không có phiên: thêm vào danh sách rồi mở màn đưa cho người khác xem, như trước.
+async function present(page) {
   page.click({ action: "save" });
   page.click({ action: "present" });
   await wait(10);
@@ -56,18 +59,20 @@ const ROOM = { dcv_role: "patient", dcv_consult_patient: JSON.stringify({ room: 
   // Không có phiên khám: không có nút gửi (màn triệu chứng dùng một mình như trước).
   const alone = await open({}, "?camera=phone");
   await addChestPain(alone);
+  assert.ok(alone.app.innerHTML.indexOf('data-action="save-send"') < 0, "không có phiên khám thì không có nút gửi");
+  await present(alone);
   assert.ok(alone.app.innerHTML.indexOf("Đọc toàn bộ") >= 0, "vẫn có Đọc toàn bộ");
-  assert.ok(alone.app.innerHTML.indexOf('data-action="send-doctor"') < 0, "không có phiên khám thì không có nút gửi");
   const roleOnly = await open({ dcv_role: "patient" });
   await addChestPain(roleOnly);
-  assert.ok(roleOnly.app.innerHTML.indexOf('data-action="send-doctor"') < 0, "phiên đã kết thúc (không còn token) thì không có nút gửi");
+  assert.ok(roleOnly.app.innerHTML.indexOf('data-action="save-send"') < 0, "phiên đã kết thúc (không còn token) thì không có nút gửi");
 
-  // Có phiên khám: gửi danh sách có cấu trúc cho bác sĩ.
+  // Có phiên khám: một nút ở màn xem lại là gửi tới bác sĩ, không qua màn danh sách và màn đưa cho người khác xem.
   const page = await open(ROOM);
   await addChestPain(page);
-  assert.ok(page.app.innerHTML.indexOf("Gửi cho bác sĩ") >= 0, "có nút Gửi cho bác sĩ");
-  assert.ok(page.app.innerHTML.indexOf("Đọc toàn bộ") >= 0, "vẫn giữ Đọc toàn bộ");
-  page.click({ action: "send-doctor" });
+  assert.ok(page.app.innerHTML.indexOf("Đúng, gửi cho bác sĩ") >= 0, "màn xem lại có nút gửi thẳng");
+  assert.ok(page.app.innerHTML.indexOf('data-action="save-more"') >= 0, "vẫn thêm được triệu chứng khác trước khi gửi");
+  page.click({ action: "save-send" });
+  page.click({ action: "save-send" });   // bấm hai lần liền chỉ gửi một lần
   await wait(20);
   assert.strictEqual(page.posts.length, 1);
   const sent = page.posts[0];
@@ -82,12 +87,57 @@ const ROOM = { dcv_role: "patient", dcv_consult_patient: JSON.stringify({ room: 
 
   // 23-12: trong phiên khám, nút kết thúc của bệnh nhân là "Về phiên khám" (không trùng "Kết thúc phiên" của bác sĩ);
   // đã gửi bác sĩ rồi thì về /ky-hieu ngay, không ở lại màn chọn vị trí.
-  assert.ok(page.app.innerHTML.indexOf("Về phiên khám") >= 0, "nút dưới là Về phiên khám");
+  assert.ok(page.app.innerHTML.indexOf("Đã gửi cho bác sĩ") >= 0, "màn báo đã gửi");
+  assert.ok(page.app.innerHTML.indexOf("Về cuộc trò chuyện") >= 0, "nút dưới là Về cuộc trò chuyện");
   assert.ok(page.app.innerHTML.indexOf("Kết thúc phiên") < 0, "không có chữ Kết thúc phiên trên máy bệnh nhân");
   assert.strictEqual(page.end.textContent, "Về phiên khám", "nút đầu trang cũng là Về phiên khám");
   page.click({ action: "finish" });
   assert.deepStrictEqual(page.replaced, ["/ky-hieu"], "đã gửi thì về phiên khám ngay");
   page.replaced.length = 0;
+  // Gửi rồi thêm triệu chứng khác: chỉ gửi mục mới, không gửi lại mục cũ. Hai mục trước khi gửi thì đi chung một lần.
+  const again = await open(ROOM);
+  await addChestPain(again);
+  again.click({ action: "save-more" });
+  await addChestPain(again);
+  again.click({ action: "save-send" });
+  await wait(20);
+  assert.strictEqual(again.posts[0].body.items.length, 2);
+  again.click({ action: "more" });
+  await addChestPain(again);
+  again.click({ action: "save-send" });
+  await wait(20);
+  assert.deepStrictEqual(again.posts.map((p) => p.body.items.length), [2, 1]);
+  // Gửi hỏng: giữ danh sách và còn nút để gửi lại.
+  const broken = await open(ROOM), good = globalThis.fetch;
+  await addChestPain(broken);
+  globalThis.fetch = async (url, o) => url === "/v1/consult/events" ? { ok: false, status: 400, json: async () => ({}) } : good(url, o);
+  broken.click({ action: "save-send" });
+  await wait(20);
+  assert.ok(broken.app.innerHTML.indexOf('data-action="send-doctor"') >= 0, "còn nút gửi lại");
+  assert.ok(broken.status.textContent.indexOf("Chưa gửi được") === 0, broken.status.textContent);
+  globalThis.fetch = good;
+  broken.click({ action: "send-doctor" });
+  await wait(20);
+  assert.strictEqual(broken.posts.length, 1);
+
+  // Ký hiệu cho từng ý hỏi thêm vùng bụng: đủ số ý như danh mục, tệp hình có thật, thứ tự theo NNKH.
+  const source = fs.readFileSync(path.join(WEB, "symptom.js"), "utf8");
+  const SIGNS = new Function(source.slice(source.indexOf("const PAIN="), source.indexOf("const stepOf=")) + "return SIGNS;")();
+  for (const [id, set] of Object.entries(SIGNS.abdomen)) {
+    const s = CATALOG.regions.find((r) => r.id === "abdomen").symptoms.find((x) => x.id === id);
+    assert.strictEqual(set.kinds.length, s.ask ? s.ask.options.length : 0, id + ": số ý mô tả");
+    assert.strictEqual(set.facts.length, s.facts.length, id + ": số ý khác");
+    for (const step of set.kinds.concat(set.facts).flat()) {
+      const [file, label, seconds] = step.split("|");
+      assert.ok(fs.existsSync(path.join(WEB, file[0] === "~" ? "hinh_" + file.slice(1) + ".svg" : "clip_" + file + ".webp")), step);
+      assert.ok(label && Number(seconds) > 1, step);
+    }
+  }
+  const labels = (list) => list.map((x) => x.split("|")[1]);
+  assert.deepStrictEqual(labels(SIGNS.abdomen.pain.facts[0]), ["Ăn", "Đau bụng", "Nhiều hơn"]);
+  assert.deepStrictEqual(labels(SIGNS.abdomen.pain.facts[3]), ["Đau bụng", "Đột ngột"]);
+  assert.deepStrictEqual(labels(SIGNS.abdomen.constipation.facts[0]), ["Nhiều ngày", "Đi vệ sinh", "Không có"]);
+
   // Chưa gửi: hỏi trước khi bỏ danh sách, rồi về /ky-hieu.
   const unsent = await open(ROOM);
   await addChestPain(unsent);

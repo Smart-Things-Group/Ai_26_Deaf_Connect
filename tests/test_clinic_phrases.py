@@ -49,9 +49,11 @@ class ClinicPhraseTest(unittest.TestCase):
         self.assertEqual(signs.parse("Bạn tên là Lan, đúng không?")["catalog"], "TN02")
 
     def test_near_sentences_are_not_matched(self):
-        for text in ("Bạn có sốt", "Bạn có sốt không, tôi nghĩ vậy", "Hôm nay bạn có sốt không", "Bạn có sốt hay không"):
+        for text in ("Bạn có sốt không, tôi nghĩ vậy", "Hôm nay bạn có sốt không", "Bạn có sốt hay không"):
             self.assertIsNone(signs.parse(text).get("catalog"), text)
             self.assertEqual(signs.parse(text)["status"], "reject", text)
+
+        self.assertIsNone(signs.parse("Bạn có sốt").get("catalog"))   # câu kể, ký theo từ: bạn, sốt (29-12)
 
     def test_old_sentences_behave_as_before(self):
         self.assertEqual([s["code"] for s in signs.parse("Tôi đau bụng")["signs"]], ["K01", "K10"])

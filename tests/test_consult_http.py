@@ -100,7 +100,7 @@ class ConsultHttpTest(unittest.TestCase):
                                    token=doc)[0], 200)
         status, view, _ = self.call("GET", "/v1/consult/events?after=0&wait=0", token=pat)
         message = view["events"][-1]
-        self.assertEqual((status, message["kind"], message["gloss"]["missing"]), (200, "message", ["bạn", "ở", "đâu"]))
+        self.assertEqual((status, message["kind"], message["gloss"]["missing"]), (200, "message", ["ở", "đâu"]))
         status, posted, _ = self.call("POST", "/v1/consult/events",
                                       {"kind": "sign", "command_id": "s1", "ref": "e3", "text": "Tôi đau bụng",
                                        "words": ["tôi", "đau bụng"]}, token=pat)
@@ -172,7 +172,9 @@ class ConsultHttpTest(unittest.TestCase):
         doc, pat = self.opened()
         before = self.call("GET", "/v1/consult/events?after=0&wait=0", token=doc)[1]["seq"]
         status, value, _ = self.call("POST", "/v1/consult/preview", {"text": "Bạn đau bụng ở đâu?"}, token=doc)
-        self.assertEqual((status, value["missing"]), (200, ["bạn", "ở", "đâu"]))
+        self.assertEqual((status, value["missing"]), (200, ["ở", "đâu"]))
+        status, value, _ = self.call("POST", "/v1/consult/preview", {"text": "Bác sĩ giúp đỡ bạn."}, token=doc)
+        self.assertEqual([s["meaning"] for s in value["signs"]], ["Bác sĩ", "bạn", "Giúp đỡ"])
         self.assertEqual(self.call("POST", "/v1/consult/preview", {"text": "Đau bụng"}, token=pat)[0], 403)
         self.assertEqual(self.call("GET", "/v1/consult/events?after=0&wait=0", token=doc)[1]["seq"], before)
 

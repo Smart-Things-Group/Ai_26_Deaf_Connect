@@ -11,9 +11,9 @@ def code_of(name):
 class CoverageTest(unittest.TestCase):
     def test_partial_sentence_signs_known_words(self):
         r = signs.coverage("Bạn đau bụng ở đâu?")
-        self.assertEqual([s["code"] for s in r["signs"]], [code_of("đau bụng")])
-        self.assertEqual(r["missing"], ["bạn", "ở", "đâu"])
-        self.assertEqual((r["covered"], r["total"], r["blocked"], r["catalog"]), (1, 4, None, None))
+        self.assertEqual([s["code"] for s in r["signs"]], [signs.YOU, code_of("đau bụng")])
+        self.assertEqual(r["missing"], ["ở", "đâu"])
+        self.assertEqual((r["covered"], r["total"], r["blocked"], r["catalog"]), (2, 4, None, None))
 
     def test_full_sentence_same_codes_as_parse(self):
         text = "Tôi là bác sĩ, tôi giúp đỡ"
@@ -40,8 +40,22 @@ class CoverageTest(unittest.TestCase):
         r = signs.coverage("   ")
         self.assertEqual((r["signs"], r["total"], r["covered"]), ([], 0, 0))
 
-    def test_parse_unchanged(self):
-        self.assertEqual(signs.parse("Bạn đau bụng")["status"], "reject")
+    def test_you_is_a_sign_but_friend_is_not(self):
+        self.assertEqual([s["code"] for s in signs.parse("Bạn đau bụng")["signs"]], [signs.YOU, code_of("đau bụng")])
+        for text in ("Bạn bè đau bụng", "Bạn học đau bụng", "Tôi kết bạn"):
+            self.assertIn("bạn", signs.coverage(text)["missing"], text)
+
+    def test_missing_person_never_flips_who_helps(self):
+        """«Anh giúp tôi» thiếu «anh» sẽ thành «tôi giúp»: chỉ gửi chữ."""
+        for text in ("Anh giúp tôi", "Mẹ gọi điện cho bác sĩ", "Bạn bè giúp tôi"):
+            r = signs.coverage(text)
+            self.assertEqual(r["signs"], [], text)
+            self.assertTrue(r["blocked"], text)
+
+    def test_pronoun_alone_is_not_signed(self):
+        for text in ("Bạn mất đồ gì?", "Bạn uống nước", "Tôi viết"):
+            r = signs.coverage(text)
+            self.assertEqual((r["signs"], r["blocked"]), ([], None), text)
 
 
 if __name__ == "__main__":

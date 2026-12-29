@@ -14,6 +14,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "AI_edge/dataset/DATA_patten_amination"
 POLICE, CLINIC = DATA / "dictionary_trinh_bao", DATA / "dictionary_noi_khoa"
+SYMPTOM = DATA / "dictionary_trieu_chung"
 K16 = CLINIC / "_da_co_trong_16_ky_hieu"
 SIZE = 400
 # mã: (video, cạnh trái cố định khi cần tránh chữ/logo, None = canh giữa vai)
@@ -27,13 +28,25 @@ SOURCES = {name: (POLICE / (video + ".mp4"), None) for name, video in {
 SOURCES["may_tinh"] = (POLICE / "W02151.mp4", 280)
 # Ba video của tudienngonngukyhieu.com ký chậm và đứng yên lâu: (giây đầu, giây cuối), phát nhanh 1,6 lần.
 TRIM = {"vi": (.7, 6.2), "day_chuyen": (3.8, 10.6), "nha_hang": (1.0, 7.0)}
+CUT = {"an": (0, 4.4), "khong_co": (0, 2.6)}   # video có hai góc quay hoặc hai cách ký: chỉ lấy phần đầu
 SOURCES["cap_cuu"] = (K16 / "cap-cuu-11406.mp4", None)
 # Triệu chứng vùng bụng (DCV-104): khung dọc 3:5 như hình chủ dự án duyệt 28-12.
 TALL = {"bung_dau": (POLICE / "D0356.mp4", None), "bung_buon_non": (CLINIC / "buon-non-11238.mp4", None),
         "bung_non_oi": (K16 / "non-oi-7288.mp4", 668), "bung_tieu_chay": (K16 / "tieu-chay-7286.mp4", None),
-        "bung_tao_bon": (CLINIC / "tao-bon-7693.mp4", None)}
+        "bung_tao_bon": (CLINIC / "tao-bon-7693.mp4", None),
+        # Hỏi thêm (29-12): ký hiệu cho từng ý, symptom.js ghép theo thứ tự NNKH.
+        "dau_tung_con": (CLINIC / "dau-tung-con-7567.mp4", None), "dau_nong_rat": (SYMPTOM / "dau-nong-rat-7566.mp4", None),
+        "dau_nhoi": (SYMPTOM / "dau-xuyen-thau-7568.mp4", None), "dau_dot_ngot": (SYMPTOM / "dau-dot-ngot-7562.mp4", None),
+        "an": (CLINIC / "an-uong-9806.mp4", None), "doi": (SYMPTOM / "D0371.mp4", None), "an_vao": (SYMPTOM / "W00059.mp4", None),
+        "nhieu_hon": (SYMPTOM / "W02498.mp4", None), "do_an": (SYMPTOM / "D0444.mp4", None), "mau": (CLINIC / "mau-7304.mp4", None),
+        "mau_den": (SYMPTOM / "W02133B.mp4", None), "nhay": (SYMPTOM / "dich-nhay-1-7575.mp4", None),
+        "di_ve_sinh": (SYMPTOM / "D0486.mp4", None), "kho_khan": (SYMPTOM / "W01803B.mp4", None),
+        "khat": (CLINIC / "khat-nuoc-11064.mp4", None), "met": (CLINIC / "met-khong-8415.mp4", None),
+        "mang_thai": (CLINIC / "mang-thai-4385.mp4", None), "khong_co": (CLINIC / "khong-co-7494.mp4", None),
+        "dau": (CLINIC / "dau-7307.mp4", None), "ca_ngay": (CLINIC / "ca-ngay-8417.mp4", None),
+        "lien_tuc": (CLINIC / "lien-tuc-11504.mp4", None)}
 SOURCES.update(TALL)
-SHIFT = {"bung_tao_bon": .17}   # tay ký lệch về bên trái khung: dời khung cắt sang trái (tỉ lệ bề rộng)
+SHIFT = {"bung_tao_bon": .17, "dau_nhoi": -.1, "mau": -.17}   # tay ký lệch về bên trái khung: dời khung cắt sang trái (tỉ lệ bề rộng)
 
 
 def build(name):
@@ -51,6 +64,8 @@ def build(name):
         frames.append(frame)
     if name in TRIM:
         frames = frames[int(TRIM[name][0] * fps):int(TRIM[name][1] * fps)]
+    if name in CUT:
+        frames = frames[int(CUT[name][0] * fps):int(CUT[name][1] * fps)]
     frames = frames[::step]
     model = (ROOT / "jetson/server/models/mediapipe/pose_landmarker_lite.task").read_bytes()
     pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
@@ -65,7 +80,8 @@ def build(name):
     points = [points[min(good, key=lambda g: abs(g - i))] for i in range(len(points))]
     shoulder = np.median([np.linalg.norm(p[11] - p[12]) for p in points])
     wrists = np.array([[p[15], p[16]] for p in points])
-    moving = np.flatnonzero(np.linalg.norm(wrists - wrists[0], axis=2).max(1) > .35 * shoulder)
+    far = np.linalg.norm(wrists - wrists[0], axis=2).max(1)
+    moving = np.flatnonzero(far > min(.35 * shoulder, .4 * far.max()))   # tay ký ngay cạnh chỗ nghỉ thì ngưỡng nhỏ hơn
     a, b = (0, len(points)) if name in TRIM else (max(0, moving[0] - 2), min(len(points), moving[-1] + 3))
     top = 0 if high in (1080, 240) else round(high / 12)
     side = high - top

@@ -75,6 +75,7 @@ REASONS = (  # (các từ, lý do)
       "rồi", "từ", "khoảng", "đã", "sẽ", "lúc", "khi"}, "từ chỉ thời gian"),
     ({"gì", "sao", "nào", "đâu", "mấy", "bao", "hay", "chứ", "nhỉ", "à"}, "câu hỏi"),
 )
+_OTHERS = next(words for words, reason in REASONS if reason == "từ chỉ người khác")
 # Ký hiệu hỏi (nghĩa có «?» hoặc từ hỏi): câu có «?» chỉ được ký khi có ký hiệu hỏi
 QUESTION = {code for code, (meaning, _) in LEXICON.items()
             if "?" in meaning or set(_plain_words(meaning)) & next(w for w, r in REASONS if r == "câu hỏi")}
@@ -148,6 +149,20 @@ def _reject(reason, word=None):
     return {"status": "reject", "signs": [], "reason": reason, "word": word}
 
 
+YOU = "ban-11268"                       # «bạn» (người đang nói chuyện): chỉ tay về phía người xem
+FRIEND = {"bè", "gái", "trai", "học", "thân"}   # «bạn bè», «bạn học»: danh từ, không phải ngôi thứ hai
+PERSONS = {"K01", YOU}
+DIRECTED = {"K02", "K05"}               # giúp đỡ, gọi điện: thiếu người làm hoặc người nhận thì câu ký bị hiểu ngược
+
+
+def match(tokens, i):
+    """(các mã, số từ) của cụm dài nhất bắt đầu ở tokens[i], hoặc None."""
+    hit = next(((codes, len(p)) for p, codes in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+    if hit and hit[0] == (YOU,) and (set(tokens[i + 1:i + 2]) & FRIEND or tokens[max(0, i - 1):i] in (["kết"], ["làm"])):
+        return None
+    return hit
+
+
 # Phiên khám (22-12-2026): các nhóm từ làm avatar ký một phần thành sai nghĩa ("Không nguy hiểm" -> ký "nguy hiểm").
 BLOCKING = ("câu phủ định", "từ chỉ mức độ")
 
@@ -174,7 +189,7 @@ def coverage(text):
     tokens = re.findall(r"[^\W\d_]+", text)
     i = 0
     while i < len(tokens):
-        hit = next(((found, len(p)) for p, found in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+        hit = match(tokens, i)
         if hit:
             result["signs"].extend({"code": c, "meaning": LEXICON[c][0]} for c in hit[0])
             result["covered"] += 1
@@ -190,7 +205,12 @@ def coverage(text):
             result["blocked"] = "Câu có %s «%s»: chỉ gửi chữ." % (reason, word)
         result["missing"].append(word)
         result["total"] += 1
-    if result["blocked"]:
+    codes = {s["code"] for s in result["signs"]}
+    others = [w for w in result["missing"] if w in _OTHERS]
+    # «Anh giúp tôi» thiếu «anh» thì avatar ký «tôi, giúp đỡ» = tôi giúp: ngược nghĩa. Chỉ gửi chữ (29-12-2026).
+    if others and codes & DIRECTED and not result["blocked"]:
+        result["blocked"] = "Chưa có ký hiệu cho «%s» nên câu ký sẽ bị hiểu ngược: chỉ gửi chữ." % others[0]
+    if result["blocked"] or (result["missing"] and codes <= PERSONS):   # chỉ còn «bạn» hay «tôi» thì không thành câu
         result["signs"] = []
     return result
 
@@ -233,7 +253,7 @@ def parse(text):
         return _reject("Chưa có ký hiệu cho số.", number.group())
     codes, i = [], 0
     while i < len(tokens):
-        hit = next(((found, len(p)) for p, found in PHRASES if tuple(tokens[i:i + len(p)]) == p), None)
+        hit = match(tokens, i)
         if hit:
             codes.extend(hit[0])
             i += hit[1]

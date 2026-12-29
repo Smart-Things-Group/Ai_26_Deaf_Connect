@@ -220,6 +220,18 @@ function handleEvents(events, info) {
   renderReview();
 }
 
+// Hai ô chữ cao cố định (29-12): câu dài thì thu chữ cho vừa ô, tới 15 px mà vẫn dài thì cuộn trong ô.
+function fitText(id) {
+  var box = $(id), size;
+  if (!box.style) return;
+  box.style.fontSize = "";
+  if (!box.clientHeight || !window.getComputedStyle) return;
+  size = parseFloat(window.getComputedStyle(box).fontSize);
+  while (size > 15 && box.scrollHeight > box.clientHeight + 1) box.style.fontSize = (size -= 1) + "px";
+}
+function fitCards() { fitText("doctor-text"); fitText("sign-review-text"); }
+window.addEventListener("resize", fitCards);
+
 function showMessage(event, autoplay) {
   stopAvatar(true);
   if (typing) {   // lời bác sĩ được ưu tiên: cất ô gõ (giữ chữ đang gõ) để người ký thấy avatar
@@ -241,9 +253,10 @@ function showMessage(event, autoplay) {
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
   markAck(null);
   $("avatar-replay").hidden = !view.avatar;
-  $("avatar-note").textContent = !view.avatar ? "Câu này chỉ có chữ, hãy đọc câu phía dưới."
+  $("avatar-note").textContent = !view.avatar ? T("Câu này chỉ có chữ, hãy đọc lời bác sĩ.")
     : !autoplay ? "Bấm Ký lại để xem avatar ký." : "";
   if (view.avatar && autoplay) playAvatar(); else wantReplay(null);
+  fitCards();
 }
 
 // ---------- avatar ----------
@@ -277,7 +290,7 @@ function avatarFailed(failed) {
   job = null;
   wantReplay(null);
   if (failed.owner === "self") { $("avatar-note").textContent = "Máy này chưa phát lại được câu này."; return; }
-  $("avatar-note").textContent = "Máy này chưa hiện được avatar. Hãy đọc câu chữ phía trên.";
+  $("avatar-note").textContent = T("Máy này chưa hiện được avatar. Hãy đọc lời bác sĩ.");
   send("avatar", { message: failed.seq, state: "failed", index: 0, count: 0 });
 }
 // Nhãn góc trên bên trái theo nguồn avatar đang ký thật; avatar nghỉ thì không có nhãn.
@@ -483,6 +496,7 @@ function renderReview() {
     item.textContent = s.meaning;
     list.appendChild(item);
   });
+  fitCards();
 }
 function finishReview(value) {
   if (!review) return;
