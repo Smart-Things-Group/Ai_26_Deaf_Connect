@@ -53,33 +53,57 @@ button:active { transform: translateY(1px); }
 .conversation-menu button:hover { background: var(--soft); }
 
 /* ---------- Hội thoại (S02) ---------- */
-.conversation-scroll { padding-top: 0; }
-.latest-card { min-height: min(46vh, 380px); border-radius: 16px; background: var(--card); padding: 18px; display: flex; flex-direction: column; border: 1px solid #e3eeea; }
-.latest-card h2 { color: var(--accent); font-size: 13px; margin: 0; }
-.latest-card p { color: #4d6569; font-size: clamp(24px, 6.4vw, 36px); line-height: 1.22; margin: auto 0; overflow-wrap: anywhere; }
-.latest-card .sign-words { flex: 0; margin: -6px 0 4px; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.4; }
-.previous-heading { color: #425d61; font-size: 14px; margin: 16px 0 7px; }
-.previous-turns { color: var(--muted); font-size: 13px; }
-.previous-item { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 7px; color: var(--ink); border: 1px solid #e3eeea; overflow-wrap: anywhere; }
-.previous-item small { display: block; color: var(--muted); margin-bottom: 2px; }
-.latest-actions { display: flex; gap: 8px; margin-top: 12px; }
-.latest-actions button { flex: 1; min-height: var(--tap); border: 1px solid #bcd8d0; border-radius: 12px; background: var(--soft); color: var(--accent); font-weight: 750; }
-.nova-disclosure { display: block; color: var(--muted); font-size: 11px; margin-top: 6px; }
-.sign-review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
-.sign-review-actions button { min-height: var(--tap); border: 1px solid #bcd8d0; border-radius: 11px; background: var(--soft); color: var(--accent); font-weight: 700; }
+/* Trò chuyện nhanh: câu của người Điếc bên phải, của người đối diện bên trái, câu mới ở dưới cùng */
+.talk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.talk-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 14px; display: flex; flex-direction: column; -webkit-overflow-scrolling: touch; }
+.talk-scroll::before { content: ""; margin-top: auto; }
+.talk-empty { margin: auto; max-width: 30em; text-align: center; color: var(--muted); font-size: 18px; line-height: 1.55; }
+.talk-list { display: flex; flex-direction: column; gap: 10px; }
+.bubble { width: fit-content; max-width: 86%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow-wrap: anywhere; }
+.bubble.me { align-self: flex-end; background: var(--soft); border-color: #bcd8d0; border-bottom-right-radius: 5px; }
+.bubble.partner { align-self: flex-start; border-left: 5px solid #24447e; border-bottom-left-radius: 5px; }
+.bubble small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+.bubble-text { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; font-size: 20px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.bubble.selected { width: auto; min-width: min(86%, 330px); }
+.bubble.selected .bubble-text { font-size: 25px; }
+.bubble-tools { display: flex; gap: 7px; margin-top: 10px; }
+.bubble-tools button, .sign-review-actions button { flex: 1 1 auto; min-height: var(--tap); padding: 4px 8px; border: 1px solid #bcd8d0; border-radius: 12px; background: white; color: var(--accent); font-size: 14px; font-weight: 700; line-height: 1.2; }
+.bubble.live { width: 100%; max-width: 100%; margin-top: 10px; border-style: dashed; border-width: 2px; background: white; }
+.bubble.live > p { font-size: 25px; font-weight: 650; line-height: 1.3; }
+.bubble.live .sign-words { margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.nova-disclosure { display: block; margin: 0 0 4px; color: var(--muted); font-size: 11px; }
+.sign-review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
 .sign-review-actions button:first-child { background: var(--accent); color: white; border-color: var(--accent); }
+/* nhân vật 3D trong Trò chuyện nhanh: hình bên trái, nút điều khiển thành cột bên phải, từ đang ký ở dưới */
+.talk-avatar { position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 104px; grid-template-rows: 1fr auto; gap: 8px; height: min(38dvh, 460px); margin: 0 18px 8px; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.talk-avatar .avatar-stage { grid-area: 1 / 1; min-height: 0; }
+.talk-avatar .avatar-controls { grid-area: 1 / 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.talk-avatar .avatar-controls button { min-height: 52px; padding: 4px; font-size: 14px; line-height: 1.15; }
+.talk-avatar-close { grid-area: 1 / 2; align-self: start; justify-self: end; z-index: 1; width: var(--tap); height: var(--tap); padding: 0; border: 1px solid var(--line); border-radius: 13px; background: white; color: var(--accent); }
+.talk-avatar #avatar-result { grid-area: 2 / 1 / 3 / 3; min-width: 0; }
+.talk-avatar .avatar-sentence { display: none; }
+.talk-avatar .avatar-signs { margin: 0; flex-wrap: nowrap; overflow-x: auto; }
+.talk-avatar .avatar-signs li { flex: none; padding: 5px 11px; }
+.talk-avatar .avatar-problem { margin: 0; }
+.avatar-to-chat { min-height: var(--tap); border: 1px solid #bcd8d0; border-radius: 12px; background: white; color: var(--accent); font-weight: 700; }
 .conversation-dock { border-top: 1px solid #e3eae7; padding: 10px 18px max(14px, env(safe-area-inset-bottom)); background: white; }
 .composer-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
 .composer-row textarea { flex: 1; min-width: 0; min-height: 58px; max-height: 135px; resize: vertical; border: 1px solid #c9ddd6; border-radius: 12px; background: var(--bg); padding: 10px; font: inherit; font-size: 16px; }
 .composer-row button { min-height: 58px; border: 0; border-radius: 12px; background: var(--accent); color: white; padding: 0 18px; font-weight: 750; }
-.quick-link { display: block; width: 100%; min-height: 44px; border: 0; background: white; text-align: left; color: var(--accent); font-size: 14px; font-weight: 800; padding: 0; }
-.communication-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.composer-row.partner button { background: #24447e; }
+.talk-tools { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.talk-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; }
+.talk-side.partner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.talk-side h2 { grid-column: 1 / -1; margin: 0; white-space: nowrap; font-size: 13px; color: var(--accent); }
+.talk-side.partner { padding-left: 10px; border-left: 1px solid var(--line); }
+.talk-side.partner h2, .talk-side.partner .communication-tool { color: #24447e; }
+.talk-side.partner .communication-tool { background: #eaf0fa; border-color: #c5d2e6; }
+.talk-side.partner .communication-tool[aria-pressed="true"] { background: #24447e; color: white; }
 .communication-tool { min-height: 76px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px; }
 .communication-tool span { font-size: 18px; line-height: 1; }
 .communication-tool strong { font-size: 14px; font-weight: 700; }
-.communication-tool small { font-size: 11px; }
 .communication-tool[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
-.conversation-status { min-height: 0; color: var(--muted); font-size: 13px; margin: 6px 0 0; line-height: 1.35; }
+.conversation-status { min-height: 0; color: var(--muted); font-size: 13px; margin: 0 0 6px; line-height: 1.35; }
 .conversation-status:empty { display: none; }
 
 /* ---------- Câu nhanh, Câu cá nhân, Lịch sử, Đối diện ---------- */
@@ -101,6 +125,7 @@ button:active { transform: translateY(1px); }
 .history-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; }
 .history-state { font-size: 12px; font-weight: 700; color: var(--muted); background: #eef3f1; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .history-state.active { color: white; background: var(--accent); }
+.history-actions button.main { background: var(--accent); color: white; }
 .history-actions { display: flex; gap: 7px; margin-bottom: 14px; }
 .history-actions button { flex: 1; border: 1px solid #c4ddd5; background: white; border-radius: 9px; color: var(--accent); min-height: 42px; }
 .history-detail-title { color: var(--muted); font-size: 13px; margin: 12px 0 8px; }
@@ -221,7 +246,6 @@ button:active { transform: translateY(1px); }
 
 /* ---------- điện thoại thấp (bàn phím mở, máy nhỏ) ---------- */
 @media (max-height: 640px) {
-  .latest-card { min-height: 200px; }
   .hint { display: none; }
   .sentence { font-size: 22px; }
 }
@@ -246,22 +270,30 @@ button:active { transform: translateY(1px); }
   .page-subtitle, .home-card p { font-size: 20px; }
   .diag { font-size: 12px; }
 
-  .conversation-scroll { padding-top: 0; }
-  .latest-card { min-height: 46vh; padding: 26px; }
-  .latest-card h2, .previous-heading { font-size: 17px; }
-  .latest-card p { font-size: clamp(38px, 5.6vw, 58px); }
-  .latest-card .sign-words, .previous-turns { font-size: 18px; }
-  .latest-actions { gap: 12px; }
-  .latest-actions button, .sign-review-actions button { min-height: 60px; font-size: 18px; }
+  .talk-scroll { padding: 4px 36px 18px; }
+  .talk-avatar { margin: 0 36px 12px; grid-template-columns: minmax(0, 1fr) 150px; }
+  .talk-avatar .avatar-controls button { min-height: 64px; font-size: 17px; }
+  .talk-empty { font-size: 23px; }
+  .talk-list { gap: 14px; }
+  .bubble { padding: 14px 20px; max-width: 80%; }
+  .bubble small { font-size: 16px; }
+  .bubble-text { font-size: 27px; }
+  .bubble.selected { min-width: 500px; }
+  .bubble.selected .bubble-text, .bubble.live > p { font-size: 36px; }
+  .bubble.live .sign-words { font-size: 18px; }
+  .bubble-tools button, .sign-review-actions button { min-height: 58px; font-size: 18px; }
+  .avatar-to-chat { min-height: 58px; font-size: 18px; }
   .conversation-dock { padding: 14px 36px max(20px, env(safe-area-inset-bottom)); }
   .composer-row textarea { min-height: 68px; font-size: 20px; }
   .composer-row button { min-height: 68px; min-width: 96px; font-size: 19px; }
-  .quick-link { font-size: 18px; min-height: 52px; }
-  .communication-tools { gap: 14px; }
-  .communication-tool { min-height: 112px; gap: 5px; }
+  .talk-tools { gap: 18px; }
+  .talk-side { gap: 10px; }
+  .talk-side h2 { font-size: 17px; }
+  .talk-side.partner { padding-left: 18px; }
+  .communication-tool { min-height: 104px; gap: 5px; }
   .communication-tool span { font-size: 26px; }
-  .communication-tool strong { font-size: 20px; }
-  .communication-tool small, .conversation-status { font-size: 15px; }
+  .communication-tool strong { font-size: 18px; }
+  .conversation-status { font-size: 16px; }
 
   .page-scroll > label, .phrase-card p { font-size: 15px; }
   .input { min-height: 58px; font-size: 19px; padding: 12px 16px; }
@@ -312,14 +344,16 @@ button:active { transform: translateY(1px); }
   .conversation-menu { right: 40px; }
 
 
-  .conversation-scroll { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
-  .conversation-scroll .latest-card { grid-row: 1 / span 2; min-height: calc(100dvh - 330px); }
-  .conversation-scroll .previous-heading { margin-top: 0; }
-  .latest-card p { font-size: clamp(32px, 3.4vw, 52px); }
+  .talk { flex-direction: row; gap: 20px; padding: 0 40px; }
+  .talk-scroll { padding: 4px 0 14px; }
+  .talk-avatar { order: 2; flex: 0 0 40%; height: auto; margin: 0 0 14px; }
+  .bubble { max-width: 78%; }
+  .bubble-text { font-size: 22px; }
+  .bubble.selected .bubble-text, .bubble.live > p { font-size: 28px; }
+  .bubble-tools button, .sign-review-actions button { font-size: 16px; }
   .conversation-dock { padding: 12px 40px 16px; }
   .communication-tool { min-height: 84px; }
   .communication-tool strong { font-size: 16px; }
-  .communication-tool small { font-size: 13px; }
 
   #quick-page .page-scroll, #phrase-editor-page .page-scroll, #history-page .page-scroll { max-width: 860px; margin: 0 auto; width: 100%; }
 
@@ -364,7 +398,6 @@ button:active { transform: translateY(1px); }
 @media (min-width: 1500px) and (min-height: 850px) and (orientation: landscape) {
   html { zoom: 1.35; }
   .page { height: calc(100vh / 1.35); height: calc(100dvh / 1.35); }
-  .conversation-scroll .latest-card { min-height: calc(100dvh / 1.35 - 330px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

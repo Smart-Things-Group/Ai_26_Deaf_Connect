@@ -16,14 +16,14 @@ function makeElement(id) {
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
     addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }, removeEventListener() {},
     dispatch(type, event) { (handlers[type] || []).forEach((fn) => fn.call(this, Object.assign({ target: this, preventDefault() {} }, event))); },
-    appendChild(child) { this.children.push(child); return child; }, append() {}, focus() {}, blur() {}, scrollIntoView() {},
+    appendChild(child) { this.children.push(child); return child; }, append(...kids) { this.children.push(...kids); }, insertBefore() {}, focus() {}, blur() {}, scrollIntoView() {},
     querySelector() { return makeElement("q"); }, querySelectorAll() { return []; },
     setAttribute(k, v) { attributes[k] = String(v); }, getAttribute(k) { return k in attributes ? attributes[k] : null; }, removeAttribute(k) { delete attributes[k]; },
   };
 }
 
 function run(options = {}) {
-  const elements = {}, storage = {}, requests = [], mics = [], native = { started: 0, stopped: 0 }, recognizers = [];
+  const elements = {}, storage = {}, requests = [], spoken = [], mics = [], native = { started: 0, stopped: 0 }, recognizers = [];
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const document = { readyState: "complete", activeElement: null, hidden: false, getElementById: get, querySelector: () => get("__q"),
     querySelectorAll: () => [], createElement: () => makeElement("new"), createTextNode: (t) => ({ textContent: t }), addEventListener() {} };
@@ -45,15 +45,17 @@ function run(options = {}) {
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, confirm: () => true, alert() {},
     fetch: async (url, opts) => {
       requests.push(String(url));
+      if (String(url) === "/v1/voice/say") spoken.push(JSON.parse(opts.body).text);
       if (String(url) === "/web/features.json") return { ok: true, status: 200, json: async () => ({ extras: true, offline_stt: !options.browser }) };
-      if (String(url) === "/v1/signs/gloss") return { ok: true, status: 200, json: async () => ({ status: "reject", word: null, reason: "x" }) };
+      if (String(url) === "/v1/signs/gloss") return { ok: true, status: 200, json: async () => options.signs ? { status: "ok", signs: [{ code: "K1", meaning: "Tôi" }] } : { status: "reject", word: null, reason: "x" } };
       return { ok: true, status: 200, json: async () => ({}) };
     },
   };
   vm.createContext(ctx);
   ["app.js", "avatar.js"].forEach((name) => vm.runInContext(fs.readFileSync(path.join(WEB, name), "utf8"), ctx));
   const turns = () => JSON.parse(storage.dcv_web_conversations_v1 || '{"sessions":[]}').sessions.flatMap((s) => s.turns.map((t) => t.text));
-  return { get, window, mics, native, recognizers, turns, signed: () => requests.filter((u) => u === "/v1/signs/gloss").length };
+  const sessions = () => JSON.parse(storage.dcv_web_conversations_v1).sessions;
+  return { get, window, sessions, spoken, mics, native, recognizers, turns, signed: () => requests.filter((u) => u === "/v1/signs/gloss").length };
 }
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 const tests = [];
@@ -143,6 +145,69 @@ test("Mic ở Hội thoại vẫn lưu thành lượt nói", async () => {
   app.mics[0].on.text("Chào bạn");
   assert.deepStrictEqual(app.turns(), ["Chào bạn"]);
   assert.strictEqual(app.get("avatar-text").value, "");
+});
+
+// ---------- Trò chuyện nhanh trên một máy (29-12-2026) ----------
+const roles = (app) => app.sessions()[0].turns.map((t) => t.role + ":" + t.text);
+function type(app, button, text) {
+  app.get(button).dispatch("click");
+  app.get("text-draft").value = text; app.get("text-draft").dispatch("input");
+  app.get("commit-text").dispatch("click");
+}
+test("mỗi người một nút gõ: câu của người Điếc được đọc to, câu người đối diện được nhân vật 3D ký", async () => {
+  const app = run({ signs: true }); await settle();
+  app.get("open-conversation").dispatch("click");
+  type(app, "open-text", "Cho tôi hỏi"); await settle();
+  assert.deepStrictEqual(app.spoken, ["Cho tôi hỏi"]);
+  assert.strictEqual(app.signed(), 0, "câu của chính mình không tự ký lại");
+  app.get("talk-avatar").hidden = true;
+  type(app, "open-partner-text", "Tôi giúp đỡ bạn"); await settle();
+  assert.deepStrictEqual(roles(app), ["me:Cho tôi hỏi", "partner:Tôi giúp đỡ bạn"]);
+  assert.deepStrictEqual(app.spoken, ["Cho tôi hỏi"], "lời người đối diện không cần đọc lại");
+  assert.strictEqual(app.get("talk-avatar").hidden, false);
+  app.get("talk-avatar-close").dispatch("click");
+  type(app, "open-partner-text", "Tôi hiểu"); await settle();
+  assert.strictEqual(app.get("talk-avatar").hidden, true, "đã đóng thì không tự mở lại");
+});
+test("câu người đối diện không ký được: không mở khung nhân vật, chữ vẫn hiện", async () => {
+  const app = run(); await settle();
+  app.get("open-conversation").dispatch("click"); app.get("talk-avatar").hidden = true;
+  type(app, "open-partner-text", "Bạn tên gì?"); await settle();
+  assert.strictEqual(app.get("talk-avatar").hidden, true);
+  assert.deepStrictEqual(app.turns(), ["Bạn tên gì?"]);
+});
+test("câu đang gõ dở của hai người không lẫn nhau", async () => {
+  const app = run(); app.get("open-conversation").dispatch("click");
+  app.get("open-text").dispatch("click"); app.get("text-draft").value = "của tôi"; app.get("text-draft").dispatch("input");
+  app.get("open-partner-text").dispatch("click");
+  assert.strictEqual(app.get("text-draft").value, "");
+  app.get("text-draft").value = "của họ"; app.get("text-draft").dispatch("input");
+  app.get("open-text").dispatch("click");
+  assert.strictEqual(app.get("text-draft").value, "của tôi");
+});
+test("tắt tự đọc to thì câu gõ không phát tiếng", async () => {
+  const app = run(); app.get("open-conversation").dispatch("click"); app.get("auto-speak").dispatch("click");
+  type(app, "open-text", "Xin chào"); await settle();
+  assert.deepStrictEqual(app.spoken, []);
+});
+test("Chữ → Ký hiệu: đưa câu sang Trò chuyện nhanh là lời người đối diện", async () => {
+  const app = run({ signs: true }); await settle();
+  app.get("home-avatar").dispatch("click"); app.get("avatar-text").value = "Tôi giúp đỡ bạn"; app.get("avatar-form").dispatch("submit"); await settle();
+  app.get("avatar-to-chat").dispatch("click"); await settle();
+  assert.deepStrictEqual(roles(app), ["partner:Tôi giúp đỡ bạn"]);
+  assert.strictEqual(app.get("conversation-page").hidden, false);
+});
+test("Lịch sử: kết thúc rồi trò chuyện tiếp đúng cuộc cũ; thanh dưới chỉ ở Trang chủ, lĩnh vực, Lịch sử", async () => {
+  const app = run(); assert.strictEqual(app.get("tab-bar").hidden, false);
+  app.get("open-conversation").dispatch("click"); assert.strictEqual(app.get("tab-bar").hidden, true);
+  type(app, "open-text", "một"); app.get("end-conversation").dispatch("click");
+  assert.strictEqual(app.get("tab-bar").hidden, false);
+  assert.strictEqual(app.sessions()[0].lifecycle, "complete");
+  const more = app.get("history-list").children[0]; assert.ok(more, "phải có thẻ lịch sử");
+  const find = (el) => el.textContent === "Trò chuyện tiếp" ? el : (el.children || []).map(find).find(Boolean);
+  find(more).onclick(); type(app, "open-text", "hai");
+  assert.strictEqual(app.sessions().length, 1);
+  assert.deepStrictEqual(app.turns(), ["một", "hai"]);
 });
 
 (async () => {

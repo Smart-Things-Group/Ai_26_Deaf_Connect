@@ -20,9 +20,16 @@
 .area.big strong { font-size: 29px; }
 .area.big span { font-size: 18px; }
 .area:disabled { cursor: default; }
-.home-common { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
-.home-common button { min-height: 68px; background: #fff; border: 1px solid #d7e8e3; border-radius: 16px; padding: 10px 14px; text-align: left; font-size: 18px; font-weight: 700; color: #006368; }
-.home-common small { display: block; font-size: 14px; font-weight: 500; color: #587277; margin-top: 2px; }
+/* Thanh ba công cụ dính cạnh dưới; trang có thanh này chừa chỗ bằng --tabs */
+:root { --tabs: 92px; }
+.tab-bar { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #d7e8e3; box-shadow: 0 -4px 18px #173c3814; padding-bottom: env(safe-area-inset-bottom); }
+.tab-bar > div { height: var(--tabs); max-width: 1000px; margin: 0 auto; padding: 8px 20px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.tab-bar button { border: 0; border-radius: 16px; background: transparent; color: #006368; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; min-width: 0; }
+.tab-bar button:active, .tab-bar [aria-current] { background: #e8f5f1; }
+.tab-bar [data-ic]::before { width: 28px; height: 28px; }
+.tab-bar strong { font-size: 18px; line-height: 1.15; }
+.tab-bar small { font-size: 14px; color: #587277; }
+.tab-bar:not([hidden]) ~ .page { padding-bottom: calc(var(--tabs) + env(safe-area-inset-bottom)); }
 #home-page .diag { margin: 0; }
 
 /* ---------- Màn lĩnh vực ---------- */
@@ -105,6 +112,9 @@
   .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .grid.two, .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+@media (min-width: 700px) and (max-width: 959px) and (max-height: 599px) {   /* điện thoại xoay ngang: trang là thẻ 520 px ở giữa */
+  .tab-bar { width: min(520px, 100%); margin: 0 auto; bottom: 18px; border-radius: 0 0 22px 22px; }
+}
 @media (max-width: 599px) {
   .area-bar { padding: 8px 14px; min-height: 60px; }
   .area-tag { display: none; }
@@ -115,9 +125,10 @@
   .area svg { width: 60px; height: 50px; }
   .area strong, .area.big strong { font-size: 18px; }
   .area span, .area.big span { font-size: 13px; }
-  .home-common { gap: 8px; }
-  .home-common button { font-size: 15px; padding: 8px 10px; }
-  .home-common small { font-size: 12px; }
+  :root { --tabs: 74px; }
+  .tab-bar > div { padding: 5px 8px; gap: 4px; }
+  .tab-bar strong { font-size: 14px; }
+  .tab-bar small { display: none; }
   .hub-card { min-height: 150px; gap: 12px; font-size: 15px; grid-template-columns: 38% 1fr 20px; }
   .hub-card strong { font-size: 20px; }
   .hub-phrases button { font-size: 16px; min-height: 52px; }

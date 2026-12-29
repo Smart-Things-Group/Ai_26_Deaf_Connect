@@ -19,12 +19,13 @@ span[data-ic]::before,i[data-ic]::before,.avatar-owner.self::before{margin:0;ver
 /* câu nhanh: biểu tượng cột trái, chữ xuống dòng vẫn thẳng cột */
 .quick-phrase[data-ic],.hub-phrases [data-ic]{display:flex;align-items:center}
 .quick-phrase[data-ic]::before,.hub-phrases [data-ic]::before{width:28px;height:28px;margin-right:12px;color:var(--accent)}
+.talk-avatar-close[data-ic]::before{width:24px;height:24px;margin:0;vertical-align:middle}
 .quick-close[data-ic]{white-space:nowrap;flex:none}
 /* màn hẹp: chữ xuống dòng nên biểu tượng nằm riêng một dòng ở trên */
 @media (max-width:599px){
- .patient-actions [data-ic]::before,.latest-actions [data-ic]::before,.chips [data-ic]::before,.region-tools [data-ic]::before{display:block;margin:0 auto 3px;width:22px;height:22px}
+ .patient-actions [data-ic]::before,.bubble-tools [data-ic]::before,.chips [data-ic]::before,.region-tools [data-ic]::before{display:block;margin:0 auto 3px;width:22px;height:22px}
  .patient-actions .android-button[data-ic]{font-size:14px;min-height:60px;padding:6px 4px;line-height:1.15}
- .latest-actions [data-ic]{min-height:62px}.hub-card i[data-ic]::before{width:.8em;height:.8em}
+ .bubble-tools [data-ic]{min-height:60px}.hub-card i[data-ic]::before{width:.8em;height:.8em}
 }
 [data-ic="arrow-left"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7'/%3E%3Cpath d='M19 12H5'/%3E%3C/svg%3E")}
 [data-ic="arrow-right"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E")}

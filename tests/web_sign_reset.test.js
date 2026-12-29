@@ -155,7 +155,8 @@ const state = (events) => ({ session: "s1", connected: true, frame_age_ms: 10, p
   assert.strictEqual(fresh.get("open-conversation-note").textContent, "Ký hiệu, chữ, lời nói");
   fresh.get("open-conversation").dispatch("click");
   assert.notStrictEqual(fresh.get("latest-turn").textContent, "Tôi đang cần hỗ trợ vì tôi là người bị điếc", "câu của người trước còn hiện");
-  assert.strictEqual(fresh.get("previous-heading").textContent, "Các lượt trước · 0 lượt");
+  assert.strictEqual(fresh.get("talk-list").children.length, 0, "Trò chuyện nhanh phải bắt đầu trống");
+  assert.strictEqual(fresh.get("talk-empty").hidden, false);
   // Kết thúc phiên: kết quả ký hiệu chưa lưu không lọt sang phiên mới; phiên trống không vào Lịch sử.
   fresh.get("end-conversation").dispatch("click");
   const after = JSON.parse(fresh.storage[KEY]);

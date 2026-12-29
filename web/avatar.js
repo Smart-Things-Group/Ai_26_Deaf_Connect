@@ -5,13 +5,13 @@
 function $(id) { return document.getElementById(id); }
 var pages = window.DeafConnectPages;
 if (!pages) return;
-var SAMPLES = ["Tôi là bác sĩ, tôi giúp đỡ", "Khó thở, nguy hiểm, cần cấp cứu", "Chảy máu, nguy hiểm, gọi điện cấp cứu",
-  "Đau bụng, nôn ói và tiêu chảy, cần gọi điện cho bác sĩ", "Ho, sổ mũi và mệt mỏi, bác sĩ giúp đỡ",
-  "Tôi bị sốt và ho, cần nghỉ ngơi", "Tôi không hiểu, bác sĩ giúp đỡ"];
+var SAMPLES = ["Xin chào", "Tôi giúp đỡ bạn", "Tôi không hiểu", "Bạn cần nghỉ ngơi", "Tôi gọi điện cho bác sĩ",
+  "Bạn bị sốt và ho", "Nguy hiểm, bạn cần cấp cứu"];
 // Bản Demo (features.edition = "demo"): dữ liệu cắt bớt; avatar chỉ có 5 ký hiệu Tôi, Cấp cứu, Bác sĩ, Đau bụng, Tiêu chảy.
 var DEMO_SAMPLES = ["Tôi bị đau bụng", "Tôi bị tiêu chảy", "Tôi cần bác sĩ", "Cấp cứu",
   "Tôi đau bụng và tiêu chảy", "Cấp cứu, tôi cần bác sĩ", "Tôi bị đau bụng, cần bác sĩ"];
 var player = null, loading = null, turn = 0, backTo = "home", open = false, slow = false;
+var talking = false, muted = false;   // nhân vật đang ở Trò chuyện nhanh; người dùng đã đóng nên không tự mở lại
 var MAX_TEXT = 300, visit = 0, micBusy = false, micOn = false, micNote = "";
 
 function loadPlayer() {
@@ -48,6 +48,7 @@ function clear() {
   turn += 1;
   $("avatar-sentence").textContent = ""; $("avatar-signs").textContent = "";
   $("avatar-problem").hidden = true;
+  $("avatar-to-chat").hidden = true;
   if (player) player.reset();
   controls();
 }
@@ -104,6 +105,54 @@ function micTarget() {
   };
 }
 
+async function gloss(text, words) {
+  var response = await fetch("/v1/signs/gloss", { method: "POST", body: JSON.stringify(words ? { text: text, words: words } : { text: text }),
+    headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" } });
+  if (!response.ok) throw new Error("http_" + response.status);
+  return response.json();
+}
+function listSigns(signs) {
+  signs.forEach(function (item) {
+    var row = document.createElement("li"); row.textContent = item.meaning; $("avatar-signs").appendChild(row);
+  });
+}
+
+// ---- Nhân vật 3D ngay trong Trò chuyện nhanh: cùng một khung hình, chuyển chỗ giữa hai màn ----
+function place(inTalk) {
+  var stage = $("avatar-stage"), result = $("avatar-result"), buttons = $("avatar-controls"), slot = $("talk-avatar");
+  if (inTalk) slot.append(stage, buttons, result);
+  else { $("avatar-body").insertBefore(stage, $("avatar-panel")); $("avatar-panel").insertBefore(result, $("avatar-to-chat")); $("avatar-panel").insertBefore(buttons, $("avatar-to-chat")); }
+  slot.hidden = !inTalk;
+  talking = inTalk;
+}
+function closeTalk(forget) {
+  if (forget) muted = false;
+  if (!talking) return;
+  turn += 1; open = false;
+  clear(); if (player) player.resetView();
+  place(false);
+}
+// auto: lời người đối diện vừa tới. Câu không ký được thì không tự mở khung, người Điếc đọc chữ.
+async function talk(text, words, auto) {
+  if (auto && muted) return;
+  if (!auto) muted = false;
+  var mine = turn += 1, result = null;
+  try { result = text.length > MAX_TEXT ? { status: "long", reason: "Câu dài quá " + MAX_TEXT + " ký tự." } : await gloss(text, words); }
+  catch (error) { result = { status: "error", reason: "Chưa kết nối được máy chủ." }; }
+  if (mine !== turn || $("conversation-page").hidden) return;
+  if (result.status !== "ok" && auto && !talking) return;
+  if (!talking) { place(true); pages.toEnd(); }
+  open = true;
+  clear(); mine = turn;
+  if (result.status !== "ok") { loadPlayer().catch(function () {}); problem(result.reason + " Câu này chỉ có chữ."); return; }
+  if (words && result.reason) problem(result.reason);
+  listSigns(result.signs);
+  try { await loadPlayer(); } catch (error) { return; }
+  if (mine !== turn || !open) return;
+  player.play(result.signs.map(function (item) { return item.code; }));
+  controls();
+}
+
 // words: Xem lại câu vừa ký, phát đúng các từ đã nhận theo thứ tự ký (DCV-109).
 async function sign(text, words) {
   if (micBusy) { micMessage("Hãy dừng Mic và kiểm tra chữ trước khi ký."); return; }
@@ -113,13 +162,11 @@ async function sign(text, words) {
   clear();
   var mine = turn;
   showSentence(text);
+  $("avatar-to-chat").hidden = false;
   try {
     var ready = loadPlayer();
     ready.catch(function () {});
-    var response = await fetch("/v1/signs/gloss", { method: "POST", body: JSON.stringify(words ? { text: text, words: words } : { text: text }),
-      headers: { "Content-Type": "application/json", "X-Requested-With": "DeafConnect" } });
-    if (!response.ok) throw new Error("http_" + response.status);
-    var result = await response.json();
+    var result = await gloss(text, words);
     if (mine !== turn) return;
     if (result.status !== "ok") {
       showSentence(text, result.word);
@@ -128,9 +175,7 @@ async function sign(text, words) {
       return;
     }
     if (words && result.reason) problem(result.reason);
-    result.signs.forEach(function (item) {
-      var row = document.createElement("li"); row.textContent = item.meaning; $("avatar-signs").appendChild(row);
-    });
+    listSigns(result.signs);
     await ready;
     if (mine !== turn || !open) return;
     player.play(result.signs.map(function (item) { return item.code; }));
@@ -141,7 +186,7 @@ async function sign(text, words) {
   }
 }
 function show(from, text, words) {
-  pages.stopMic();
+  pages.stopMic(); closeTalk();
   backTo = from; open = true; visit += 1; micNote = "";
   micMessage("");
   pages.show("avatar");
@@ -153,7 +198,12 @@ function show(from, text, words) {
 window.SignAvatar = { leave: function () {
   open = false; pages.stopMic(); clear();
   if (player) player.resetView();
-} };
+}, show: show, talk: talk, closeTalk: closeTalk };
+$("talk-avatar-close").addEventListener("click", function () { muted = true; closeTalk(); });
+$("avatar-to-chat").addEventListener("click", function () {
+  var text = $("avatar-sentence").textContent;
+  if (text) pages.toChat(text);
+});
 $("avatar-back").addEventListener("click", function () { pages.show(backTo); });
 $("avatar-form").addEventListener("submit", function (event) { event.preventDefault(); $("avatar-text").blur(); sign($("avatar-text").value); });
 $("avatar-text").addEventListener("keydown", function (event) {
@@ -182,15 +232,13 @@ function showSamples(list) {
 }
 showSamples(SAMPLES);
 $("home-avatar").addEventListener("click", function () { show("home", ""); });
-$("show-signs").addEventListener("click", function () { show("conversation", pages.latestText().slice(0, 300)); });
 $("replay-sign-result").addEventListener("click", function () {
   var said = pages.pendingSign();
-  if (said && said.words.length) show("conversation", said.text.slice(0, 300), said.words.slice(0, 64));
+  if (said && said.words.length) talk(said.text.slice(0, 300), said.words.slice(0, 64), false);
 });
 fetch("/web/features.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (features) {
   if (!features.extras) { $("home-areas").hidden = true; return; }   // server không bật --extras: chỉ có Hội thoại
   $("home-avatar").hidden = false;
-  $("show-signs").hidden = false;
   pages.enableReplay();
   if (features.edition === "demo") {
     $("avatar-subtitle").textContent = "Bản Demo · 5 ký hiệu";

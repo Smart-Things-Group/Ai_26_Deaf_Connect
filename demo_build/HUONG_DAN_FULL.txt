@@ -93,15 +93,15 @@ Lưu ý:
 ----------------------------------------------------------------------
 CÁC PHẦN KHÁC Ở TRANG CHỦ
 ----------------------------------------------------------------------
-- Hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
-    Chốt               chốt câu từ các ký hiệu đã nhận
-    Dùng câu này       xác nhận câu, máy đọc câu thành tiếng
+- Trò chuyện nhanh: một máy, hai người đứng cạnh nhau.
+  Bên "Bạn" (người Điếc): Ký hiệu, Câu nhanh, Gõ chữ. Máy đọc to câu của bạn.
+  Bên "Người đối diện": Nói hoặc Gõ chữ. Nhân vật 3D tự ký lại câu ký được.
+    Đúng               xác nhận câu vừa ký
     Xem lại            nhân vật 3D phát lại các ký hiệu đã nhận
     Bỏ ký hiệu cuối    xóa ký hiệu vừa bị nhận sai
-    Bỏ kết quả         bỏ cả câu
-    Phát               đọc lại câu
-    Đối diện           hiện câu cho người đối diện xem
-  Ngoài ký hiệu, có thể gõ chữ, hoặc bấm Mic để máy nghe tiếng Việt và hiện chữ.
+    Bỏ                 bỏ cả câu
+  Chạm vào một câu để Xem ký hiệu, Đọc to hoặc Phóng to cho người đối diện xem.
+- Lịch sử: xem lại các lần Trò chuyện nhanh và bấm Trò chuyện tiếp để nói tiếp.
 - Câu nhanh: chọn câu soạn sẵn theo bối cảnh Đời sống, Bệnh viện, Nhà hàng,
   Giao thông, Trường học, hoặc thêm câu của riêng mình.
 - Lịch sử: xem lại các câu đã dùng.

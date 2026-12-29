@@ -20,17 +20,21 @@ window.addEventListener("unhandledrejection", function (e) {
 </script>
 </head>
 <body>
+<!-- Ba công cụ dùng chung, luôn dính cạnh dưới màn hình (29-12-2026). app.js hiện thanh này ở Trang chủ, màn lĩnh vực và Lịch sử. -->
+<nav id="tab-bar" class="tab-bar" aria-label="Công cụ" hidden>
+  <div>
+    <button id="open-conversation" type="button"><span aria-hidden="true" data-ic="messages-square"></span><strong>Trò chuyện nhanh</strong><small id="open-conversation-note">Ký hiệu, chữ, lời nói</small></button>
+    <button id="home-avatar" type="button" hidden><span aria-hidden="true" data-ic="hand"></span><strong>Chữ → Ký hiệu</strong><small>Nhân vật 3D ký lại</small></button>
+    <button id="home-history" type="button"><span aria-hidden="true" data-ic="history"></span><strong>Lịch sử</strong><small>Xem lại, nói tiếp</small></button>
+  </div>
+</nav>
+
 <!-- Trang chủ theo lĩnh vực (DCV-107, 29-12-2026): ô và hình do areas.js vẽ; mới có Y tế và Trình báo công an. -->
 <main id="home-page" class="page">
   <header class="area-bar"><b>EAR CONNEX<small>Hỗ trợ giao tiếp cho người Điếc</small></b></header>
   <div class="home-body">
     <div><h1>Bạn cần làm gì?</h1><p class="page-subtitle">Chạm vào hình để bắt đầu.</p></div>
     <div id="home-areas" class="areas"></div>
-    <div class="home-common">
-      <button id="open-conversation" data-ic="messages-square" type="button">Hội thoại<small id="open-conversation-note">Ký hiệu, chữ, lời nói</small></button>
-      <button id="home-avatar" data-ic="hand" type="button" hidden>Chữ → Ký hiệu<small>Nhân vật 3D ký lại</small></button>
-      <button id="home-history" data-ic="history" type="button">Lịch sử<small>Xem phiên đã lưu</small></button>
-    </div>
     <p id="diag" class="diag">Đang tải trang…</p>
   </div>
 </main>
@@ -38,54 +42,61 @@ window.addEventListener("unhandledrejection", function (e) {
 <main id="health-page" class="page area-hub" hidden></main>
 <main id="police-page" class="page area-hub area-police" hidden></main>
 
+<!-- Trò chuyện nhanh (29-12-2026): một máy, hai người đứng cạnh nhau. Bên trái là nút của người Điếc, bên phải của người đối diện. -->
 <main id="conversation-page" class="page" hidden>
   <header class="conversation-head">
     <button id="conversation-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Về trang chủ"></button>
-    <div><h1>Hội thoại</h1><p>Phiên khách · đang mở</p></div>
-    <button id="conversation-menu-button" data-ic="ellipsis-vertical" class="head-button menu-button" type="button" aria-label="Tùy chọn hội thoại"></button>
+    <div><h1>Trò chuyện nhanh</h1><p>Một máy, hai người nói trực tiếp</p></div>
+    <button id="conversation-menu-button" data-ic="ellipsis-vertical" class="head-button menu-button" type="button" aria-label="Tùy chọn trò chuyện"></button>
   </header>
   <div id="conversation-menu" class="conversation-menu" hidden>
-    <button id="auto-speak" data-ic="volume-x" type="button">Tự phát sau khi chốt: Tắt</button>
-    <button id="end-conversation" data-ic="log-out" type="button">Kết thúc phiên</button>
+    <button id="auto-speak" data-ic="volume-2" type="button">Tự đọc to câu của bạn: Bật</button>
+    <button id="end-conversation" data-ic="log-out" type="button">Kết thúc, lưu vào Lịch sử</button>
   </div>
-  <div class="page-scroll conversation-scroll">
-    <section class="latest-card" aria-live="polite">
-      <h2 id="latest-heading">Lượt mới nhất</h2>
-      <p id="latest-turn">Bắt đầu bằng một cách giao tiếp.</p>
-      <p id="sign-words" class="sign-words" hidden></p>
-      <div id="latest-actions" class="latest-actions" hidden>
-        <button id="play-latest" data-ic="volume-2" type="button">Phát</button>
-        <button id="show-opposite" data-ic="presentation" type="button">Đối diện</button>
-        <button id="show-signs" data-ic="hand" type="button" hidden>Xem ký hiệu</button>
-      </div>
-      <small id="nova-disclosure" class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
-      <div id="sign-review-actions" class="sign-review-actions" hidden>
-        <button id="use-sign-result" data-ic="check" type="button">Dùng câu này</button>
-        <button id="replay-sign-result" data-ic="rotate-ccw" type="button" hidden>Xem lại</button>
-        <button id="discard-sign-result" data-ic="trash-2" type="button">Bỏ kết quả</button>
-        <button id="remove-last-sign" data-ic="delete" type="button">Bỏ ký hiệu cuối</button>
-      </div>
+  <div class="talk">
+    <!-- avatar.js đưa nhân vật 3D vào đây khi ký lời người đối diện. -->
+    <section id="talk-avatar" class="talk-avatar" aria-label="Nhân vật 3D ký lại câu" hidden>
+      <button id="talk-avatar-close" data-ic="x" class="talk-avatar-close" type="button" aria-label="Đóng nhân vật 3D"></button>
     </section>
-    <h2 id="previous-heading" class="previous-heading">Các lượt trước · 0 lượt</h2>
-    <div id="previous-turns" class="previous-turns">Chưa có lượt trước.</div>
+    <div id="talk-scroll" class="talk-scroll">
+      <p id="talk-empty" class="talk-empty">Bạn ký, chọn câu nhanh hoặc gõ chữ: máy đọc to cho người đối diện.<br>Người đối diện nói hoặc gõ chữ: bạn đọc chữ và xem ký hiệu.</p>
+      <div id="talk-list" class="talk-list" aria-live="polite"></div>
+      <section id="talk-live" class="bubble live" aria-live="polite" hidden>
+        <small id="latest-heading"></small>
+        <p id="latest-turn"></p>
+        <p id="sign-words" class="sign-words" hidden></p>
+        <div id="sign-review-actions" class="sign-review-actions" hidden>
+          <button id="use-sign-result" data-ic="check" type="button">Đúng</button>
+          <button id="replay-sign-result" data-ic="rotate-ccw" type="button" hidden>Xem lại</button>
+          <button id="remove-last-sign" data-ic="delete" type="button">Bỏ ký hiệu cuối</button>
+          <button id="discard-sign-result" data-ic="trash-2" type="button">Bỏ</button>
+        </div>
+      </section>
+    </div>
   </div>
   <div class="conversation-dock">
-    <div id="composer-row" class="composer-row" hidden>
-      <textarea id="text-draft" maxlength="500" placeholder="Nhập câu để chốt…" aria-label="Nội dung đang soạn"></textarea>
-      <button id="commit-text" data-ic="check" type="button">Chốt</button>
-    </div>
-    <button id="conversation-quick" data-ic="message-square-text" class="quick-link" type="button">Câu nhanh</button>
-    <div class="communication-tools">
-      <button id="open-sign" class="communication-tool" type="button"><span aria-hidden="true" data-ic="hand"></span><strong>Ký hiệu</strong><small>Chạm để bắt đầu</small></button>
-      <button id="open-text" class="communication-tool" type="button"><span aria-hidden="true" data-ic="keyboard"></span><strong>Nhập chữ</strong><small id="text-button-state">Mở bàn phím</small></button>
-      <button id="open-mic" class="communication-tool" type="button"><span aria-hidden="true" data-ic="mic"></span><strong>Mic</strong><small id="mic-button-state">Nghe lời nói</small></button>
-    </div>
     <p id="conversation-status" class="conversation-status" role="status"></p>
+    <small id="nova-disclosure" class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
+    <div id="composer-row" class="composer-row" hidden>
+      <textarea id="text-draft" maxlength="500" placeholder="Gõ câu của bạn…" aria-label="Câu đang gõ"></textarea>
+      <button id="commit-text" data-ic="send" type="button">Gửi</button>
+    </div>
+    <div class="talk-tools">
+      <div class="talk-side me" role="group" aria-labelledby="talk-me"><h2 id="talk-me">Bạn</h2>
+        <button id="open-sign" class="communication-tool" type="button"><span aria-hidden="true" data-ic="hand"></span><strong>Ký hiệu</strong></button>
+        <button id="conversation-quick" class="communication-tool" type="button"><span aria-hidden="true" data-ic="message-square-text"></span><strong>Câu nhanh</strong></button>
+        <button id="open-text" class="communication-tool" type="button"><span aria-hidden="true" data-ic="keyboard"></span><strong>Gõ chữ</strong></button>
+      </div>
+      <div class="talk-side partner" role="group" aria-labelledby="talk-partner"><h2 id="talk-partner">Người đối diện</h2>
+        <button id="open-mic" class="communication-tool" type="button"><span aria-hidden="true" data-ic="mic"></span><strong id="mic-button-state">Nói</strong></button>
+        <button id="open-partner-text" class="communication-tool" type="button"><span aria-hidden="true" data-ic="keyboard"></span><strong>Gõ chữ</strong></button>
+      </div>
+    </div>
   </div>
 </main>
 
 <main id="quick-page" class="page" hidden>
-  <header class="conversation-head"><button id="quick-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Quay lại"></button><div><h1>Câu nhanh</h1><p>Chọn câu để trở lại hội thoại</p></div></header>
+  <header class="conversation-head"><button id="quick-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Quay lại"></button><div><h1>Câu nhanh</h1><p>Chạm vào câu để nói với người đối diện</p></div></header>
   <div class="page-scroll"><label for="phrase-search">Tìm và lọc</label><input id="phrase-search" class="input" type="search" placeholder="Tìm trong câu nhanh"><select id="phrase-context" class="input" aria-label="Bối cảnh"><option value="default">Đời sống</option><option value="hospital">Bệnh viện</option><option value="restaurant">Nhà hàng</option><option value="transport">Giao thông</option><option value="school">Trường học</option></select><section class="phrase-card"><h2>Chọn một câu</h2><p>CÂU MẪU · CÓ SẴN NGOẠI TUYẾN</p><div id="sample-phrases"></div><p>CÂU CÁ NHÂN · LƯU TRÊN THIẾT BỊ</p><div id="personal-phrases"></div></section><button id="add-phrase" data-ic="plus" class="full-action" type="button">Thêm câu</button></div>
 </main>
 
@@ -95,33 +106,34 @@ window.addEventListener("unhandledrejection", function (e) {
 </main>
 
 <main id="history-page" class="page" hidden>
-  <header class="conversation-head"><button id="history-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Về trang chủ"></button><div><h1>Lịch sử</h1><p>Cuộc trò chuyện trên trình duyệt này</p></div></header>
+  <header class="conversation-head"><button id="history-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Về trang chủ"></button><div><h1>Lịch sử</h1><p>Các lần Trò chuyện nhanh trên máy này</p></div></header>
   <div class="page-scroll"><div id="history-list"></div></div>
 </main>
 
 <main id="presenter-page" class="page" hidden>
-  <header class="conversation-head"><button id="presenter-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Về hội thoại"></button><div><h1>Chế độ đối diện</h1></div></header>
+  <header class="conversation-head"><button id="presenter-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Quay lại"></button><div><h1>Đưa cho người đối diện xem</h1></div></header>
   <div id="presenter-text" class="presenter-text"></div><div class="conversation-dock"><small class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small><button id="presenter-play" data-ic="volume-2" class="full-action" type="button">Phát lại</button><p id="presenter-status" class="conversation-status" role="status"></p></div>
 </main>
 
 <main id="avatar-page" class="page" hidden>
   <header class="conversation-head"><button id="avatar-back" data-ic="arrow-left" class="head-button" type="button" aria-label="Quay lại"></button><div><h1>Chữ → Ký hiệu</h1><p id="avatar-subtitle">Bản thử nghiệm · 86 ký hiệu</p></div></header>
-  <div class="avatar-body">
-    <div class="avatar-stage">
+  <div id="avatar-body" class="avatar-body">
+    <div id="avatar-stage" class="avatar-stage">
       <canvas id="avatar-canvas" aria-label="Nhân vật 3D ký câu đã nhập. Kéo để xoay."></canvas>
       <button id="avatar-view" data-ic="rotate-3d" class="avatar-view" type="button" hidden>Góc mặc định</button>
       <p id="avatar-loading" class="avatar-loading" role="status" hidden></p>
     </div>
-    <div class="avatar-panel">
+    <div id="avatar-panel" class="avatar-panel">
       <div id="avatar-result" aria-live="polite">
         <p id="avatar-sentence" class="avatar-sentence"></p>
         <ol id="avatar-signs" class="avatar-signs"></ol>
         <p id="avatar-problem" class="avatar-problem" hidden></p>
       </div>
-      <div class="avatar-controls">
+      <div id="avatar-controls" class="avatar-controls">
         <button id="avatar-play" data-ic="pause" type="button" disabled>Tạm dừng</button>
         <button id="avatar-slow" data-ic="turtle" type="button" aria-pressed="false">Ký chậm</button>
       </div>
+      <button id="avatar-to-chat" data-ic="messages-square" class="avatar-to-chat" type="button" hidden>Đưa câu này vào Trò chuyện nhanh</button>
       <form id="avatar-form" class="composer-row">
         <textarea id="avatar-text" maxlength="300" rows="2" placeholder="Nhập hoặc nói câu cần ký…" aria-label="Câu cần ký"></textarea>
         <button id="avatar-mic" class="avatar-mic" type="button" aria-pressed="false">
@@ -193,7 +205,7 @@ window.addEventListener("unhandledrejection", function (e) {
         <small class="nova-disclosure" hidden>Giọng NOVA do AI tạo.</small>
       </section>
 
-      <button id="toggle" data-ic="arrow-left" class="android-button" type="button">Về hội thoại</button>
+      <button id="toggle" data-ic="arrow-left" class="android-button" type="button">Xong, về trò chuyện</button>
       <p class="foot"><span id="conn" class="conn">chưa kết nối</span> · Bản thử nghiệm <span id="sign-count">12</span> ký hiệu, không dùng cho cấp cứu hay khám chữa bệnh.</p>
     </div>
 
