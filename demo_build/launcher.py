@@ -1,9 +1,9 @@
 """Điểm vào của DeafConnectFull.exe và DeafConnectDemo.exe (quyết định chủ dự án 23-12 và 24-12-2026).
 
-Hỏi cách chạy, rồi chạy server (--edition full|demo) và mở trình duyệt:
-  1. Hội thoại trên máy này (webcam máy này).
-  2. Phiên khám trên một máy: hai cửa sổ Bác sĩ (/doctor/) và Bệnh nhân (Trang chủ theo lĩnh vực).
-  3. Phiên khám với máy tính bảng qua WiFi: máy này là Bác sĩ, máy tính bảng mở https://<IP>:8443/patient/.
+Hỏi "Laptop này là máy của ai?" rồi chạy server và mở trình duyệt (chủ dự án chốt 29-12-2026):
+  1. Người Điếc: mở Trang chủ. Vào Khám với bác sĩ / Trình báo với cán bộ thì màn hình hiện mã QR cho người nghe quét.
+  2. Người nghe (bác sĩ, cán bộ...): mở /tro-chuyen; máy của người Điếc mở địa chỉ in trong cửa sổ này.
+Cả hai cách đều nhận máy khác qua WiFi (HTTPS).
 Cấu hình, token, chứng chỉ HTTPS và log ghi vào %LOCALAPPDATA%\\DeafConnect<Full|Demo>, tạo trên chính máy này.
 Bản Full đọc khóa Gemini/NOVA từ file .env cạnh exe nếu người dùng tự đặt; exe không chứa khóa nào.
 Đóng cửa sổ này là tắt chương trình.
@@ -35,27 +35,6 @@ def free_port(ports, host):
             except OSError:
                 continue
     raise SystemExit("Không còn cổng trống từ %d tới %d." % (ports[0], ports[-1]))
-
-
-def lan_addresses():
-    """Địa chỉ IPv4 riêng của máy này (WiFi/LAN). Địa chỉ đi ra mạng đứng đầu."""
-    found = []
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))  # không gửi gói nào, chỉ để hệ điều hành chọn card mạng
-            found.append(s.getsockname()[0])
-    except OSError:
-        pass
-    try:
-        found += socket.gethostbyname_ex(socket.gethostname())[2]
-    except OSError:
-        pass
-    out = []
-    for ip in found:
-        address = ipaddress.ip_address(ip)
-        if address.is_private and not address.is_loopback and ip not in out:
-            out.append(ip)
-    return out
 
 
 def certificate(addresses):
@@ -110,15 +89,14 @@ def wait_ready(url, pages, notes):
 
 
 def choose_mode():
-    print("Chọn cách chạy:")
-    print("  1. Hội thoại trên máy này (mặc định)")
-    print("  2. Phiên khám trên một máy: cửa sổ Bác sĩ + cửa sổ Bệnh nhân")
-    print("  3. Phiên khám với máy tính bảng qua WiFi (máy này là Bác sĩ)")
+    print("Laptop này là máy của ai?")
+    print("  1. Người Điếc (mặc định)")
+    print("  2. Người nghe: bác sĩ, cán bộ...")
     try:
-        answer = input("Nhập 1, 2 hoặc 3 rồi Enter: ").strip()
+        answer = input("Nhập 1 hoặc 2 rồi Enter: ").strip()
     except EOFError:
         answer = ""
-    return answer if answer in ("1", "2", "3") else "1"
+    return "2" if answer == "2" else "1"
 
 
 def main():
@@ -139,23 +117,26 @@ def main():
         if os.environ.get("DEAFCONNECT_LIVE_SIGNING") != "0":  # chủ dự án duyệt 27-12-2026: luật hai tay, ký nhanh
             args.append("--live-signing")
     local = free_port(LOCAL_PORTS, "127.0.0.1")
-    notes = []
-    if mode == "3":
-        addresses = lan_addresses()
-        if not addresses:
-            raise SystemExit("Máy này chưa nối WiFi/LAN nên máy tính bảng không vào được. Chọn cách 2 hoặc nối mạng.")
-        cert, key = certificate(addresses)
-        port = free_port(LAN_PORTS, "0.0.0.0")
-        args += ["--host", "0.0.0.0", "--port", str(port), "--tls-cert", str(cert), "--tls-key", str(key),
-                 "--local-port", str(local)]
-        pages = ["/doctor/"]
-        notes = ["Máy tính bảng (cùng WiFi) mở: " + " hoặc ".join("https://%s:%d/patient/" % (ip, port) for ip in addresses),
-                 "Trên máy tính bảng: chọn Y tế -> Khám với bác sĩ, hoặc Trình báo công an -> Trình báo với cán bộ.",
-                 "Trình duyệt máy tính bảng báo chứng chỉ chưa tin cậy: chọn Nâng cao -> Tiếp tục.",
-                 "Nếu Windows hỏi tường lửa: cho phép mạng Riêng tư (Private)."]
+    pages, notes = ["/?camera=browser"], []
+    from server.lan import lan_addresses
+    addresses = lan_addresses()
+    cert, key = certificate(addresses)
+    port = free_port(LAN_PORTS, "0.0.0.0")
+    args += ["--host", "0.0.0.0", "--port", str(port), "--tls-cert", str(cert), "--tls-key", str(key),
+             "--local-port", str(local)]
+    if mode == "2":
+        pages = ["/tro-chuyen"]
+        notes = ["Máy của người Điếc (cùng WiFi) mở: "
+                 + (" hoặc ".join("https://%s:%d/" % (ip, port) for ip in addresses) or "(chưa có địa chỉ)"),
+                 "Trên máy đó: chọn Y tế -> Khám với bác sĩ, hoặc Trình báo công an -> Trình báo với cán bộ.",
+                 "Máy đó hiện mã 4 số: nhập mã vào trang vừa mở trên laptop này."]
     else:
-        args += ["--host", "127.0.0.1", "--port", str(local)]
-        pages = ["/doctor/", "/?camera=browser"] if mode == "2" else ["/?camera=browser"]
+        notes = ["Chọn Y tế -> Khám với bác sĩ, hoặc Trình báo công an -> Trình báo với cán bộ.",
+                 "Người nghe (cùng WiFi) quét mã QR trên màn hình bằng điện thoại."]
+    if not addresses:
+        notes.append("Laptop chưa nối WiFi nên máy khác chưa vào được. Nối WiFi rồi mở lại chương trình.")
+    notes += ["Máy kia báo chứng chỉ chưa tin cậy: chọn Nâng cao -> Tiếp tục.",
+              "Nếu Windows hỏi tường lửa: cho phép mạng Riêng tư (Private)."]
     print("Đang mở (MediaPipe và model mất khoảng 10-30 giây)...", flush=True)
     sys.argv = [sys.argv[0]] + args
     threading.Thread(target=wait_ready, args=("http://127.0.0.1:%d" % local, pages, notes), daemon=True).start()

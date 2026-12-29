@@ -145,6 +145,17 @@ window.addEventListener("unhandledrejection", function (e) {
     </div>
   </header>
 
+  <!-- Đầu trang của phiên trò chuyện (chỉ /ky-hieu): về Trang chủ, tên tình huống, tùy chọn. -->
+  <header class="room-head">
+    <button id="room-home" data-ic="house" class="room-button" type="button" aria-label="Trang chủ"></button>
+    <div><h1 id="room-title"></h1><p id="room-peer" class="room-peer">Bác sĩ đang kết nối</p></div>
+    <button id="room-more" data-ic="ellipsis-vertical" class="room-button" type="button" aria-label="Tùy chọn"></button>
+    <div id="room-menu" class="room-menu" hidden>
+      <button id="room-new-code" data-ic="refresh-ccw" type="button">Hiện mã mới</button>
+      <button id="room-end" data-ic="log-out" type="button">Kết thúc</button>
+    </div>
+  </header>
+
   <div class="sign-body">
     <div class="camera">
       <video id="video" autoplay muted playsinline></video>
@@ -162,6 +173,8 @@ window.addEventListener("unhandledrejection", function (e) {
       </button>
       <div id="camera-toast" class="camera-toast" role="alert" hidden></div>
       <!-- Máy tính bảng đặt ngang: phần ảnh không gửi đi (ngoài khung 3:4 dọc ở giữa) được làm mờ. -->
+      <!-- Người nghe đang quay bằng máy của họ (29-12): camera máy này nghỉ. -->
+      <div id="partner-camera" class="partner-camera" hidden><i data-ic="video" aria-hidden="true"></i><b>Bác sĩ đang quay bạn</b><span>Camera máy này tạm nghỉ</span></div>
       <div id="crop-guide" class="crop-guide" aria-hidden="true" hidden><i class="left"></i><i class="right"></i></div>
     </div>
 
@@ -186,13 +199,13 @@ window.addEventListener("unhandledrejection", function (e) {
 
     <!-- Avatar ký câu bác sĩ: cạnh camera ở nửa trên màn dọc (Samsung Galaxy Tab S11, chủ dự án 22-12). -->
     <div id="patient-avatar-box" class="patient-avatar" hidden>
-      <canvas id="patient-avatar" aria-label="Avatar ký câu của bác sĩ"></canvas>
+      <canvas id="patient-avatar" aria-label="Nhân vật 3D ký lời của bác sĩ"></canvas>
       <!-- Avatar đang ký nội dung của ai (DCV-109): bác sĩ/cán bộ, hoặc biểu tượng phát lại khi người ký xem lại câu mình. -->
       <p id="avatar-owner-doctor" data-ic="user" class="avatar-owner" hidden><span>Bác sĩ</span></p>
       <p id="avatar-owner-self" data-ic="rotate-ccw" class="avatar-owner self" role="img" aria-label="Đang xem lại câu bạn vừa ký" hidden></p>
       <p id="avatar-note" class="avatar-note"></p>
     </div>
-    <!-- Phiên khám (trang /patient/ trên máy tính bảng, 22-12-2026): chỉ patient.js mở khối này. -->
+    <!-- Phiên trò chuyện (trang /ky-hieu): chỉ patient.js mở khối này. -->
     <section id="patient-panel" class="patient-panel" aria-live="polite" hidden>
       <p id="patient-foot" class="patient-foot">Bản thử nghiệm · Chưa thẩm định · Không dùng cho cấp cứu</p>
       <p id="doctor-offline" class="doctor-offline" role="status" hidden>Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.</p>
@@ -207,7 +220,7 @@ window.addEventListener("unhandledrejection", function (e) {
         </div>
       </div>
       <div id="sign-review" class="patient-review" hidden>
-        <h2>Câu bạn vừa ký · đã gửi bác sĩ</h2>
+        <h2>Câu bạn vừa ký</h2>
         <p id="sign-review-text" class="patient-review-text"></p>
         <ol id="sign-review-signs" class="doctor-signs"></ol>
         <p id="sign-review-note" class="review-note" role="status" hidden></p>
@@ -220,28 +233,33 @@ window.addEventListener("unhandledrejection", function (e) {
       <div class="patient-actions">
         <button id="open-quick" data-ic="message-square-text" class="android-button quiet-action" type="button">Câu nhanh</button>
         <button id="open-type" data-ic="keyboard" class="android-button quiet-action" type="button">Gõ chữ</button>
-        <button id="open-symptoms" data-ic="stethoscope" class="android-button" type="button">Chọn triệu chứng</button>
-        <button id="open-report" data-ic="package-search" class="android-button" type="button" hidden>Chọn đồ bị mất</button>
+        <button id="open-symptoms" data-ic="stethoscope" class="android-button quiet-action" type="button">Triệu chứng</button>
+        <button id="open-report" data-ic="package-search" class="android-button quiet-action" type="button" hidden>Đồ bị mất</button>
       </div>
       <p id="patient-toast" class="patient-toast" role="status" hidden></p>
     </section>
   </div>
 </div>
 
-<!-- Máy tính bảng bệnh nhân chưa có phiên khám: màn chờ, camera tắt. -->
+<!-- Máy người ký chưa có người nghe (29-12): mã QR cho điện thoại, địa chỉ và mã 4 số cho máy tính. Camera tắt. -->
 <main id="patient-waiting" class="page patient-waiting" hidden>
-  <a id="patient-home" data-ic="house" class="patient-home" href="/?camera=browser">Trang chủ</a>
-  <div class="patient-waiting-box">
-    <div class="home-brand">EAR CONNEX</div>
-    <h1 id="patient-waiting-title">Chờ bác sĩ mở phiên khám</h1>
-    <p id="patient-waiting-hint">Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.</p>
-    <!-- Mã ghép đôi (chủ dự án 22-12): máy tính bảng chỉ vào phiên khi nhập đúng mã đang hiện ở màn bác sĩ. -->
-    <form id="pair-form" class="pair-form" autocomplete="off" hidden>
-      <label for="pair-input">Mã trên màn hình bác sĩ</label>
-      <input id="pair-input" class="pair-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-describedby="patient-waiting-note">
-      <button id="pair-submit" data-ic="log-in" class="android-button" type="submit">Vào phiên khám</button>
-    </form>
-    <p id="patient-waiting-note" class="patient-waiting-note" role="status"></p>
+  <header class="room-head"><button id="invite-home" data-ic="house" class="invite-home" type="button">Trang chủ</button>
+    <div><b>EAR CONNEX</b><p id="invite-area"></p></div></header>
+  <div class="invite">
+    <p id="invite-loading" class="invite-loading" role="status">Đang tạo mã…</p>
+    <section id="invite-box" class="invite-box" hidden>
+      <h2>Đưa mã này cho bác sĩ quét</h2>
+      <div id="invite-qr" class="invite-qr"></div>
+      <p class="invite-wait" role="status"><i aria-hidden="true"></i>Đang chờ bác sĩ…</p>
+      <p id="invite-note" class="patient-waiting-note" role="status" hidden></p>
+      <div id="invite-pc" class="invite-pc"><p>Bác sĩ dùng máy tính? Mở</p><b id="invite-url"></b><p>rồi nhập mã <b id="invite-code" class="invite-code"></b></p></div>
+      <button id="invite-retry" data-ic="refresh-ccw" class="invite-retry" type="button">Hiện mã mới</button>
+    </section>
+    <section id="ended-box" class="invite-box" hidden>
+      <h2>Cuộc trò chuyện đã kết thúc</h2>
+      <div class="ended-actions"><button id="ended-home" data-ic="house" class="android-button quiet-action" type="button">Trang chủ</button>
+        <button id="ended-again" data-ic="messages-square" class="android-button" type="button">Trò chuyện mới</button></div>
+    </section>
   </div>
 </main>
 

@@ -1,11 +1,21 @@
-// Client phiên khám dùng chung: trang bác sĩ (/doctor/) và iPad bệnh nhân (/patient/), 22-12-2026.
+// Phần dùng chung của phiên trò chuyện: máy người ký (/ky-hieu) và máy người nghe (/tro-chuyen), 22 và 29-12-2026.
 // Server giữ phiên trong RAM (server/consult/room.py); trang đọc sự kiện bằng long-poll và gửi lệnh có command_id
 // để gửi lại khi mạng chập chờn không tạo câu thứ hai. Token chỉ nằm trong sessionStorage của tab.
+// Vai trò trong mã: "patient" là người ký, "doctor" là người nghe (bác sĩ, cán bộ, nhân viên...).
 "use strict";
 (function (root) {
   var HEADERS = { "X-Requested-With": "DeafConnect", "Content-Type": "application/json" };
   var REPLAY_MS = 60000;      // câu avatar cũ hơn 60 s thì khi tải lại không tự phát
   var MAX_SEND_TRIES = 20;
+
+  // Mỗi tình huống chỉ khai báo ở đây; hai trang dùng chung một giao diện. Thêm lĩnh vực mới: thêm một mục ở đây,
+  // câu nhanh của người nghe (PHRASES trong http_api.py), AREAS trong room.py và ô ở areas.js.
+  //   title: tên cuộc trò chuyện; me: người nghe; peer: người ký; tool: nút riêng ở máy người ký (id trong index.html)
+  var SITUATIONS = {
+    health: { title: "Khám với bác sĩ", me: "Bác sĩ", peer: "Người bệnh", tool: "open-symptoms" },
+    police: { title: "Trình báo công an", me: "Cán bộ", peer: "Người dân", tool: "open-report" }
+  };
+  function situation(area) { return SITUATIONS[area] || SITUATIONS.health; }
 
   // 128 bit ngẫu nhiên an toàn. client_id của máy tính bảng là chìa khóa vào lại phiên không cần mã ghép đôi,
   // nên không bao giờ dùng Math.random (rà soát bảo mật 23-12). getRandomValues có cả ở trang HTTP.
@@ -89,10 +99,10 @@
         if (data.area && saved.area !== data.area) saved.area = data.area;
         setState("open");
         var info = { reset: !!data.reset || rebuild, open: data.open, peers: data.peers || {}, handled: handled,
-                     pairCode: data.pair_code || null };
+                     pairCode: data.pair_code || null, camera: !!data.camera };
         rebuild = false;
         after = data.seq;
-        // passive (trang trình báo mở từ phiên): không nhớ seq, để /patient/ vẫn xử lý các sự kiện này khi quay lại.
+        // passive (trang trình báo mở từ phiên): không nhớ seq, để /ky-hieu vẫn xử lý các sự kiện này khi quay lại.
         if (data.area) saved.area = data.area;
         if (!opts.passive) saved.seq = data.seq;
         save();
@@ -111,68 +121,57 @@
       clientId: clientId,
       state: function () { return state; },
       hasRoom: function () { return !!saved; },
-      // Lĩnh vực của phiên do máy bác sĩ / cán bộ chọn lúc mở: "health" hoặc "police".
-      area: function () { return saved && saved.area === "police" ? "police" : "health"; },
-      // Trang bác sĩ: mở phiên (takeover=true khi người dùng đồng ý tiếp quản máy khác).
-      open: async function (takeover, area) {
-        var res = await fetchFn("/v1/consult/open", { method: "POST", headers: HEADERS, cache: "no-store",
-          body: JSON.stringify({ client_id: clientId, takeover: !!takeover, area: area || "health" }) });
+      // Lĩnh vực của phiên, do người ký chọn ở Trang chủ lúc mở (khóa của SITUATIONS).
+      area: function () { return saved && SITUATIONS[saved.area] ? saved.area : "health"; },
+      // Máy người ký mở phiên; mất mạng hoặc server đang đủ phiên thì tự thử lại.
+      open: function (area) {
+        gen += 1;
+        var my = gen;
+        return (async function () {
+          var backoff = 200;
+          while (my === gen) {
+            var res = null;
+            try {
+              res = await fetchFn("/v1/consult/open", { method: "POST", headers: HEADERS, cache: "no-store",
+                body: JSON.stringify({ client_id: clientId, area: area || "health" }) });
+            } catch (e) { /* mất mạng: thử lại */ }
+            if (my !== gen) return;
+            if (res && res.ok) {
+              var data = await res.json();
+              if (my !== gen) return;
+              var keep = saved && saved.token === data.patient_token ? saved.seq : 0;
+              saved = { room: data.room, token: data.patient_token, seq: keep, area: data.area }; save();
+              startReading();
+              return;
+            }
+            setState(res && res.status === 503 ? "full" : "offline");
+            await sleep(backoff); backoff = Math.min(backoff * 2, 3000);
+          }
+        })();
+      },
+      // Máy người nghe vào phiên: by = { key } từ mã QR hoặc { code } 4 số. Sai mã thì ném lỗi có .code của server.
+      join: async function (by) {
+        var body = { client_id: clientId };
+        for (var k in by || {}) body[k] = by[k];
+        var res = await fetchFn("/v1/consult/join", { method: "POST", headers: HEADERS, cache: "no-store", body: JSON.stringify(body) });
         if (!res.ok) throw await errorOf(res);
         var data = await res.json();
-        saved = { room: data.room, token: data.doctor_token, seq: 0, area: data.area }; save();
+        var seen = saved && saved.token === data.doctor_token ? saved.seq : 0;
+        saved = { room: data.room, token: data.doctor_token, seq: seen, area: data.area }; save();
         startReading();
         return data;
+      },
+      // Mã QR và mã 4 số cho người nghe (chỉ máy người ký, khi chưa có người nghe).
+      invite: async function () {
+        var res = await call("GET", "/v1/consult/invite");
+        if (!res.ok) throw await errorOf(res);
+        return res.json();
       },
       // Tiếp tục phiên đã lưu sau khi tải lại trang.
       resume: function () {
         if (!saved) return false;
         startReading();
         return true;
-      },
-      // Máy tính bảng bệnh nhân: chờ bác sĩ mở phiên, rồi vào phiên bằng mã ghép đôi hiện ở màn bác sĩ.
-      // Chưa có mã (hoặc mã sai / bị khóa) thì báo trạng thái "code" / "code_wrong" / "code_locked" và dừng,
-      // chờ người dùng nhập mã rồi gọi claim(code). Máy đã vào phiên mà tải lại trang thì vào lại không cần mã.
-      claim: function (code) {
-        code = typeof code === "string" ? code.trim() : "";
-        gen += 1;
-        var my = gen;
-        (async function () {
-          var backoff = 200;
-          while (my === gen) {
-            var res;
-            try {
-              var claimBody = { client_id: clientId };
-              if (code) claimBody.code = code;
-              res = await fetchFn("/v1/consult/patient?wait=20", { method: "POST", headers: HEADERS, cache: "no-store",
-                body: JSON.stringify(claimBody) });
-            } catch (e) {
-              if (my !== gen) return;
-              setState("offline");
-              await sleep(backoff); backoff = Math.min(backoff * 2, 3000);
-              continue;
-            }
-            if (my !== gen) return;
-            if (res.status === 409) { setState("taken"); await sleep(3000); continue; }
-            if (res.status === 403 || res.status === 429) {
-              var why = (await errorOf(res)).code;
-              if (my !== gen) return;
-              if (why === "code_required" || why === "code_wrong" || why === "code_locked") {
-                state = null;   // báo lại cả khi trạng thái trùng (nhập sai hai lần liền)
-                setState(why === "code_required" ? "code" : why);
-                return;
-              }
-            }
-            if (!res.ok) { setState("offline"); await sleep(backoff); backoff = Math.min(backoff * 2, 3000); continue; }
-            backoff = 200;
-            var data = await res.json();
-            if (my !== gen) return;
-            if (!data.room) { setState("waiting"); await sleep(200); continue; }
-            var keep = saved && saved.room === data.room && saved.token === data.patient_token ? saved.seq : 0;
-            saved = { room: data.room, token: data.patient_token, seq: keep, area: data.area }; save();
-            startReading();
-            return;
-          }
-        })();
       },
       // Gửi một lệnh. Lỗi mạng hoặc 5xx: gửi lại với CÙNG command_id. 4xx: dừng và báo lỗi.
       send: async function (kind, payload) {
@@ -200,7 +199,7 @@
         closed();
       },
       release: async function () {
-        var res = await call("POST", "/v1/consult/release-patient", {});
+        var res = await call("POST", "/v1/consult/release-partner", {});
         if (!res.ok) throw await errorOf(res);
       },
       stop: function () { gen += 1; }
@@ -224,15 +223,12 @@
 
   function replayable(event) { return typeof event.age_ms === "number" && event.age_ms <= REPLAY_MS; }
 
-  // Phiên trình báo dùng lại hai trang của phiên khám, chỉ đổi cách gọi. Chỉ áp cho chữ giao diện, không áp cho câu người dùng.
+  // Chữ giao diện viết theo "bác sĩ" / "bệnh nhân"; ở đây đổi thành cách gọi của tình huống. Chỉ áp cho chữ giao diện,
+  // không áp cho câu người dùng.
   function areaText(area, text) {
-    if (area !== "police") return text;
-    return String(text)
-      .replace(/([Bb])ệnh nhân/g, function (m, c) { return (c === "B" ? "N" : "n") + "gười dân"; })
-      .replace(/([Bb])ác sĩ/g, function (m, c) { return (c === "B" ? "C" : "c") + "án bộ"; })
-      .replace(/(Phiên|phiên) khám/g, "$1 trình báo")
-      .replace(/(Câu|câu) khám nhanh/g, "$1 hỏi nhanh")
-      .replace(/người bệnh Điếc/g, "người Điếc");
+    var s = situation(area);
+    function put(word) { return function (m, c) { return c === c.toUpperCase() ? word : word.charAt(0).toLowerCase() + word.slice(1); }; }
+    return String(text).replace(/([Bb])ệnh nhân/g, put(s.peer)).replace(/([Bb])ác sĩ/g, put(s.me));
   }
   // Đổi chữ tĩnh của trang theo lĩnh vực; giữ bản gốc để đổi lại được.
   function areaSwitcher(doc) {
@@ -256,5 +252,5 @@
     };
   }
 
-  root.DcvConsult = { areaText: areaText, areaSwitcher: areaSwitcher, createClient: createClient, messageView: messageView, replayable: replayable, REPLAY_MS: REPLAY_MS };
+  root.DcvConsult = { SITUATIONS: SITUATIONS, situation: situation, areaText: areaText, areaSwitcher: areaSwitcher, createClient: createClient, messageView: messageView, replayable: replayable, REPLAY_MS: REPLAY_MS };
 })(typeof window === "undefined" ? globalThis : window);

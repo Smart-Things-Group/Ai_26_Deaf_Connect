@@ -72,6 +72,11 @@ def _seconds(text, limit):
     return value
 
 
+CONSULT_PAGES = {"ky-hieu": "index.html", "tro-chuyen": "doctor.html"}   # máy người ký, máy người nghe
+OLD_PAGES = {"patient": "/ky-hieu", "doctor": "/tro-chuyen"}
+PHRASES = {"health": lambda: signs.CLINIC, "police": lambda: signs.POLICE}   # câu nhanh của người nghe theo lĩnh vực
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     disable_nagle_algorithm = True
@@ -122,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._recognize_speech()
         if self.server.public_view and self.command == "GET" and len(parts) == 3 and parts[:2] == ["v1", "audio"]:
             return self._audio(parts[2])  # chế độ xem công khai: ai vào được mạng cũng nghe được câu đọc
-        if parts[0] in ("patient", "doctor") or parts[:2] == ["v1", "consult"]:
+        if (len(parts) == 1 and (parts[0] in CONSULT_PAGES or parts[0] in OLD_PAGES)) or parts[:2] == ["v1", "consult"]:
             if not (self.server.extras and self.server.consult is not None):
                 raise ApiError(404, "not_found")
             return self._consult(parts, url)
@@ -360,10 +365,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, "audio/wav", data, cache=False)
 
     def _consult(self, parts, url):
-        """Phiên khám bác sĩ <-> bệnh nhân (22-12-2026). Không ghi log nội dung."""
+        """Phiên trò chuyện người ký <-> người nghe. Không ghi log nội dung.
+
+        Trang: /ky-hieu (máy người ký) và /tro-chuyen (người nghe). Địa chỉ cũ /patient/, /doctor/ chuyển sang địa chỉ mới.
+        """
         if self.command == "GET" and len(parts) == 1:
-            name = {"patient": "index.html", "doctor": "doctor.html"}[parts[0]]
-            path = self.server.web_root / name if self.server.web_root is not None else None
+            if parts[0] in OLD_PAGES:
+                target = OLD_PAGES[parts[0]] + ("?" + url.query if url.query else "")
+                return self._send(302, WEB_TYPES["html"], b"", cache=False, extra={"Location": target})
+            path = self.server.web_root / CONSULT_PAGES[parts[0]] if self.server.web_root is not None else None
             if path is None or not path.is_file():
                 raise ApiError(404, "not_found")
             return self._send(200, WEB_TYPES["html"], path.read_bytes(), cache=False)
@@ -376,25 +386,26 @@ class Handler(BaseHTTPRequestHandler):
         token = given[7:] if given.startswith("Bearer ") else ""
         try:
             if action == ("GET", "phrases"):
+                area = query.get("area", ["health"])[0]
+                if area not in PHRASES:
+                    raise ApiError(400, "invalid_area")
                 return self._json(200, {"phrases": [{k: p[k] for k in ("code", "group", "stage", "say")}
-                                                    for p in (signs.POLICE if query.get("area") == ["police"] else signs.CLINIC)]})
+                                                    for p in PHRASES[area]()]})
             if action == ("POST", "open"):
                 body = self._consult_body()
-                return self._json(201, rooms.open(body.get("client_id"), body.get("takeover") is True,
-                                                  body.get("area", "health")), cache=False)
-            if action == ("POST", "patient"):
-                wait = _seconds(query.get("wait", ["20"])[0], 20)
+                return self._json(201, rooms.open(body.get("client_id"), body.get("area", "health")), cache=False)
+            if action == ("GET", "invite"):
+                return self._json(200, self._invite(rooms.invite(token)), cache=False)
+            if action == ("POST", "join"):
                 body = self._consult_body()
-                code = body.get("code")
-                found = rooms.claim_patient(body.get("client_id"), code=code if isinstance(code, str) else None, wait_s=wait)
-                return self._json(200, found or {"room": None}, cache=False)
+                return self._json(200, rooms.join(body.get("client_id"), body.get("code"), body.get("key")), cache=False)
             if action == ("POST", "end"):
                 self._consult_body()
                 rooms.end(token)
                 return self._json(200, {"status": "closed"}, cache=False)
-            if action == ("POST", "release-patient"):
+            if action == ("POST", "release-partner"):
                 self._consult_body()
-                rooms.release_patient(token)
+                rooms.release_partner(token)
                 return self._json(200, {"status": "released"}, cache=False)
             if action == ("POST", "events"):
                 body = self._consult_body()
@@ -429,8 +440,23 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(exc.status, exc.code) from None
         raise ApiError(404, "not_found")
 
+    def _invite(self, invite):
+        """Địa chỉ và mã QR cho người nghe. Trang người ký mở bằng IP nào thì dùng IP đó (điện thoại cùng WiFi vào được);
+        mở bằng 127.0.0.1 (exe) thì dùng địa chỉ WiFi của máy này. url None: máy chưa nối mạng.
+        Khóa nằm sau dấu # nên không đi vào log hay header."""
+        from ..consult import qr
+        host = self.headers.get("Host", "")
+        if urlsplit("//" + host).hostname in ("127.0.0.1", "localhost", "::1"):
+            base = self.server.lan_url() if self.server.lan_url else None
+        else:
+            base = ("https://" if isinstance(self.connection, ssl.SSLSocket) else "http://") + host
+        out = {"code": invite["code"], "area": invite["area"], "url": base and base + "/tro-chuyen", "qr": None}
+        if base:
+            out["qr"] = qr.rows(out["url"] + "#k=" + invite["key"])
+        return out
+
     def _consult_page(self):
-        """Yêu cầu từ trang /doctor/ hoặc /patient/ của chính server.
+        """Yêu cầu từ trang /tro-chuyen hoặc /ky-hieu của chính server.
 
         Có Origin thì phải cùng nguồn (như camera điện thoại). Trình duyệt không gửi Origin với GET cùng nguồn, nên GET
         không có Origin được nhận khi có header riêng X-Requested-With (trang khác không gửi được header này nếu không
@@ -648,7 +674,7 @@ def _literal_host(host):
 
 def make_server(host, port, hub, find_audio, token, web_root=None, trusted_networks=(), public_view=False,
                 max_previews=MAX_PREVIEWS, nova_synth=None, voice_name="nova", extras=False, offline_voice=None,
-                speech_recognizer=None, consult=None, edition="full", vsl_order=None):
+                speech_recognizer=None, consult=None, edition="full", vsl_order=None, lan_url=None):
     """find_audio(id) trả về (có biết id không, MP3 hoặc None nếu đang tạo).
 
     web_root: thư mục giao diện web, phục vụ ở / và /web/<file>. None thì tắt.
@@ -656,8 +682,9 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     public_view: ai vào được mạng cũng XEM được (giao diện, /web/state, ảnh xem trước, MP3) không cần token.
         Gửi ảnh camera và mở phiên (/v1/sessions...) vẫn bắt buộc token.
     extras: bật avatar ký hiệu (/v1/signs/gloss) và Mô tả triệu chứng (giọng /v1/voice/offline từ offline_voice).
-    consult: ConsultRooms cho phiên khám bác sĩ/bệnh nhân (/patient/, /doctor/, /v1/consult/*); chỉ dùng khi extras.
+    consult: ConsultRooms cho phiên trò chuyện (/ky-hieu, /tro-chuyen, /v1/consult/*); chỉ dùng khi extras.
     vsl_order: VslOrderer (Gemini sắp thứ tự ký hiệu theo NNKH cho câu bác sĩ, /v1/consult/order); None thì tắt.
+    lan_url: hàm trả về "https://<IP WiFi>:<cổng>" cho mã QR khi trang mở bằng 127.0.0.1, hoặc None.
     """
     if not token:
         raise ValueError("token is required")
@@ -669,6 +696,7 @@ def make_server(host, port, hub, find_audio, token, web_root=None, trusted_netwo
     server.public_view = public_view
     server.consult = consult
     server.vsl_order = vsl_order
+    server.lan_url = lan_url
     server.edition = edition  # "demo": giao diện ẩn phần không có trong bản Demo (/web/features.json)
     server.preview_slots = threading.BoundedSemaphore(max_previews)
     server.nova_synth = nova_synth

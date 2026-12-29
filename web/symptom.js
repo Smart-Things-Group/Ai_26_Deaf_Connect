@@ -2,9 +2,9 @@
 // kết thúc phiên thì xoá hết và về lại bước chọn vị trí cho người tiếp theo; về Trang chủ bằng logo. Nội dung chỉ ở trong bộ nhớ của trang; giọng đọc là giọng trên máy chủ, không qua Internet.
 import {body,face,belly,mark} from './symptom_body.js';
 import icons from './symptom_icons.js';
-// Mở từ iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026): về lại /patient/ và gửi được danh sách cho bác sĩ.
+// Mở từ iPad bệnh nhân trong phiên khám (/ky-hieu, 22-12-2026): về lại /ky-hieu và gửi được danh sách cho bác sĩ.
 const PATIENT=(()=>{try{return sessionStorage.getItem('dcv_role')==='patient';}catch{return false;}})();
-const HOME=PATIENT?'/patient/':'/'+location.search+location.hash;
+const HOME=PATIENT?'/ky-hieu':'/'+location.search+location.hash;
 const consult=PATIENT&&window.DcvConsult?window.DcvConsult.createClient({role:'patient',storage:sessionStorage,fetch:(u,o)=>fetch(u,o)}):null;
 const app = document.querySelector('#app');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +13,7 @@ let listPage=0, reading=-1, voiceReady=null, returnFromEnd='home', deleted=null;
 // heard: đã đọc trọn danh sách trên màn cho nhân viên xem, kết thúc không cần hỏi lại. leaving: hộp hỏi mở từ logo (về Trang chủ).
 let heard=false, leaving=false;
 // 23-12: trên máy tính bảng bệnh nhân, nút kết thúc là "Về phiên khám" (không trùng nút Kết thúc phiên của bác sĩ).
-// sentList: danh sách đã gửi bác sĩ; còn đúng danh sách đó thì về /patient/ không cần hỏi.
+// sentList: danh sách đã gửi bác sĩ; còn đúng danh sách đó thì về /ky-hieu không cần hỏi.
 const END_LABEL=PATIENT?'Về phiên khám':'Kết thúc phiên';
 let sentList=null;
 // Set while one answer is being changed from the review screen: {page, draft before the change}.

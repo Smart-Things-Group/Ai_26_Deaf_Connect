@@ -1,5 +1,5 @@
 // Chạy: node jetson/tests/symptom_send.test.js
-// Màn Mô tả triệu chứng mở từ iPad bệnh nhân trong phiên khám (22-12-2026): nút "Gửi cho bác sĩ" và quay về /patient/.
+// Màn Mô tả triệu chứng mở từ iPad bệnh nhân trong phiên khám (22-12-2026): nút "Gửi cho bác sĩ" và quay về /ky-hieu.
 // Chạy symptom.js thật (ES module) với DOM giả tối giản: màn hình là chuỗi HTML trong #app.
 "use strict";
 const fs = require("fs");
@@ -81,28 +81,28 @@ const ROOM = { dcv_role: "patient", dcv_consult_patient: JSON.stringify({ room: 
   assert.deepStrictEqual(page.voice, [sent.body.items[0].text], "đọc to câu vừa gửi");
 
   // 23-12: trong phiên khám, nút kết thúc của bệnh nhân là "Về phiên khám" (không trùng "Kết thúc phiên" của bác sĩ);
-  // đã gửi bác sĩ rồi thì về /patient/ ngay, không ở lại màn chọn vị trí.
+  // đã gửi bác sĩ rồi thì về /ky-hieu ngay, không ở lại màn chọn vị trí.
   assert.ok(page.app.innerHTML.indexOf("Về phiên khám") >= 0, "nút dưới là Về phiên khám");
   assert.ok(page.app.innerHTML.indexOf("Kết thúc phiên") < 0, "không có chữ Kết thúc phiên trên máy bệnh nhân");
   assert.strictEqual(page.end.textContent, "Về phiên khám", "nút đầu trang cũng là Về phiên khám");
   page.click({ action: "finish" });
-  assert.deepStrictEqual(page.replaced, ["/patient/"], "đã gửi thì về phiên khám ngay");
+  assert.deepStrictEqual(page.replaced, ["/ky-hieu"], "đã gửi thì về phiên khám ngay");
   page.replaced.length = 0;
-  // Chưa gửi: hỏi trước khi bỏ danh sách, rồi về /patient/.
+  // Chưa gửi: hỏi trước khi bỏ danh sách, rồi về /ky-hieu.
   const unsent = await open(ROOM);
   await addChestPain(unsent);
   unsent.click({ action: "finish" });
   assert.ok(unsent.app.innerHTML.indexOf("Về phiên khám?") >= 0, unsent.app.innerHTML.slice(0, 200));
   assert.deepStrictEqual(unsent.replaced, [], "chưa rời trang khi đang hỏi");
   unsent.click({ action: "end" });
-  assert.deepStrictEqual(unsent.replaced, ["/patient/"]);
+  assert.deepStrictEqual(unsent.replaced, ["/ky-hieu"]);
 
-  // Về: trang bệnh nhân quay lại /patient/ (vẫn trong phiên); trang thường giữ địa chỉ cũ.
+  // Về: trang bệnh nhân quay lại /ky-hieu (vẫn trong phiên); trang thường giữ địa chỉ cũ.
   const back = await open(ROOM);
   back.click({ region: "chest" });
   back.brand.onclick({ preventDefault() {} });
   back.click({ action: "end" });
-  assert.deepStrictEqual(back.replaced, ["/patient/"]);
+  assert.deepStrictEqual(back.replaced, ["/ky-hieu"]);
   const plain = await open({}, "?camera=phone");   // location là biến toàn cục: mở trang mới cho lần kiểm tra này
   plain.click({ region: "chest" });
   plain.brand.onclick({ preventDefault() {} });

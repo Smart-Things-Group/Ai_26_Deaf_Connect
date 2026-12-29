@@ -2,64 +2,52 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <link rel="icon" href="data:,">
-<title>Bác sĩ · Ear Connex</title>
+<title>Trò chuyện · Ear Connex</title>
+<link rel="stylesheet" href="/web/icons.css">
 <link rel="stylesheet" href="/web/doctor.css">
 </head>
 <body>
-<!-- Trang bác sĩ của phiên khám (22-12-2026): máy tính bác sĩ mở https://<Jetson>:8443/doctor/, máy tính bảng bệnh nhân mở /patient/. -->
-<header class="top">
-  <div class="brand">EAR CONNEX<small>Phiên khám · Bác sĩ <span class="prototype">Bản thử nghiệm · Chưa thẩm định</span></small></div>
-  <div class="session">
-    <p id="patient-status" class="patient-status" role="status" aria-live="polite">Chưa mở phiên</p>
-    <p id="room-started" class="room-started"></p>
-  </div>
-  <p id="pair-code" class="pair-code" hidden>Mã ghép đôi <b id="pair-code-value"></b></p>
-  <div class="top-actions">
-    <button id="sound-toggle" class="sound off" type="button" aria-pressed="false" hidden>Âm thanh: Tắt</button>
-    <button id="release-patient" class="quiet" type="button" hidden>Đổi máy tính bảng</button>
-    <button id="end-room" class="danger" type="button" hidden>Kết thúc phiên</button>
-  </div>
-</header>
-
-<main id="start-screen" class="start">
-  <div class="start-card">
-    <h1>Mở phiên với người Điếc</h1>
-    <ol class="steps">
-      <li><b>Mở phiên</b> trên máy này: khám bệnh hoặc trình báo công an.</li>
-      <li>Trên máy tính bảng, người Điếc chọn <b>Y tế → Khám với bác sĩ</b> hoặc <b>Trình báo công an → Trình báo với cán bộ</b>.</li>
-      <li>Người Điếc nhập <b>mã 4 số</b> hiện ở đầu trang này.</li>
-    </ol>
-    <p class="start-how">Bạn nói bằng Mic hoặc gõ chữ; người Điếc đọc chữ và xem avatar ký. Người Điếc ký hiệu, chọn câu nhanh hoặc chọn hình; máy này hiện chữ và đọc thành tiếng.</p>
-    <div class="start-actions">
-      <button id="open-room" class="primary big" type="button">Mở phiên khám</button>
-      <button id="open-police" class="primary big police" type="button">Mở phiên trình báo</button>
-    </div>
-    <p id="start-note" class="note" role="status"></p>
-  </div>
-</main>
-
-<div id="takeover-dialog" class="dialog-backdrop" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="takeover-title">
-    <h2 id="takeover-title">Phiên đang mở trên máy khác</h2>
-    <p>Một máy bác sĩ khác đang giữ phiên khám. Tiếp quản thì máy kia sẽ không gửi được nữa.</p>
-    <div class="dialog-actions">
-      <button id="takeover-no" type="button">Hủy</button>
-      <button id="takeover-yes" class="primary" type="button">Tiếp quản</button>
-    </div>
-  </div>
-</div>
-
+<!-- Trang người nghe (/tro-chuyen, 29-12-2026): một giao diện cho mọi tình huống, điện thoại và máy tính.
+     Tên cuộc trò chuyện, cách gọi hai bên và câu nhanh lấy theo lĩnh vực (SITUATIONS trong consult.js). -->
 <div id="danger-bar" class="danger-bar" role="alert" hidden>
-  <b id="danger-text"></b><span id="danger-time"></span>
+  <p><b id="danger-text"></b> <span id="danger-time"></span></p>
   <button id="danger-ack" type="button">Đã nhận</button>
 </div>
 
-<main id="room-screen" class="room" hidden>
-  <section class="col timeline-col" aria-label="Diễn biến phiên khám">
-    <div id="report-card" class="report-card" hidden>
-      <h2>Tóm tắt trình báo · người dân đã chọn</h2>
+<main id="start-screen" class="start">
+  <div class="start-card">
+    <p class="brand">EAR CONNEX</p>
+    <h1>Nhập mã trên máy người Điếc</h1>
+    <form id="code-form" class="code-form" autocomplete="off">
+      <label class="code-boxes">
+        <input id="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="Mã 4 số" aria-describedby="start-note">
+        <i></i><i></i><i></i><i></i>
+      </label>
+      <button id="code-submit" class="primary" type="submit">Vào trò chuyện</button>
+    </form>
+    <p id="start-note" class="start-note" role="status"></p>
+    <p class="start-how">Dùng điện thoại thì quét mã QR trên máy người Điếc, không cần nhập mã.</p>
+    <p class="prototype">Bản thử nghiệm · Chưa thẩm định · Không dùng cho cấp cứu</p>
+  </div>
+</main>
+
+<div id="room-screen" class="room" hidden>
+  <header class="top">
+    <div class="titles">
+      <h1 id="room-title"></h1>
+      <p id="patient-status" class="patient-status" role="status" aria-live="polite"></p>
+    </div>
+    <button id="open-camera-top" data-ic="video" class="tool wide-only" type="button">Camera</button>
+    <button id="sound-toggle" data-ic="volume-x" class="tool" type="button" aria-pressed="false"><span>Âm thanh: Tắt</span></button>
+    <button id="more" data-ic="ellipsis-vertical" class="tool narrow-only" type="button" aria-label="Tùy chọn" aria-expanded="false"></button>
+    <button id="end-room" data-ic="log-out" class="tool danger" type="button">Kết thúc</button>
+  </header>
+
+  <section class="talk" aria-label="Cuộc trò chuyện">
+    <details id="report-card" class="report-card" hidden>
+      <summary data-ic="list"><span><b>Tóm tắt trình báo</b><small id="report-brief"></small></span></summary>
       <div class="report-fields">
         <p><small>Sự việc</small><b id="report-event"></b></p>
         <p><small>Đồ bị mất</small><b id="report-items"></b></p>
@@ -70,40 +58,63 @@
       </div>
       <p id="report-text" class="report-text"></p>
       <div class="report-actions">
-        <button id="report-speak" type="button">Đọc thành tiếng</button>
+        <button id="report-speak" data-ic="volume-2" type="button">Đọc thành tiếng</button>
         <button id="report-print" type="button">In bản tóm tắt</button>
       </div>
+    </details>
+    <div id="scroll" class="scroll">
+      <p id="timeline-empty" class="timeline-empty">Chưa có tin nhắn. Hãy nhập câu, nói bằng Mic hoặc chọn câu nhanh để bắt đầu.</p>
+      <ol id="timeline" class="timeline" aria-live="polite"></ol>
     </div>
-    <h2>Diễn biến</h2>
-    <p id="timeline-empty" class="timeline-empty">Chưa có nội dung. Câu bạn gửi, câu bệnh nhân ký, câu nhanh và triệu chứng bệnh nhân chọn sẽ hiện ở đây theo thứ tự thời gian.</p>
-    <ol id="timeline" class="timeline" aria-live="polite"></ol>
+
+    <!-- Camera của máy này quay người đang ký; câu nhận được hiện ở đây, ở cuộc trò chuyện và ở máy người ký. -->
+    <div id="camera-view" class="camera-view" hidden>
+      <video id="cam-video" autoplay muted playsinline></video>
+      <canvas id="cam-canvas" width="480" height="640" hidden></canvas>
+      <p class="cam-state" id="cam-state" role="status"></p>
+      <button id="cam-close" data-ic="x" class="round cam-close" type="button" aria-label="Đóng camera"></button>
+      <div class="cam-bottom">
+        <div id="cam-caption" class="cam-caption" aria-live="polite" hidden>
+          <small id="cam-who"></small><p id="cam-text"></p><em id="cam-status"></em>
+        </div>
+        <div id="cam-draft" class="cam-draft" hidden><p id="cam-draft-text"></p><button id="cam-send" class="primary" type="button">Gửi</button></div>
+        <div class="cam-bar">
+          <button id="cam-flip" data-ic="refresh-ccw" class="round" type="button" aria-label="Đổi camera trước hoặc sau"></button>
+          <button id="cam-mic" data-ic="mic" class="round" type="button" aria-label="Nói bằng Mic" aria-pressed="false"></button>
+          <button id="cam-phrases" data-ic="message-square-text" class="round" type="button" aria-label="Câu nhanh"></button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <div class="side">
-  <section class="col composer-col" aria-label="Nói với bệnh nhân">
-    <h2>Nói với bệnh nhân</h2>
-    <textarea id="message-text" maxlength="500" placeholder="Nhập câu, chọn câu khám nhanh, hoặc bấm Mic…"></textarea>
-    <p class="count"><span class="shortcut">Ctrl + Enter: Gửi</span><span id="message-count">0 / 500</span></p>
-    <div id="preview" class="preview"></div>
-    <p id="hint" class="hint" hidden></p>
-    <div class="actions">
-      <button id="mic" class="mic" type="button">Mic</button>
-      <button id="send-text" type="button">Chỉ gửi chữ</button>
-      <button id="send-sign" class="primary" type="button">Gửi</button>
+  <section class="composer" aria-label="Soạn câu">
+    <h2>Soạn câu</h2>
+    <div class="info">
+      <div id="preview" class="preview"></div>
+      <p id="hint" class="hint" hidden></p>
+      <p id="composer-status" class="note" role="status"></p>
     </div>
-    <p id="composer-status" class="note" role="status"></p>
+    <button id="open-phrases" data-ic="message-square-text" class="icon narrow-only" type="button" aria-label="Câu nhanh"></button>
+    <button id="open-camera" data-ic="video" class="icon narrow-only" type="button" aria-label="Mở camera quay người ký"></button>
+    <textarea id="message-text" rows="1" maxlength="500" placeholder="Nhập tin nhắn" aria-label="Nhập tin nhắn"></textarea>
+    <button id="mic" data-ic="mic" class="mic" type="button" aria-pressed="false" aria-label="Mic"><span>Mic</span></button>
+    <button id="send-text" class="send-text" type="button">Chỉ gửi chữ</button>
+    <button id="send-sign" data-ic="send" class="primary send" type="button" aria-label="Gửi"><span>Gửi</span></button>
   </section>
 
-  <section class="col phrases-col" aria-label="Câu khám nhanh">
-    <h2>Câu khám nhanh</h2>
-    <input id="phrase-filter" type="search" placeholder="Tìm câu, gõ không dấu cũng được…" aria-label="Tìm câu khám nhanh">
-    <div id="phrase-stages" class="stage-tabs" role="group" aria-label="Nhóm câu theo giai đoạn khám"></div>
+  <section id="phrases-panel" class="phrases-col" aria-label="Câu nhanh">
+    <div class="phrases-head"><h2>Câu nhanh</h2><small id="phrase-count"></small>
+      <button id="close-phrases" data-ic="x" class="icon narrow-only" type="button" aria-label="Đóng câu nhanh"></button></div>
+    <div class="search" data-ic="search"><input id="phrase-filter" type="text" inputmode="search" enterkeyhint="search" placeholder="Tìm câu nhanh" aria-label="Tìm câu nhanh" autocomplete="off">
+      <button id="phrase-clear" data-ic="x" class="icon" type="button" aria-label="Xóa ô tìm" hidden></button></div>
+    <div id="phrase-stages" class="stage-tabs" role="group" aria-label="Nhóm câu"></div>
     <div id="phrases" class="phrases"></div>
   </section>
-  </div>
-</main>
+  <div id="sheet-shade" class="sheet-shade" hidden></div>
+</div>
 <script src="/web/consult.js"></script>
 <script src="/web/mic.js"></script>
+<script src="/web/partner_camera.js"></script>
 <script src="/web/doctor.js"></script>
 </body>
 </html>

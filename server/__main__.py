@@ -10,6 +10,7 @@ import threading
 import time
 
 from .api.http_api import make_server
+from .lan import lan_addresses
 from .config import DATA_ROOT, ENV_PATH, MODELS_PATH, ROOT, load_or_create
 from . import trace
 from .language.composer import MISSING_NOTICE, k12_composer
@@ -103,7 +104,7 @@ def main():
     parser.add_argument("--edition", default=config.get("edition", "full"), choices=("full", "demo"),
                         help="demo: limited edition (5-word model, this computer only, no Gemini/online voice/consult)")
     parser.add_argument("--local-port", type=int,
-                        help="also serve plain HTTP on 127.0.0.1:PORT (same sessions), e.g. the doctor page on this computer "
+                        help="also serve plain HTTP on 127.0.0.1:PORT (same sessions), e.g. the page opened on this computer "
                              "while tablets use HTTPS")
     parser.add_argument("--tls-cert", help="trusted TLS certificate PEM with the server IP in SAN")
     parser.add_argument("--tls-key", help="private key PEM for --tls-cert")
@@ -206,7 +207,7 @@ def main():
             recognizer = OfflineRecognizer(MODELS_PATH / STT_MODEL, worker=speech)
     if args.extras:
         from .consult.room import ConsultRooms
-        consult = ConsultRooms()  # phiên khám bác sĩ (/doctor/) <-> iPad bệnh nhân (/patient/), chỉ trong RAM
+        consult = ConsultRooms()  # người ký (/ky-hieu) <-> người nghe (/tro-chuyen), chỉ trong RAM
 
         def sweep_consult():
             while True:
@@ -222,12 +223,16 @@ def main():
         vsl_order = VslOrderer(*(order_settings or (None, None)), examples)
         log.info("NNKH word order for doctor messages: grammar rules%s",
                  " + Gemini, %d example sentences" % len(examples) if order_settings and examples else " only")
+    def lan_url():   # tính lúc hỏi: WiFi có thể đổi khi đang chạy
+        found = lan_addresses() if args.tls_cert and args.host == "0.0.0.0" else []
+        return "https://%s:%d" % (found[0], args.port) if found else None
+
     server = make_server(args.host, args.port, hub, audio.lookup, config["token"], web_root=ROOT / "web",
                          trusted_networks=args.trust_web_network, public_view=args.public_view,
                          nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                          voice_name="nova" if nova_voice else "edge",
                          extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                         consult=consult, edition=args.edition, vsl_order=vsl_order)
+                         consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url)
     log.info("Voice endpoint /v1/voice/say: %s", "NOVA" if nova_voice else "off (--no-tts)" if args.no_tts
              else "Edge (vi-VN-HoaiMyNeural); NOVA key/approval missing")
     if args.tls_cert:
@@ -242,7 +247,7 @@ def main():
                             nova_synth=nova_voice or (None if args.no_tts else edge_synthesize_retry),
                             voice_name="nova" if nova_voice else "edge",
                             extras=args.extras, offline_voice=offline_voice, speech_recognizer=recognizer,
-                            consult=consult, edition=args.edition, vsl_order=vsl_order)
+                            consult=consult, edition=args.edition, vsl_order=vsl_order, lan_url=lan_url)
         threading.Thread(target=local.serve_forever, name="local-http", daemon=True).start()
         log.info("Also serving http://127.0.0.1:%d (this computer only)", args.local_port)
     if not args.multi_session:

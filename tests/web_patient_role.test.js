@@ -1,5 +1,5 @@
 // Chạy: node jetson/tests/web_patient_role.test.js
-// Trang /patient/ (iPad bệnh nhân, 22-12-2026): app.js chạy vai trò "patient" — bắt buộc camera của chính iPad,
+// Trang /ky-hieu (máy người ký, 22 và 29-12-2026): app.js chạy vai trò "patient" — bắt buộc camera của chính iPad,
 // không ghi localStorage, có móc window.DeafConnectSign để patient.js nhận câu ký và tạm dừng camera khi avatar ký.
 "use strict";
 const fs = require("fs");
@@ -39,7 +39,7 @@ function makeElement(id) {
 }
 
 function run(opts) {
-  const consult = { claims: (opts.claims || []).slice(), claimBodies: [], views: [], posts: [], seq: 0, played: [], players: [], voice: [], voiceBodies: [], audioPlayed: 0, ctxStarted: 0 };
+  const consult = { opens: (opts.opens || []).slice(), openBodies: [], pairCode: opts.pairCode || null, ended: 0, released: 0, views: [], posts: [], seq: 0, played: [], players: [], voice: [], voiceBodies: [], audioPlayed: 0, ctxStarted: 0 };
   const elements = {};
   const get = (id) => (elements[id] = elements[id] || makeElement(id));
   const storage = Object.assign({}, opts.saved || {});
@@ -79,7 +79,7 @@ function run(opts) {
       consult.audioPlayed++; setImmediate(() => this.onended && this.onended()); return Promise.resolve(); }; }, HTMLVideoElement,
     URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
     window, document, console, URLSearchParams, JSON, Math, Date, Promise, Set, Array, Object, String, Number,
-    location: { pathname: opts.pathname, search: opts.search || "", hash: "", hostname: "192.168.50.1", replace: (u) => { consult.replaced = u; } },
+    location: { pathname: opts.pathname, href: "", search: opts.search || "", hash: "", hostname: "192.168.50.1", replace: (u) => { consult.replaced = u; } },
     navigator: { mediaDevices: { getUserMedia: async () => fakeStream, enumerateDevices: async () => [] } },
     performance: { now: () => Date.now() },
     localStorage: { getItem: (k) => storage[k] || null, setItem: (k, v) => { writes.push(k); storage[k] = String(v); }, removeItem() {} },
@@ -95,11 +95,14 @@ function run(opts) {
       if (String(url).indexOf("/v1/consult/") === 0) {
         await new Promise((r) => setTimeout(r, 5));   // như mạng thật: nhường lượt
         const ok = (v) => ({ ok: true, status: 200, json: async () => v });
-        if (String(url).indexOf("/v1/consult/patient") === 0) {
-          consult.claimBodies.push(JSON.parse(o.body));
-          const c = consult.claims.shift() || { room: "r1", patient_token: "P", seq: 0 };
+        if (String(url) === "/v1/consult/open") {
+          consult.openBodies.push(JSON.parse(o.body));
+          const c = consult.opens.shift() || { room: "r1", patient_token: "P", seq: 0, area: JSON.parse(o.body).area };
           return c.status ? { ok: false, status: c.status, json: async () => ({ error: c.error }) } : ok(c);
         }
+        if (String(url) === "/v1/consult/invite") return ok({ code: consult.pairCode, area: "health", url: opts.offline ? null : "https://192.168.1.2:8443/tro-chuyen", qr: opts.offline ? null : ["101", "010", "101"] });
+        if (String(url) === "/v1/consult/release-partner") { consult.released++; consult.pairCode = "5555"; return ok({}); }
+        if (String(url) === "/v1/consult/end") { consult.ended++; return ok({}); }
         if (method === "POST" && String(url) === "/v1/consult/events") {
           consult.posts.push(JSON.parse(o.body));
           return ok({ seq: 100 + consult.posts.length });
@@ -108,7 +111,7 @@ function run(opts) {
           const v = consult.views.shift();
           if (v && v.status) return { ok: false, status: v.status, json: async () => ({ error: v.error }) };
           await new Promise((r) => setTimeout(r, 15));
-          return ok(v || { room: "r1", seq: consult.seq, reset: false, open: true, events: [], peers: { doctor: true, patient: true } });
+          return ok(v || { room: "r1", seq: consult.seq, reset: false, open: true, events: [], peers: { doctor: true, patient: true }, pair_code: consult.pairCode });
         }
       }
       return { ok: true, status: 200, json: async () => ({}) };
@@ -129,11 +132,13 @@ function run(opts) {
     vm.runInContext(fs.readFileSync(path.join(WEB, "consult.js"), "utf8"), ctx);
     vm.runInContext(fs.readFileSync(path.join(WEB, "patient.js"), "utf8"), ctx);
   }
-  return { get, body, writes, calls, push: (s) => states.push(s), window, document, consult, session: ctx.sessionStorage };
+  return { get, body, writes, calls, push: (s) => states.push(s), window, document, consult, session: ctx.sessionStorage, location: ctx.location };
 }
 
 // Ảnh được chụp theo thời gian thật (trần ~30 ảnh/s), nên chờ theo mili giây chứ không theo lượt.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Chờ tới khi vào màn ký (máy đang bận thì lâu hơn), tối đa 3 s.
+const joined = async (app) => { for (let i = 0; i < 300 && app.get("patient-panel").hidden !== false; i++) await wait(10); await wait(100); };
 const state = (events, extra) => Object.assign({ phase: "in_motion", hands_visible: true, phrases: [], events }, extra || {});
 const count = (calls, what) => calls.filter((c) => c === what).length;
 const FRAMES = "POST /v1/sessions/p1/frames", EVENTS = "GET /v1/sessions/p1/events";
@@ -142,7 +147,7 @@ const OLD = JSON.stringify({ activeId: "a", draft: "nháp", autoSpeak: false, pe
   sessions: [{ id: "a", createdAt: 1, lifecycle: "active", turns: [{ id: "t", text: "Câu cũ", source: "manual", role: "me", at: 1 }] }] });
 
 async function patientRoleForcesPhoneCameraAndNeverTouchesStorage() {
-  const app = run({ pathname: "/patient/", saved: { [KEY]: OLD } });
+  const app = run({ pathname: "/ky-hieu", saved: { [KEY]: OLD } });
   assert.ok(app.body.classList.contains("role-patient"), "phải có class role-patient");
   assert.strictEqual(app.get("toggle").hidden, true, "nút Về hội thoại phải ẩn");
   assert.deepStrictEqual(app.writes, [], "trang bệnh nhân không được ghi localStorage");
@@ -178,7 +183,7 @@ async function onSentenceFiresOncePerSentenceEvenIfPolledTwice() {
 }
 
 async function pauseWaitsForReceivingPhraseThenPollsWithoutFrames() {
-  const app = run({ pathname: "/patient/" });
+  const app = run({ pathname: "/ky-hieu" });
   const sign = app.window.DeafConnectSign;
   const acts = [];
   sign.onActivity((a) => acts.push(a));
@@ -221,41 +226,93 @@ const gloss = (codes, extra) => Object.assign({ signs: codes.map((c) => ({ code:
 const msg = (seq, text, g, age) => ({ seq, kind: "message", from: "doctor", age_ms: age === undefined ? 50 : age, text, mode: "sign", gloss: g });
 const kinds = (posts, kind) => posts.filter((p) => p.kind === kind);
 
-async function waitingScreenUntilRoomOpens() {
-  const app = run({ pathname: "/patient/", patient: true, claims: [{ room: null }, { room: null }] });
-  await wait(5);
-  assert.strictEqual(app.get("patient-waiting").hidden, false, "chưa có phiên: màn chờ");
-  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") < 0, "chưa có phiên thì chưa bật camera");
-  await wait(500);
-  assert.strictEqual(app.get("patient-waiting").hidden, true, "có phiên: rời màn chờ");
+async function qrScreenUntilListenerJoins() {
+  const app = run({ pathname: "/ky-hieu", search: "?area=police", patient: true, pairCode: "4821" });
+  await wait(200);
+  assert.deepStrictEqual(app.consult.openBodies.map((b) => b.area), ["police"], "người ký mở phiên đúng lĩnh vực đã chọn");
+  assert.strictEqual(app.get("invite-box").hidden, false, "chưa có người nghe: hiện mã QR");
+  assert.strictEqual(app.get("invite-code").textContent, "4821");
+  assert.strictEqual(app.get("invite-url").textContent, "https://192.168.1.2:8443/tro-chuyen");
+  assert.strictEqual(app.get("invite-qr").hidden, false);
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") < 0, "chưa có người nghe thì chưa bật camera");
+  assert.strictEqual(app.calls.filter((c) => c === "GET /v1/consult/invite").length, 1, "mã không đổi thì không tải lại");
+  app.get("invite-retry").dispatch("click");
+  await wait(150);
+  assert.strictEqual(app.get("invite-code").textContent, "5555", "Hiện mã mới");
+  app.consult.pairCode = null;   // có người quét mã
+  await wait(300);
+  assert.strictEqual(app.get("patient-waiting").hidden, true, "tự chuyển sang màn ký");
   assert.strictEqual(app.get("patient-panel").hidden, false);
-  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") >= 0, "có phiên: bật camera iPad");
+  assert.strictEqual(app.get("room-title").textContent, "Trình báo công an");
+  assert.deepStrictEqual([app.get("open-report").hidden, app.get("open-symptoms").hidden], [false, true]);
+  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") >= 0, "bật camera");
+  app.get("room-new-code").dispatch("click");   // đổi người nghe
+  await wait(300);
+  assert.strictEqual(app.consult.released, 2);
+  assert.strictEqual(app.get("invite-box").hidden, false, "quay lại màn mã QR");
+  assert.strictEqual(app.get("patient-waiting").hidden, false);
   app.window.DeafConnectSign.stop();
 }
 
-async function pairingCodeScreenThenJoin() {
-  const app = run({ pathname: "/patient/", patient: true, claims: [{ status: 403, error: "code_required" }, { status: 403, error: "code_wrong" }] });
+async function noWifiShowsHowToFixAndHomeEndsRoom() {
+  const app = run({ pathname: "/ky-hieu", patient: true, pairCode: "4821", offline: true });
+  await wait(200);
+  assert.strictEqual(app.get("invite-qr").hidden, true);
+  assert.ok(app.get("invite-note").textContent.indexOf("chưa nối WiFi") >= 0, app.get("invite-note").textContent);
+  app.get("invite-home").dispatch("click");
+  await wait(150);
+  assert.strictEqual(app.consult.ended, 1);
+  assert.strictEqual(app.location.href, "/?camera=browser");
+  assert.strictEqual(app.consult.openBodies.length, 1, "về Trang chủ thì không mở phiên mới");
+}
+
+async function openRetriesWhenServerFull() {
+  const app = run({ pathname: "/ky-hieu", patient: true, opens: [{ status: 503, error: "rooms_full" }, { status: 503, error: "rooms_full" }], pairCode: "4821" });
   await wait(300);
-  assert.strictEqual(app.get("patient-waiting").hidden, false);
-  assert.strictEqual(app.get("pair-form").hidden, false, "có phiên: hiện ô nhập mã");
-  assert.ok(app.calls.indexOf("POST /v1/phone-sessions") < 0, "chưa ghép đôi thì chưa bật camera");
-  app.get("pair-input").value = "1111";
-  app.get("pair-form").dispatch("submit");
-  await wait(300);
-  assert.ok(app.get("patient-waiting-note").textContent.indexOf("chưa đúng") >= 0, "mã sai: báo");
-  assert.strictEqual(app.get("pair-form").hidden, false);
-  app.get("pair-input").value = "4821";
-  app.get("pair-form").dispatch("submit");
-  await wait(400);
-  assert.deepStrictEqual(app.consult.claimBodies.map((b) => b.code || null), [null, "1111", "4821"]);
-  assert.strictEqual(app.get("patient-waiting").hidden, true, "mã đúng: vào phiên");
-  assert.strictEqual(app.get("pair-form").hidden, true);
-  assert.strictEqual(app.get("pair-input").value, "", "xóa mã sau khi dùng");
+  assert.strictEqual(app.consult.openBodies.length, 3);
+  assert.strictEqual(app.get("invite-box").hidden, false);
+}
+
+// 29-12 (chủ dự án): câu nhận từ camera của người nghe cũng phải phát tiếng trên máy người ký, có Đúng / Xem lại / Bỏ.
+async function partnerCameraSentenceIsSpokenHereAndConfirmed() {
+  const app = run({ pathname: "/ky-hieu", patient: true });
+  await wait(100);
+  const sign = Object.assign(signed(7, ["K01", "K10"]), { via: "partner" });
+  app.consult.views.push(roomView(6, [], { camera: true }));
+  app.consult.views.push(roomView(7, [sign], { camera: true }));
+  app.consult.views.push(roomView(7, [sign], { camera: true, reset: true }));
+  for (let i = 0; i < 40; i++) app.consult.views.push(roomView(7, [], { camera: true }));
+  await wait(250);
+  assert.strictEqual(app.get("partner-camera").hidden, false, "báo người nghe đang quay");
+  assert.ok(app.window.DeafConnectSign.paused(), "camera máy này nghỉ");
+  assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng."], "đọc bằng giọng nội bộ, đúng một lần");
+  assert.strictEqual(app.consult.audioPlayed, 1);
+  assert.strictEqual(app.get("sign-review").hidden, false);
+  assert.strictEqual(app.get("sign-replay").disabled, false);
+  app.get("sign-confirm").dispatch("click");
+  await wait(60);
+  assert.deepStrictEqual(kinds(app.consult.posts, "sign_status").map((p) => [p.sign, p.value]), [[7, "confirmed"]]);
+  app.consult.views.length = 0;
+  app.consult.views.push(roomView(7, [], { camera: true, peers: { doctor: false, patient: true } }));
+  await wait(20);
+  for (let i = 0; i < 20 && app.window.DeafConnectSign.paused(); i++) await wait(10);
+  assert.strictEqual(app.window.DeafConnectSign.paused(), false, "máy người nghe mất kết nối hoặc tắt camera: camera máy này chạy lại");
+  app.window.DeafConnectSign.stop();
+}
+
+async function reloadDoesNotSpeakOldPartnerSentence() {
+  const app = run({ pathname: "/ky-hieu", patient: true, session: { dcv_consult_patient: JSON.stringify({ room: "r1", token: "P", seq: 7, area: "police" }) } });
+  app.consult.views.push(roomView(7, [Object.assign(signed(7, ["K01"]), { via: "partner" })]));
+  await wait(200);
+  assert.strictEqual(app.consult.openBodies.length, 0, "tải lại: vào tiếp phiên đang mở");
+  assert.strictEqual(app.get("room-title").textContent, "Trình báo công an");
+  assert.deepStrictEqual(app.consult.voice, []);
+  assert.strictEqual(app.get("sign-review").hidden, false, "vẫn chờ xác nhận");
   app.window.DeafConnectSign.stop();
 }
 
 async function signMessagePausesCameraReportsProgressResumesAtEnd() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(5, [msg(5, "Bạn đau bụng ở đâu?", gloss(["K10"], { total: 4, covered: 1, missing: ["bạn", "ở", "đâu"] }))]));
   await wait(500);
   assert.strictEqual(app.get("doctor-text").textContent, "Bạn đau bụng ở đâu?");
@@ -279,7 +336,7 @@ async function signMessagePausesCameraReportsProgressResumesAtEnd() {
 }
 
 async function blockedMessageShowsTextOnlyAndNeverPauses() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(3, [msg(3, "Không nguy hiểm", gloss([], { blocked: "Câu có phủ định", total: 2, covered: 1, missing: ["không"] }))]));
   await wait(500);
   assert.strictEqual(app.get("doctor-text").textContent, "Không nguy hiểm");
@@ -291,7 +348,7 @@ async function blockedMessageShowsTextOnlyAndNeverPauses() {
 }
 
 async function sentenceForwardedOnceAsSignAndConfirmSendsStatus() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Tôi", "Đau bụng"], age_ms: 5 };
   app.push(state([{ cursor: 1, event_id: "p1:1", phrase: 1, kind: "word", text: "Đau bụng", age_ms: 5 }]));
   app.push(state([sentence]));
@@ -310,21 +367,24 @@ async function sentenceForwardedOnceAsSignAndConfirmSendsStatus() {
 }
 
 async function roomClosedStopsCameraAndClearsScreen() {
-  // Sau khi bác sĩ kết thúc, server không còn phiên: iPad chờ phiên mới.
-  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
-  const app = run({ pathname: "/patient/", patient: true, claims });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(2, [msg(2, "Chờ một chút", gloss(["K01"]))]));
   app.consult.views.push(roomView(3, [{ seq: 3, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
   await wait(500);
   assert.ok(app.calls.indexOf("DELETE /v1/sessions/p1") >= 0, "kết thúc phiên: tắt camera, đóng phiên nhận diện");
-  assert.strictEqual(app.get("patient-waiting").hidden, false, "về màn chờ");
+  assert.strictEqual(app.get("patient-waiting").hidden, false);
+  assert.strictEqual(app.get("ended-box").hidden, false, "báo đã kết thúc");
+  assert.strictEqual(app.consult.openBodies.length, 1, "không tự mở phiên mới");
   assert.strictEqual(app.get("doctor-text").textContent, "Chờ bác sĩ…");
-  assert.strictEqual(app.session.getItem("dcv_consult_patient") === null || JSON.parse(app.session.getItem("dcv_consult_patient")).token === "P", true);
+  assert.strictEqual(app.session.getItem("dcv_consult_patient"), null);
+  app.get("ended-again").dispatch("click");
+  await wait(80);
+  assert.strictEqual(app.consult.openBodies.length, 2, "Trò chuyện mới");
   app.window.DeafConnectSign.stop();
 }
 
 async function oldMessageAfterReloadIsNotAutoPlayed() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(4, [msg(4, "Uống thuốc", gloss(["K02"]), 70000)]));
   await wait(500);
   assert.strictEqual(app.get("doctor-text").textContent, "Uống thuốc");
@@ -339,7 +399,7 @@ async function oldMessageAfterReloadIsNotAutoPlayed() {
 
 // 23-12: tải lại trang (ví dụ quay về từ màn triệu chứng) vẫn đánh dấu phản hồi bệnh nhân đã chọn cho câu bác sĩ.
 async function chosenAckSurvivesReload() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(5, [msg(4, "Uống thuốc", gloss(["K02"]), 70000),
     { seq: 5, kind: "ack", from: "patient", message: 4, value: "understood", age_ms: 60000 }]));
   await wait(500);
@@ -350,18 +410,18 @@ async function chosenAckSurvivesReload() {
   app.window.DeafConnectSign.stop();
 }
 
-// 29-12 (chủ dự án): mở thẳng /patient/ thì vào Trang chủ theo lĩnh vực; đi từ Trang chủ sang thì ở lại chờ mã.
+// 29-12 (chủ dự án): mở thẳng /ky-hieu thì vào Trang chủ theo lĩnh vực; đi từ Trang chủ sang thì ở lại màn mã QR.
 {
-  const direct = run({ pathname: "/patient/", patient: true, direct: true });
+  const direct = run({ pathname: "/ky-hieu", patient: true, direct: true });
   assert.strictEqual(direct.consult.replaced, "/?camera=browser", "mở thẳng: về Trang chủ");
-  assert.strictEqual(run({ pathname: "/patient/", patient: true }).consult.replaced, undefined, "từ Trang chủ sang: ở lại");
+  assert.strictEqual(run({ pathname: "/ky-hieu", patient: true }).consult.replaced, undefined, "từ Trang chủ sang: ở lại");
 }
 
-// 23-12: màn bệnh nhân không hiện thông số FPS (chỉ khi đo: /patient/?fps=1); trang chủ giữ như cũ.
+// 23-12: màn bệnh nhân không hiện thông số FPS (chỉ khi đo: /ky-hieu?fps=1); trang chủ giữ như cũ.
 // Chân trang bệnh nhân: một dòng "Bản thử nghiệm · Chưa thẩm định", không hiện dòng lỗi kết nối trùng với nhãn trên camera.
 async function patientHidesFpsAndShowsOneFootLine() {
-  assert.strictEqual(run({ pathname: "/patient/" }).get("fps").hidden, true, "bệnh nhân: ẩn FPS");
-  assert.strictEqual(run({ pathname: "/patient/", search: "?fps=1" }).get("fps").hidden, false, "?fps=1: hiện FPS để đo");
+  assert.strictEqual(run({ pathname: "/ky-hieu" }).get("fps").hidden, true, "bệnh nhân: ẩn FPS");
+  assert.strictEqual(run({ pathname: "/ky-hieu", search: "?fps=1" }).get("fps").hidden, false, "?fps=1: hiện FPS để đo");
   assert.strictEqual(run({ pathname: "/" }).get("fps").hidden, false, "trang chủ: giữ FPS");
   const html = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
   const foot = (html.match(/<p id="patient-foot"[^>]*>([^<]*)<\/p>/) || [])[1] || "";
@@ -373,8 +433,9 @@ async function patientHidesFpsAndShowsOneFootLine() {
 // 23-12 (yêu cầu chủ dự án): bệnh nhân không cần ký vẫn nói được với bác sĩ bằng Câu nhanh; chọn câu là gửi ngay,
 // bảng đóng lại và báo "Đã gửi cho bác sĩ". Máy bác sĩ đọc câu thành tiếng (doctor_page.test.js).
 async function quickPhraseSendsToDoctor() {
-  const app = run({ pathname: "/patient/", patient: true });
-  await wait(150);
+  const app = run({ pathname: "/ky-hieu", patient: true });
+  app.get("patient-panel").hidden = true;
+  await joined(app);
   assert.strictEqual(app.get("quick-sheet").hidden, true);
   app.get("open-quick").dispatch("click");
   assert.strictEqual(app.get("quick-sheet").hidden, false, "mở bảng câu nhanh");
@@ -408,7 +469,7 @@ async function patientCameraErrorDoesNotMentionCode() {
 // 28-12 (chủ dự án): câu ký xong tự phát cho người đối diện nghe, không có nút "Chạm để nghe". Trình duyệt chặn tự phát
 // (trang tự tải lại) và máy không có giọng Việt: câu được giữ lại và tự phát ở lần chạm kế tiếp bất kỳ trên màn hình.
 async function blockedAutoplayPlaysAtNextTouchWithoutButton() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.blockPlay = true;
   const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Đau bụng"], age_ms: 5 };
   app.push(state([sentence]));
@@ -425,7 +486,7 @@ async function blockedAutoplayPlaysAtNextTouchWithoutButton() {
   app.window.DeafConnectSign.stop();
 }
 async function tabletSpeaksWhatPatientSends() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   const sentence = { cursor: 2, event_id: "p1:2", phrase: 1, kind: "sentence", text: "Tôi đau bụng.", words: ["Đau bụng"], age_ms: 5 };
   app.push(state([sentence]));
   app.push(state([sentence]));
@@ -437,14 +498,13 @@ async function tabletSpeaksWhatPatientSends() {
   await wait(80);
   app.get("ack-not-understood").dispatch("click");
   await wait(200);
-  assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng.", "Tôi muốn uống nước.", "Bệnh nhân chưa hiểu."]);
+  assert.deepStrictEqual(app.consult.voice, ["Tôi đau bụng.", "Tôi muốn uống nước.", "Người bệnh chưa hiểu."]);
   app.window.DeafConnectSign.stop();
 }
 
 // Rà soát bảo mật 23-12: phiên kết thúc thì câu đang chờ đọc bị hủy, không phát cho người dùng máy tiếp theo.
 async function speechQueueClearedWhenRoomCloses() {
-  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
-  const app = run({ pathname: "/patient/", patient: true, claims, voiceDelay: 150 });
+  const app = run({ pathname: "/ky-hieu", patient: true, voiceDelay: 150 });
   await wait(120);
   ["Có.", "Không.", "Tôi muốn uống nước."].forEach((text) => {
     app.get("open-quick").dispatch("click");
@@ -452,7 +512,7 @@ async function speechQueueClearedWhenRoomCloses() {
   });
   app.consult.views.push(roomView(3, [{ seq: 3, kind: "room_closed", from: "server", age_ms: 1 }], { open: false }));
   await wait(600);
-  assert.strictEqual(app.get("patient-waiting").hidden, false, "đã về màn chờ");
+  assert.strictEqual(app.get("patient-waiting").hidden, false, "đã rời màn ký");
   assert.deepStrictEqual(app.consult.voice, ["Có."], "câu sau không còn được gửi đi đọc");
   assert.strictEqual(app.consult.audioPlayed, 0, "câu đang tải giọng cũng không phát sau khi phiên kết thúc");
   app.window.DeafConnectSign.stop();
@@ -460,10 +520,9 @@ async function speechQueueClearedWhenRoomCloses() {
 
 // Rà soát bảo mật 29-12: phiên kết thúc đúng lúc đang giải mã tiếng thì câu đó không được phát cho người dùng sau.
 async function decodedSpeechIsDroppedWhenRoomClosesDuringDecode() {
-  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
-  const app = run({ pathname: "/patient/", patient: true, claims, audioContext: true, decodeDelay: 300 });
+  const app = run({ pathname: "/ky-hieu", patient: true, audioContext: true, decodeDelay: 300 });
   await wait(120);
-  app.document.fire("pointerdown");   // mở AudioContext như lần chạm Vào phiên khám
+  app.document.fire("pointerdown");   // mở AudioContext như lần chạm trên màn hình
   app.get("open-quick").dispatch("click");
   app.get("quick-list").children.find((b) => b.textContent === "Có.").dispatch("click");
   await wait(60);
@@ -481,7 +540,7 @@ const signed = (seq, codes, age) => ({ seq, kind: "sign", from: "patient", age_m
 const owner = (app) => [app.get("avatar-owner-doctor").hidden ? "" : "doctor", app.get("avatar-owner-self").hidden ? "" : "self"].join("");
 
 async function replayPlaysOwnSignsWithSelfTagAndDoesNotReportToDoctor() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(4, [signed(4, ["K01", "K10"])]));
   await wait(300);
   assert.strictEqual(owner(app), "", "avatar nghỉ: không có nhãn");
@@ -502,7 +561,7 @@ async function replayPlaysOwnSignsWithSelfTagAndDoesNotReportToDoctor() {
 }
 
 async function doctorMessageInterruptsReplay() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(4, [signed(4, ["K01"])]));
   await wait(300);
   app.get("sign-replay").dispatch("click");
@@ -519,7 +578,7 @@ async function doctorMessageInterruptsReplay() {
 }
 
 async function replayWaitsForDoctorMessage() {
-  const app = run({ pathname: "/patient/", patient: true });
+  const app = run({ pathname: "/ky-hieu", patient: true });
   app.consult.views.push(roomView(5, [signed(4, ["K01"]), msg(5, "Bạn đau bụng?", gloss(["K10"]))]));
   await wait(300);
   assert.strictEqual(owner(app), "doctor");
@@ -538,8 +597,9 @@ async function replayWaitsForDoctorMessage() {
 }
 
 async function typedTextIsSentAndSpokenOnce() {
-  const app = run({ pathname: "/patient/", patient: true });
-  await wait(150);
+  const app = run({ pathname: "/ky-hieu", patient: true });
+  app.get("patient-panel").hidden = true;
+  await joined(app);
   app.get("open-type").dispatch("click");
   assert.strictEqual(app.get("type-sheet").hidden, false);
   assert.strictEqual(app.get("type-send").disabled, true, "chưa gõ thì chưa gửi được");
@@ -558,9 +618,9 @@ async function typedTextIsSentAndSpokenOnce() {
 }
 
 async function doctorMessageHidesTypingButKeepsDraftUntilRoomCloses() {
-  const claims = [{ room: "r1", patient_token: "P", seq: 0 }].concat(Array(200).fill({ room: null }));
-  const app = run({ pathname: "/patient/", patient: true, claims });
-  await wait(150);
+  const app = run({ pathname: "/ky-hieu", patient: true });
+  app.get("patient-panel").hidden = true;
+  await joined(app);
   app.get("open-type").dispatch("click");
   app.get("type-text").value = "Tôi đang gõ dở";
   app.consult.views.push(roomView(5, [msg(5, "Bạn đau bụng?", gloss(["K10"]))]));
@@ -591,8 +651,11 @@ async function editDialogIsGone() {
   await onSentenceFiresOncePerSentenceEvenIfPolledTwice();
   await pauseWaitsForReceivingPhraseThenPollsWithoutFrames();
   await indexPageKeepsOldBehaviour();
-  await waitingScreenUntilRoomOpens();
-  await pairingCodeScreenThenJoin();
+  await qrScreenUntilListenerJoins();
+  await noWifiShowsHowToFixAndHomeEndsRoom();
+  await openRetriesWhenServerFull();
+  await partnerCameraSentenceIsSpokenHereAndConfirmed();
+  await reloadDoesNotSpeakOldPartnerSentence();
   await signMessagePausesCameraReportsProgressResumesAtEnd();
   await blockedMessageShowsTextOnlyAndNeverPauses();
   await sentenceForwardedOnceAsSignAndConfirmSendsStatus();

@@ -13,7 +13,7 @@ Trạng thái: **EVIDENCE** (24-12-2026, cập nhật 27-12-2026). Nguồn: `doc
 | Phiên khám, Lịch sử, Mic, giọng offline | có | có |
 | Gemini/NOVA | nếu có `.env` cạnh exe | không (module không có trong gói) |
 
-Cách chạy (hỏi khi mở): 1 hội thoại trên máy này; 2 phiên khám một máy (cửa sổ `/doctor/` + `/patient/`); 3 phiên khám với máy tính bảng (HTTPS trên IP WiFi, chứng chỉ tự ký tạo tại chỗ trong `%LOCALAPPDATA%`; máy bác sĩ dùng `http://127.0.0.1` qua `--local-port`).
+Cách chạy (hỏi khi mở, từ 29-12): laptop là máy của 1 Người Điếc (mở Trang chủ, người nghe quét mã QR) hoặc 2 Người nghe (mở `/tro-chuyen`, máy người Điếc mở địa chỉ in ra, laptop nhập mã 4 số). Cả hai đều mở HTTPS trên IP WiFi (chứng chỉ tự ký tạo tại chỗ trong `%LOCALAPPDATA%`), laptop tự dùng `http://127.0.0.1` qua `--local-port`. Biến `DEAFCONNECT_MODE=1|2` để bỏ câu hỏi khi thử tự động. Các mục kiểm tra cũ bên dưới ghi "cách 1/2/3" là cách chạy trước 29-12.
 
 ## Build
 `.venv/Scripts/python.exe demo_build/build_apps.py --edition full|demo` (trong `jetson/`). Nuitka (Python → C → mã máy, MinGW64 tự tải), một file; JS của dự án nén bằng terser. Script chép theo danh sách cho phép rồi tự kiểm tra: không `.env`, `config.local.json`, khóa/chứng chỉ, `/tools/`, dataset, `.pt`, `.pyc`, model ngoài danh sách, chuỗi giống khóa API; bản Demo không có `gemini`/`nova`. Danh sách file + SHA256: `dist/<bản>/manifest.json`. Ổ dự án đầy: thêm `--work <thư mục ổ khác>` để stage và build nằm ở đó, exe vẫn ra `dist/<bản>/`.

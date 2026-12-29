@@ -133,8 +133,8 @@ class OrdererTest(unittest.TestCase):
 class RoomOrderTest(unittest.TestCase):
     def opened(self):
         rooms = ConsultRooms()
-        doc = rooms.open("pc1")
-        pat = rooms.claim_patient("ipad1", code=doc["pair_code"], wait_s=0)
+        pat = rooms.open("tab1")
+        doc = rooms.join("phone1", code=pat["pair_code"])
         return rooms, doc["doctor_token"], pat["patient_token"]
 
     def test_doctor_order_reorders_signs(self):
@@ -172,7 +172,8 @@ class OrderHttpTest(unittest.TestCase):
         return helper
 
     def doctor(self, helper):
-        return helper.call("POST", "/v1/consult/open", {"client_id": "pc1"})[1]["doctor_token"]
+        code = helper.call("POST", "/v1/consult/open", {"client_id": "tab1"})[1]["pair_code"]
+        return helper.call("POST", "/v1/consult/join", {"client_id": "phone1", "code": code})[1]["doctor_token"]
 
     def test_order_endpoint_and_feature_flag(self):
         orderer = VslOrderer("k", "m", EXAMPLES, post=lambda b, k: (200, reply([1, 0, 2, 3])))

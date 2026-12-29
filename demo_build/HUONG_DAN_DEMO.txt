@@ -7,8 +7,8 @@ A. CHUẨN BỊ
 ======================================================================
 - Laptop Windows 10/11 64-bit, có webcam, có Chrome hoặc Edge.
 - Không cần Internet và không cần cài thêm gì.
-- Cách 3 cần thêm một máy tính bảng hoặc điện thoại có camera, nối cùng WiFi
-  với laptop.
+- Trò chuyện hai máy cần thêm một điện thoại, máy tính bảng hoặc máy tính, nối
+  cùng WiFi với laptop.
 - Chọn nơi đủ sáng, nền phía sau gọn, không có đèn chiếu thẳng vào camera.
 
 ======================================================================
@@ -17,8 +17,8 @@ B. MỞ VÀ TẮT CHƯƠNG TRÌNH
 1. Mở DeafConnectDemo.exe.
    Nếu Windows báo "Windows protected your PC", chọn "More info" -> "Run anyway".
    Windows báo vậy vì exe chưa có chữ ký số.
-2. Cửa sổ đen hỏi cách chạy. Nhập 1, 2 hoặc 3 rồi nhấn Enter.
-   Nhấn Enter mà không nhập gì thì chương trình chạy cách 1.
+2. Cửa sổ đen hỏi "Laptop này là máy của ai?". Nhập 1 (Người Điếc) hoặc 2
+   (Người nghe) rồi nhấn Enter. Chỉ nhấn Enter thì chương trình chọn 1.
 3. Chờ 10-30 giây đến khi cửa sổ đen báo "đã sẵn sàng", trình duyệt sẽ tự mở.
    Khi trình duyệt hỏi quyền dùng camera hoặc micro, chọn Cho phép.
 4. Muốn tắt chương trình thì đóng cửa sổ đen.
@@ -28,23 +28,68 @@ Trong cửa sổ đen có các dòng "Mở: http://127.0.0.1:...". Nếu lỡ đ
 duyệt, chép địa chỉ ở dòng đó vào trình duyệt để mở lại.
 
 ======================================================================
-C. BA CÁCH CHẠY
+C. LAPTOP LÀ MÁY CỦA AI?
 ======================================================================
-  Cách | Dùng khi                            | Trình duyệt mở ra         | WiFi
-  -----+-------------------------------------+---------------------------+------
-   1   | Một người dùng trên laptop          | Trang Hội thoại           | Không
-   2   | Trình bày phiên khám chỉ bằng 1 máy | Cửa sổ Bác sĩ + Bệnh nhân | Không
-   3   | Bác sĩ ở laptop, bệnh nhân ở máy    | Cửa sổ Bác sĩ             | Có
-       | tính bảng hoặc điện thoại           |                           |
+  Chọn | Laptop là máy của | Trình duyệt mở ra    | Máy kia làm gì
+  -----+-------------------+----------------------+-------------------------
+   1   | Người Điếc        | Trang chủ            | Quét mã QR trên laptop
+   2   | Bác sĩ, cán bộ... | Trang nhập mã 4 số   | Mở địa chỉ laptop in ra
 
-Nếu chưa biết chọn cách nào, hãy chọn cách 2. Cách này chạy ổn định nhất mà
-vẫn trình bày đủ ý tưởng bác sĩ - bệnh nhân.
+Người Điếc luôn là người mở cuộc trò chuyện và đưa mã cho người nghe.
+Hai máy phải nối CÙNG MỘT mạng WiFi. Nếu Windows hỏi về tường lửa, cho phép
+mạng Riêng tư (Private).
 
 ----------------------------------------------------------------------
-CÁCH 1 - HỘI THOẠI TRÊN MÁY NÀY
+CHỌN 1 - LAPTOP LÀ MÁY CỦA NGƯỜI ĐIẾC
 ----------------------------------------------------------------------
-Trang chủ có các nút sau:
-- Bắt đầu hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
+1. Ở Trang chủ, chọn Y tế -> Khám với bác sĩ, hoặc Trình báo công an -> Trình
+   báo với cán bộ. Màn hình hiện mã QR ở giữa.
+2. Bác sĩ hoặc cán bộ dùng camera điện thoại quét mã, rồi mở địa chỉ hiện ra.
+   Lần đầu trình duyệt báo kết nối không riêng tư: chọn Nâng cao -> Tiếp tục.
+   Chứng chỉ do chương trình tự tạo nên trình duyệt chưa tin cậy, không phải lỗi.
+   Người nghe dùng máy tính thì mở địa chỉ in dưới mã QR rồi nhập mã 4 số.
+3. Có người vào thì laptop tự chuyển sang màn ký.
+
+----------------------------------------------------------------------
+CHỌN 2 - LAPTOP LÀ MÁY CỦA NGƯỜI NGHE
+----------------------------------------------------------------------
+1. Cửa sổ đen in ra địa chỉ, ví dụ https://192.168.x.x:8443/
+   Địa chỉ có thể đổi giữa các lần chạy, nên lần nào cũng phải xem lại.
+2. Trên máy của người Điếc (nên là máy tính bảng để dọc), mở Chrome rồi gõ đúng
+   địa chỉ đó, gõ cả "https://". Bỏ qua cảnh báo chứng chỉ như trên.
+3. Người Điếc chọn lĩnh vực. Máy đó hiện mã 4 số.
+4. Nhập 4 số vào trang đang mở trên laptop là vào cuộc trò chuyện.
+
+----------------------------------------------------------------------
+TRONG CUỘC TRÒ CHUYỆN
+----------------------------------------------------------------------
+Máy người Điếc:
+- Ký trước camera. Câu vừa ký hiện ở mục "Câu bạn vừa ký" và máy đọc to câu đó.
+  Bấm Đúng, Xem lại (nhân vật 3D ký lại câu đó) hoặc Bỏ.
+- Cũng có thể chọn Câu nhanh, Gõ chữ, Triệu chứng (khám bệnh) hoặc Đồ bị mất
+  (trình báo).
+- Câu của người nghe hiện chữ lớn và nhân vật 3D ký câu đó. Bấm Đã hiểu, Chưa
+  hiểu hoặc Ký lại.
+- Nút ba chấm ở góc trên: "Hiện mã mới" để đổi người nghe, "Kết thúc" để dừng.
+Máy người nghe:
+- Gõ câu, bấm hình micro để nói, hoặc chọn Câu nhanh (có ô tìm, gõ không dấu
+  cũng được). Câu nhanh vào ô soạn trước, xem lại rồi bấm Gửi.
+- Nút Camera: dùng camera của máy này quay người Điếc ký. Câu nhận được hiện như
+  phụ đề, vào cuộc trò chuyện, và máy người Điếc đọc to. Trong lúc đó camera máy
+  người Điếc tạm nghỉ; người Điếc vẫn là người bấm Đúng hoặc Bỏ. Không lưu video.
+- Âm thanh ở máy này tắt sẵn, bật khi cần.
+Lưu ý:
+- Khóa màn hình hoặc tải lại trang thì máy tự vào lại cuộc trò chuyện.
+- WiFi công cộng (trường học, hội trường) thường chặn các máy kết nối với nhau.
+  Dùng WiFi riêng hoặc phát WiFi từ điện thoại thì chắc hơn.
+- Muốn thử chỉ với một laptop: chọn 1, tới màn mã QR, rồi mở thêm một cửa sổ
+  trình duyệt vào http://127.0.0.1:<cổng>/tro-chuyen (cổng ở dòng "Mở: ...") và
+  nhập mã 4 số.
+
+----------------------------------------------------------------------
+CÁC PHẦN KHÁC Ở TRANG CHỦ
+----------------------------------------------------------------------
+- Hội thoại: ký hiệu trước webcam, chữ hiện ra và ghép thành câu.
     Chốt               chốt câu từ các ký hiệu đã nhận
     Dùng câu này       xác nhận câu, máy đọc câu thành tiếng
     Xem lại            nhân vật 3D phát lại các ký hiệu đã nhận
@@ -59,47 +104,6 @@ Trang chủ có các nút sau:
 - Mô tả triệu chứng: chạm vào một vùng cơ thể rồi chọn thẻ triệu chứng.
 - Chữ -> Ký hiệu: gõ chữ hoặc chọn câu mẫu, avatar sẽ ký câu đó.
   Có nút Ký chậm, Tạm dừng và có thể đổi góc nhìn.
-
-----------------------------------------------------------------------
-CÁCH 2 - PHIÊN KHÁM TRÊN MỘT MÁY
-----------------------------------------------------------------------
-Trình duyệt mở 2 cửa sổ. Kéo hai cửa sổ ra đặt cạnh nhau trên màn hình.
-1. Ở cửa sổ BÁC SĨ, bấm "Mở phiên khám". Màn hình hiện "Mã ghép đôi" gồm 4 số.
-2. Ở cửa sổ BỆNH NHÂN, nhập 4 số đó. Cửa sổ Bác sĩ báo bệnh nhân đã vào phiên.
-3. Bệnh nhân ký hiệu trước webcam. Câu vừa ký hiện ở mục "Câu bạn vừa ký",
-   bệnh nhân bấm Đúng, Sửa hoặc Bỏ. Bệnh nhân cũng có thể chọn thẻ triệu chứng
-   hoặc câu nhanh.
-4. Bác sĩ đọc câu ở mục "Diễn biến". Để trả lời, bác sĩ gõ vào ô "Nói với
-   bệnh nhân" rồi bấm Gửi (hoặc Ctrl+Enter), hoặc bấm Mic để nói, hoặc chọn
-   một câu trong "Câu khám nhanh".
-5. Bên Bệnh nhân hiện chữ câu của bác sĩ và avatar ký câu đó. Bệnh nhân bấm
-   Đã hiểu, Chưa hiểu hoặc Ký lại.
-6. Khi khám xong, bác sĩ bấm "Kết thúc phiên".
-
-----------------------------------------------------------------------
-CÁCH 3 - PHIÊN KHÁM VỚI MÁY TÍNH BẢNG/ĐIỆN THOẠI QUA WIFI
-----------------------------------------------------------------------
-Laptop là máy Bác sĩ. Máy tính bảng hoặc điện thoại là máy Bệnh nhân và dùng
-camera của chính máy đó.
-1. Nối laptop và máy tính bảng vào CÙNG MỘT mạng WiFi.
-2. Mở exe, chọn 3. Nếu Windows hỏi về tường lửa, cho phép mạng Riêng tư
-   (Private).
-3. Trình duyệt trên laptop tự mở cửa sổ Bác sĩ.
-4. Cửa sổ đen in ra dòng:
-     Máy tính bảng (cùng WiFi) mở: https://192.168.x.x:8443/patient/
-   Địa chỉ IP có thể đổi giữa các lần chạy, nên lần nào cũng phải xem lại.
-5. Trên máy tính bảng, mở Chrome rồi gõ đúng địa chỉ đó, gõ cả "https://".
-   Khi trình duyệt báo kết nối không riêng tư, chọn Nâng cao -> Tiếp tục.
-   Chứng chỉ do chương trình tự tạo trên laptop nên trình duyệt chưa tin cậy,
-   đây không phải lỗi.
-6. Cho phép camera trên máy tính bảng. Sau đó làm như cách 2: bác sĩ mở phiên,
-   bệnh nhân nhập mã 4 số.
-Lưu ý:
-- Trang Bệnh nhân được làm cho máy tính bảng để dọc. Điện thoại vẫn dùng được
-  nhưng màn hình chật hơn.
-- WiFi công cộng (trường học, hội trường) thường chặn các máy kết nối với nhau.
-  Dùng WiFi riêng hoặc phát WiFi từ điện thoại thì chắc hơn. Nếu vẫn không vào
-  được, chuyển sang cách 2.
 
 ======================================================================
 D. KÝ HIỆU THẾ NÀO ĐỂ MÁY NHẬN ĐÚNG
@@ -125,8 +129,8 @@ E. BẢN DEMO CÓ ĐỦ CHỨC NĂNG, CHỈ ÍT DỮ LIỆU HƠN
   vùng khác thì màn hình báo bản Demo chỉ có vùng Đầu và Bụng.
 - Câu khám của bác sĩ: 23 câu (tiếp nhận, tiêu hóa, sau khi khám).
 - Câu nhanh: bối cảnh Đời sống và Bệnh viện.
-- Nhập chữ, Mic (nghe tiếng Việt), đọc câu thành tiếng, Lịch sử và phiên khám
-  đều dùng được.
+- Nhập chữ, Mic (nghe tiếng Việt), đọc câu thành tiếng, Lịch sử và trò chuyện
+  hai máy đều dùng được.
 - Chạy hoàn toàn không cần Internet và không dùng AI trực tuyến.
 
 ======================================================================
@@ -137,12 +141,13 @@ F. KHI GẶP SỰ CỐ
 - Không thấy hình camera: bấm biểu tượng bên trái thanh địa chỉ, chọn
   Camera -> Cho phép, rồi tải lại trang. Tắt các ứng dụng khác đang dùng webcam
   (Zoom, Meet, Camera).
-- Không nghe thấy tiếng: kiểm tra loa của Windows. Ở cửa sổ Bác sĩ, xem nút
-  "Âm thanh" đang Bật hay Tắt.
+- Không nghe thấy tiếng: kiểm tra loa của Windows. Máy người
+  nghe có nút Âm thanh tắt sẵn, bấm để bật.
 - Mic không nghe được: cho phép Micro trong trình duyệt và kiểm tra micro trong
   cài đặt Windows.
-- Nhập sai mã nhiều lần: chờ 30 giây, màn hình bác sĩ sẽ hiện mã mới.
-- Muốn đổi sang máy tính bảng khác: ở cửa sổ Bác sĩ, bấm "Đổi máy tính bảng".
+- Nhập sai mã nhiều lần: chờ 30 giây, máy người Điếc sẽ hiện mã mới.
+- Quét mã báo đã dùng: trên máy người Điếc, bấm ba chấm -> "Hiện mã mới".
+- Quét mã mà trang không mở: kiểm tra hai máy cùng WiFi và tường lửa Windows.
 - Cửa sổ đen báo lỗi và dừng: chụp lại màn hình lỗi, nhấn Enter để đóng, rồi
   mở lại exe.
 - Máy chạy chậm: đóng bớt các chương trình khác và cắm sạc cho laptop.

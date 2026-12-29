@@ -1,7 +1,8 @@
-"""Phiên khám bác sĩ <-> bệnh nhân trong RAM (22-12-2026).
+"""Phiên trò chuyện giữa người ký (người Điếc) và người nghe, giữ trong RAM.
 
-Mỗi lúc một phiên; chỉ bác sĩ mở/kết thúc; không mã ghép đôi; mỗi vai trò một máy. Không ghi nội dung khám ra log
-hay đĩa. Đồng bộ bằng nhật ký sự kiện có seq + long-poll trên một Condition.
+29-12-2026 (chủ dự án): người ký mở phiên trên máy của mình; người nghe quét mã QR (khóa dùng một lần) hoặc nhập mã 4 số
+trên máy tính. Tên vai trò trong mã vẫn là "patient" (người ký) và "doctor" (người nghe: bác sĩ, cán bộ, nhân viên...).
+Không ghi nội dung ra log hay đĩa. Đồng bộ bằng nhật ký sự kiện có seq + long-poll trên một Condition.
 """
 import hmac
 import logging
@@ -24,18 +25,22 @@ MAX_ITEMS = 20
 MAX_FIELD = 120
 MAX_ITEM_TEXT = 800
 CLOSED_MEMORY = 16
-# Mã ghép đôi máy tính bảng (chủ dự án 22-12, thay quyết định "không mã"): 4 số, hiện ở màn bác sĩ khi ghế trống.
-# Đổi sau mỗi lần ghép, khi bác sĩ cho máy khác vào, và sau 5 lần sai liên tiếp (khi đó khóa 30 s).
+# Người nghe vào phiên bằng khóa trong mã QR hoặc mã 4 số. Cả hai đổi sau mỗi lần vào và khi người ký bấm "Hiện mã mới".
+# Mã 4 số dễ đoán nên sai 5 lần thì khóa đường nhập mã 30 giây và đổi mã; khóa QR 128 bit không bị ảnh hưởng.
 CODE_DIGITS = 4
 MAX_WRONG = 5
 LOCK_S = 30.0
+MAX_ROOMS = 4
+INVITE_IDLE_S = 120.0   # phiên chưa có người nghe mà máy người ký không còn liên lạc thì đóng
 ROLE_KINDS = {
-    "doctor": {"message", "danger_ack"},
+    # camera, sign: người nghe dùng camera máy mình quay người ký (29-12); người ký vẫn là người xác nhận câu
+    "doctor": {"message", "danger_ack", "camera", "sign"},
     # phrase: Câu nhanh (23-12); report, danger: trình báo công an (DCV-107, 29-12)
     "patient": {"sign", "sign_status", "avatar", "ack", "symptoms", "status", "phrase", "report", "danger"},
 }
-# Lĩnh vực của phiên: khám bệnh (bác sĩ - bệnh nhân) hoặc trình báo (cán bộ - người dân). Vai trò trong mã vẫn là doctor/patient.
-AREAS = ("health", "police")
+# Lĩnh vực của phiên -> các loại sự kiện chỉ lĩnh vực đó có. Thêm lĩnh vực: thêm ở đây, PHRASES (http_api.py) và SITUATIONS (consult.js).
+AREAS = {"health": frozenset(), "police": frozenset({"report", "danger", "danger_ack"})}
+AREA_KINDS = frozenset().union(*AREAS.values())
 DANGERS = ("now", "hurt", "here", "follow", "aid", "safe")
 REPORT_FIELDS = ("event", "items", "place", "time")
 
@@ -122,6 +127,10 @@ def _payload(kind, body):
         return out
     if kind == "danger":
         return {"value": _choice(body.get("value"), "value", DANGERS)}
+    if kind == "camera":
+        if not isinstance(body.get("on"), bool):
+            raise _bad("on")
+        return {"on": body["on"]}
     if kind == "danger_ack":
         return {"danger": _int(body.get("danger"), "danger")}
     if kind == "status":
@@ -144,18 +153,11 @@ class _Room:
         self.seen = {"doctor": None, "patient": None}
         self.status = None
         self.touched = now
-        # Máy nhận token bằng tiếp quản, hoặc iPad vào sau khi bác sĩ cho iPad khác vào, chỉ thấy sự kiện từ lúc đó:
-        # nội dung khám trước đó không lộ sang máy mới (không có mã ghép đôi theo quyết định 22-12).
+        # Người nghe vào sau (sau "Hiện mã mới") chỉ thấy sự kiện từ lúc đó: nội dung trước đó không lộ sang máy mới.
         self.floor = {"doctor": 0, "patient": 0}
-        self.had_patient = False
-        self.code = None
-        self.wrong = 0
-        self.locked_until = 0.0
-        self.new_code()
-
-    def new_code(self):
-        self.code = "%0*d" % (CODE_DIGITS, secrets.randbelow(10 ** CODE_DIGITS))
-        self.wrong = 0
+        self.had_partner = False
+        self.camera = False    # người nghe đang bật camera quay người ký
+        self.code = self.key = None
 
 
 class ConsultRooms:
@@ -168,7 +170,9 @@ class ConsultRooms:
         self.max_commands = max_commands
         self.max_waiters = max_waiters
         self.cond = Condition()
-        self.room = None
+        self.rooms = []
+        self.wrong = 0
+        self.locked_until = 0.0
         self.closed = deque(maxlen=CLOSED_MEMORY)  # token của phiên đã đóng -> 410 thay vì 401
         self.waiters = 0
 
@@ -188,18 +192,26 @@ class ConsultRooms:
         room.seen[role] = self.clock()
         return room.tokens[role]
 
+    def _new_invite(self, room):
+        used = {r.code for r in self.rooms if r is not room} | {room.code}
+        while True:
+            code = "%0*d" % (CODE_DIGITS, secrets.randbelow(10 ** CODE_DIGITS))
+            if code not in used:
+                break
+        room.code, room.key = code, secrets.token_urlsafe(16)
+
     def _auth(self, token):
         if not isinstance(token, str) or not token:
             raise RoomError(401, "invalid_token")
-        room = self.room
-        if room and room.open:
+        given = token.encode("utf-8", "replace")
+        for room in self.rooms:
             for role, value in room.tokens.items():
-                if value and hmac.compare_digest(value, token):
+                if value and hmac.compare_digest(value.encode(), given):
                     now = self.clock()
                     room.seen[role] = now
                     room.touched = now
                     return room, role
-        if any(t and hmac.compare_digest(t, token) for t in self.closed):
+        if any(hmac.compare_digest(t.encode(), given) for t in self.closed):
             raise RoomError(410, "room_closed")
         raise RoomError(401, "invalid_token")
 
@@ -207,14 +219,16 @@ class ConsultRooms:
         self._add(room, "room_closed", "server")
         room.open = False
         self.closed.extend(t for t in room.tokens.values() if t)
-        if self.room is room:
-            self.room = None
+        if room in self.rooms:
+            self.rooms.remove(room)
         log.info("consult_closed events=%d", room.seq)
 
     def _sweep(self):
-        room = self.room
-        if room and self.clock() - room.touched > self.idle_s:
-            self._close(room)
+        now = self.clock()
+        for room in list(self.rooms):
+            lonely = not room.had_partner and now - room.seen["patient"] > INVITE_IDLE_S
+            if lonely or now - room.touched > self.idle_s:
+                self._close(room)
 
     def _client(self, client_id):
         if not isinstance(client_id, str) or not COMMAND_ID.match(client_id):
@@ -222,91 +236,107 @@ class ConsultRooms:
         return client_id
 
     # --- API ---
-    def open(self, client_id, takeover=False, area="health"):
+    def open(self, client_id, area="health"):
+        """Người ký mở phiên. Cùng máy, cùng lĩnh vực thì vào lại phiên cũ; đổi lĩnh vực thì đóng phiên cũ."""
         client_id = self._client(client_id)
-        _choice(area, "area", AREAS)
+        if not isinstance(area, str) or area not in AREAS:
+            raise _bad("area")
         with self.cond:
             self._sweep()
-            room = self.room
+            room = next((r for r in self.rooms if r.clients["patient"] == client_id), None)
+            if room is not None and room.area != area:
+                self._close(room)
+                room = None
             if room is None:
-                room = self.room = _Room(self.clock(), self.max_events, area)
-                token = self._new_token(room, "doctor", client_id)
+                if len(self.rooms) >= MAX_ROOMS:
+                    raise RoomError(503, "rooms_full")
+                room = _Room(self.clock(), self.max_events, area)
+                self.rooms.append(room)
+                self._new_token(room, "patient", client_id)
+                self._new_invite(room)
                 self._add(room, "room_opened", "server")
                 log.info("consult_opened")
-            elif room.clients["doctor"] == client_id:
-                token = room.tokens["doctor"]
-                room.seen["doctor"] = room.touched = self.clock()
-            elif takeover:
-                token = self._new_token(room, "doctor", client_id)
-                room.floor["doctor"] = room.seq
-                self._add(room, "doctor_takeover", "server")
-            else:
-                raise RoomError(409, "room_open_elsewhere")
-            return {"room": room.id, "doctor_token": token, "seq": room.seq, "area": room.area,
-                    "pair_code": None if room.tokens["patient"] else room.code}
+            room.seen["patient"] = room.touched = self.clock()
+            return {"room": room.id, "patient_token": room.tokens["patient"], "seq": room.seq, "area": room.area,
+                    "pair_code": self._pair_code(room)}
 
-    def end(self, doctor_token):
+    @staticmethod
+    def _pair_code(room):
+        return None if room.tokens["doctor"] else room.code
+
+    def invite(self, token):
+        """Khóa QR và mã 4 số đang dùng được, chỉ cho máy người ký khi chưa có người nghe."""
         with self.cond:
-            room, role = self._auth(doctor_token)
-            if role != "doctor":
+            room, role = self._auth(token)
+            if role != "patient":
                 raise RoomError(403, "wrong_role")
-            self._close(room)
+            if room.tokens["doctor"]:
+                raise RoomError(409, "partner_joined")
+            return {"key": room.key, "code": room.code, "area": room.area}
 
-    def claim_patient(self, client_id, code=None, wait_s=20.0):
+    def end(self, token):
+        """Cả hai bên đều kết thúc được phiên."""
+        with self.cond:
+            self._close(self._auth(token)[0])
+
+    def join(self, client_id, code=None, key=None):
+        """Người nghe vào phiên bằng khóa trong QR hoặc mã 4 số. Máy đang ở trong phiên thì vào lại không cần mã."""
         client_id = self._client(client_id)
-        deadline = time.monotonic() + max(0.0, wait_s)
         with self.cond:
-            while True:
-                self._sweep()
-                room = self.room
-                if room is not None:
-                    break
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    return None
-                self.cond.wait(left)
-            if room.clients["patient"] == client_id and room.tokens["patient"]:
-                token = room.tokens["patient"]
-                room.seen["patient"] = room.touched = self.clock()
-            elif room.tokens["patient"]:
-                raise RoomError(409, "patient_taken")
+            self._sweep()
+            room = self._invited(code, key, client_id)
+            if room.clients["doctor"] == client_id and room.tokens["doctor"]:
+                room.seen["doctor"] = room.touched = self.clock()
             else:
-                self._check_code(room, code)
-                room.new_code()   # mã chỉ dùng một lần
-                token = self._new_token(room, "patient", client_id)
-                room.floor["patient"] = room.seq if room.had_patient else 0  # iPad đầu tiên thấy câu bác sĩ gửi trước
-                room.had_patient = True
-                room.status = None
-                self._add(room, "patient_joined", "server")
-            return {"room": room.id, "patient_token": token, "seq": room.seq, "area": room.area}
+                self._new_invite(room)   # khóa và mã chỉ dùng một lần
+                self._new_token(room, "doctor", client_id)
+                room.floor["doctor"] = room.seq if room.had_partner else 0
+                room.had_partner = True
+                self._add(room, "partner_joined", "server")
+            return {"room": room.id, "doctor_token": room.tokens["doctor"], "seq": room.seq, "area": room.area}
 
-    def release_patient(self, doctor_token):
-        with self.cond:
-            room, role = self._auth(doctor_token)
-            if role != "doctor":
-                raise RoomError(403, "wrong_role")
-            if room.tokens["patient"]:
-                room.tokens["patient"] = None
-                room.clients["patient"] = None
-                room.seen["patient"] = None
-                room.status = None
-                room.new_code()
-                self._add(room, "patient_released", "server")
-
-    def _check_code(self, room, code):
-        now = self.clock()
-        if now < room.locked_until:
-            raise RoomError(429, "code_locked")
+    def _invited(self, code, key, client_id):
+        free = [r for r in self.rooms if not r.tokens["doctor"]]
+        seat = next((r for r in self.rooms if r.tokens["doctor"] and r.clients["doctor"] == client_id), None)
+        if isinstance(key, str) and key:
+            given = key.encode("utf-8", "replace")
+            found = next((r for r in free if hmac.compare_digest(r.key.encode(), given)), None) or seat
+            if found is None:
+                raise RoomError(403, "key_used")
+            return found
         if not isinstance(code, str) or not code:
-            raise RoomError(403, "code_required")
-        if hmac.compare_digest(code.strip().encode(), room.code.encode()):
-            return
-        room.wrong += 1
-        if room.wrong >= MAX_WRONG:
-            room.new_code()
-            room.locked_until = now + LOCK_S
-            self.cond.notify_all()   # màn bác sĩ hiện mã mới
+            if seat is None:
+                raise RoomError(403, "code_required")
+            return seat
+        now = self.clock()
+        if now < self.locked_until:
+            raise RoomError(429, "code_locked")
+        given = code.strip().encode("utf-8", "replace")
+        found = next((r for r in free if hmac.compare_digest(r.code.encode(), given)), None)
+        if found is not None:
+            self.wrong = 0
+            return found
+        self.wrong += 1
+        if self.wrong >= MAX_WRONG:
+            self.wrong = 0
+            self.locked_until = now + LOCK_S
+            for room in free:
+                self._new_invite(room)
+            self.cond.notify_all()
         raise RoomError(403, "code_wrong")
+
+    def release_partner(self, token):
+        """Người ký bấm "Hiện mã mới": người nghe hiện tại ra khỏi phiên, có khóa và mã mới."""
+        with self.cond:
+            room, role = self._auth(token)
+            if role != "patient":
+                raise RoomError(403, "wrong_role")
+            had_partner = bool(room.tokens["doctor"])
+            room.tokens["doctor"] = room.clients["doctor"] = room.seen["doctor"] = None
+            room.camera = False
+            self._new_invite(room)
+            if had_partner:
+                self._add(room, "partner_released", "server")
 
     def post(self, token, kind, command_id, payload):
         with self.cond:
@@ -321,11 +351,16 @@ class ConsultRooms:
             if key in room.commands:
                 return room.commands[key]
             body = _payload(kind, payload)
-            if kind in ("report", "danger", "danger_ack") and room.area != "police":
+            if kind in AREA_KINDS and kind not in AREAS[room.area]:
                 raise RoomError(409, "wrong_area")
             if kind == "danger_ack" and body["danger"] not in room.dangers:
                 raise _bad("danger")
-            if kind == "status":
+            source = role
+            if kind == "camera":
+                if body["on"] == room.camera:
+                    return room.seq
+                room.camera = body["on"]
+            elif kind == "status":
                 state = (body["activity"], body["camera"])
                 if state == room.status:
                     return room.seq
@@ -340,9 +375,13 @@ class ConsultRooms:
                                  order_source="nnkh_ai" if order != sorted(order) else "unchanged")
                 body["gloss"] = gloss
             elif kind == "sign":
+                if role == "doctor":   # nhận từ camera của người nghe: vẫn là lời người ký, chờ người ký xác nhận
+                    if not room.camera:
+                        raise RoomError(409, "camera_off")
+                    source, body["via"] = "patient", "partner"
                 body["status"] = "unconfirmed"
                 body["replay"] = signs.from_words(body["words"])   # cho nút Xem lại trên máy người ký
-            seq = self._add(room, kind, role, body)
+            seq = self._add(room, kind, source, body)
             if kind == "danger":
                 room.dangers.add(seq)
             room.commands[key] = seq
@@ -358,7 +397,8 @@ class ConsultRooms:
                 self.waiters += 1
                 try:
                     deadline = time.monotonic() + wait_s
-                    while room.open and room.seq == after and self.room is room:
+                    code = room.code
+                    while room.open and room.seq == after and room.code == code and room.tokens[role]:
                         left = deadline - time.monotonic()
                         if left <= 0:
                             break
@@ -366,8 +406,8 @@ class ConsultRooms:
                 finally:
                     self.waiters -= 1
             view = self._view(room, after, room.floor[role])
-            if role == "doctor":
-                view["pair_code"] = None if room.tokens["patient"] else room.code
+            if role == "patient":
+                view["pair_code"] = self._pair_code(room)
             return view
 
     def _view(self, room, after, floor=0):
@@ -383,7 +423,7 @@ class ConsultRooms:
         peers = {role: room.open and room.tokens[role] is not None and room.seen[role] is not None
                  and now - room.seen[role] <= self.peer_timeout_s for role in ("doctor", "patient")}
         return {"room": room.id, "seq": room.seq, "reset": reset, "open": room.open, "area": room.area, "events": out,
-                "peers": peers}
+                "peers": peers, "camera": room.camera and peers["doctor"]}
 
     def role(self, token):
         """Vai trò của token ("doctor"|"patient"); token lạ -> 401, phiên đã đóng -> 410."""

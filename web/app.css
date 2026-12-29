@@ -371,15 +371,15 @@ button:active { transform: translateY(1px); }
   .ready-pill i, .sentence .item { animation: none !important; }
 }
 
-/* ---------- Phiên khám: máy tính bảng bệnh nhân (/patient/, Samsung Galaxy Tab S11 đặt dọc, 22-12-2026) ----------
+/* ---------- Phiên trò chuyện: máy người ký (/ky-hieu, Samsung Galaxy Tab S11 đặt dọc, 22-12-2026) ----------
    Thiết kế cho màn dọc, không phải cuộn: nửa trên camera (khung 3:4 dọc như ảnh gửi đi) cạnh avatar;
    nửa dưới chữ bác sĩ, nút phản hồi, dòng ký hiệu đang nhận, câu vừa ký, nút triệu chứng. */
 .role-patient .page:not(#sign-page):not(#patient-waiting) { display: none !important; }
 .role-patient .voice-row, .role-patient .nova-disclosure, .role-patient #switch-camera, .role-patient .sign-screen .head,
 .role-patient .translate h2 { display: none; }
 .role-patient .sign-body {
-  display: grid; gap: 10px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); height: 100%; overflow: auto;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  display: grid; gap: 10px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); flex: 1; min-height: 0; overflow: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto auto auto auto auto;
   grid-template-areas: "camera avatar" "offline offline" "doctor doctor" "sign sign" "review review" "symptoms symptoms" "foot foot";
 }
@@ -390,7 +390,7 @@ button:active { transform: translateY(1px); }
 .role-patient .doctor-card { grid-area: doctor; }
 .role-patient .sign-panel { grid-area: sign; gap: 4px; min-width: 0; max-width: none; }
 .role-patient .patient-review { grid-area: review; }
-.role-patient .patient-actions { grid-area: symptoms; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; }
+.role-patient .patient-actions { grid-area: symptoms; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .role-patient .android-button { text-transform: none; letter-spacing: 0; }
 .role-patient .patient-actions .android-button { margin: 0; }
 .role-patient .sign-panel .status { font-size: 15px; margin: 0; }
@@ -409,7 +409,11 @@ button:active { transform: translateY(1px); }
 .crop-guide .right { right: 0; }
 .doctor-offline { background: #fdecea; color: var(--red); border-radius: 12px; padding: 8px 14px; font-weight: 700; margin: 0; }
 .doctor-card, .patient-review { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-.doctor-card h2, .patient-review h2 { margin: 0; color: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.patient-review { background: #edf6f4; border-color: #bcdcd6; }
+.area-police .patient-review { background: #eef3fb; border-color: #c3d2ea; }
+.doctor-card h2, .patient-review h2 { margin: 0; color: var(--muted); font-size: 15px; font-weight: 600; }
+.ack-row button#sign-confirm { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ack-row button#sign-discard { color: var(--red); }
 .doctor-text { font-size: clamp(24px, 3.6vw, 34px); font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
 .doctor-text.empty { color: var(--muted); font-weight: 500; font-size: 20px; }
 .patient-avatar { position: relative; min-height: 0; border-radius: 16px; background: #eef5f3; overflow: hidden; }
@@ -435,7 +439,7 @@ button:active { transform: translateY(1px); }
 .ack-row button.chosen { background: var(--accent); color: white; }
 .patient-review-text { font-size: 24px; font-weight: 700; }
 .role-patient .patient-actions .android-button { min-height: 58px; font-size: 19px; }
-.role-patient .quiet-action { background: white; color: var(--accent); border: 2px solid var(--accent); }
+.role-patient .quiet-action { background: white; color: var(--ink); border: 1px solid #c9d8d6; }
 /* Báo đã gửi (câu nhanh): nổi phía trên hai nút cuối, tự ẩn. */
 .patient-toast { pointer-events: none; position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 9; max-width: min(92vw, 640px); margin: 0;
   background: #19363b; color: white; border-radius: 14px; padding: 12px 18px; font-size: 17px; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
@@ -447,15 +451,55 @@ button:active { transform: translateY(1px); }
 .quick-group { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .quick-phrase { min-height: 60px; padding: 10px 14px; text-align: left; font: inherit; font-size: 19px; font-weight: 650; color: var(--ink); background: #eef7f4; border: 1px solid #d5e6e0; border-radius: 12px; }
 .quick-phrase:active { background: var(--accent); color: white; }
-.patient-waiting { display: grid; place-items: center; text-align: center; }
-.patient-waiting-box { max-width: 560px; padding: 24px; display: grid; gap: 14px; }
-.patient-waiting h1 { font-size: 34px; }
-.patient-waiting p { font-size: 19px; color: var(--muted); }
-.patient-waiting-note { color: var(--red) !important; }
-.pair-form { display: grid; gap: 12px; justify-items: center; }
-.pair-form label { font-size: 18px; color: var(--muted); }
-.pair-input { width: 220px; font: inherit; font-size: 44px; font-weight: 800; letter-spacing: .35em; text-align: center; padding: 10px 0 10px .35em; border: 2px solid #c5dcd5; border-radius: 14px; color: var(--ink); }
-.pair-form .android-button { min-width: 260px; min-height: 60px; font-size: 19px; }
+.role-patient .patient-waiting { background: var(--bg); display: flex; flex-direction: column; }
+.patient-waiting[hidden] { display: none !important; }
+/* Đầu trang của phiên và màn mã QR (29-12) */
+.room-head { display: none; }
+.role-patient .room-head { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: #fff; border-bottom: 1px solid var(--line); }
+.room-head > div:not(.room-menu) { flex: 1; min-width: 0; }
+.room-head h1 { margin: 0; font-size: 20px; line-height: 1.25; }
+.room-head b { color: var(--accent); font-size: 18px; letter-spacing: .3px; }
+.room-head p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.room-button { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; color: #43595e; display: grid; place-items: center; }
+.room-button:active { background: var(--soft); }
+.room-peer { display: flex; align-items: center; gap: 7px; }
+.room-peer::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #23915a; }
+.room-peer.off { color: var(--red) !important; }
+.room-peer.off::before { background: var(--red); }
+.room-menu { position: absolute; right: 12px; top: calc(100% - 4px); min-width: 210px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(20, 45, 50, .18); }
+.room-menu button { width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; text-align: left; }
+.room-menu button:active { background: var(--soft); }
+.room-menu #room-end { color: var(--red); }
+.invite-home { flex: none; min-height: 48px; padding: 0 16px; border: 1px solid #c5dcd5; border-radius: 12px; background: #fff; color: var(--accent); font: inherit; font-size: 16px; font-weight: 650; }
+.invite { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 20px; text-align: center; }
+.invite-loading { margin: 0; font-size: 19px; color: var(--muted); }
+.invite-box { width: min(560px, 100%); display: grid; justify-items: center; gap: 18px; }
+.invite-box[hidden] { display: none; }
+.invite-box h2 { margin: 0; font-size: clamp(25px, 4.4vw, 34px); line-height: 1.2; color: var(--ink); }
+.invite-qr { width: min(380px, 78vw, 46vh); aspect-ratio: 1; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 22px; }
+.invite-qr[hidden] { display: none; }
+.invite-qr svg { width: 100%; height: 100%; display: block; }
+.invite-wait { margin: 0; display: flex; align-items: center; gap: 9px; color: var(--amber); font-size: 19px; font-weight: 700; }
+.invite-wait i { width: 11px; height: 11px; border-radius: 50%; background: #d99a2b; animation: invite-pulse 1.6s ease-in-out infinite; }
+@keyframes invite-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .invite-wait i { animation: none; } }
+.invite-pc { width: 100%; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 5px; font-size: 17px; color: var(--muted); }
+.invite-pc[hidden] { display: none; }
+.invite-pc p { margin: 0; }
+.invite-pc b { color: var(--ink); font-size: 19px; overflow-wrap: anywhere; }
+.invite-pc .invite-code { color: var(--accent); font-size: 30px; letter-spacing: .16em; margin-left: 4px; vertical-align: -3px; }
+.invite-retry { min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 650; }
+.patient-waiting-note { margin: 0; font-size: 17px; color: var(--red); }
+.ended-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ended-actions .android-button { margin: 0; min-height: 60px; font-size: 18px; }
+/* Người nghe đang quay bằng máy của họ: phủ lên ô camera. */
+.partner-camera { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px; text-align: center; background: #e9efef; color: #43595e; font-size: 16px; }
+.partner-camera[hidden] { display: none; }
+.partner-filming #guidance { visibility: hidden; }
+/* Câu đã có ở ô xác nhận thì không lặp lại ở dòng phiên dịch. */
+.role-patient .sign-body:has(#sign-review:not([hidden])) .translate { display: none; }
+.partner-camera i::before { width: 44px; height: 44px; }
+.partner-camera b { color: var(--ink); font-size: 19px; }
 /* Đặt ngang (dự phòng): camera bên trái cao hết màn, mọi thứ khác ở cột phải. */
 @media (orientation: landscape) and (min-width: 700px) {
   .role-patient .sign-body {
@@ -478,9 +522,8 @@ button:active { transform: translateY(1px); }
   .role-patient .patient-review-text { font-size: 20px; }
   .role-patient .avatar-note { font-size: 13px; }
   .role-patient .ready-pill { font-size: 13px; }
-  .patient-waiting h1 { font-size: 26px; }
-  .patient-waiting p { font-size: 16px; }
+  .room-head h1 { font-size: 17px; }
+  .invite-pc { font-size: 15px; }
+  .invite-pc b { font-size: 16px; }
 }
 
-/* DCV-107: màn chờ có đường về Trang chủ; phiên trình báo màu xanh lam (biến màu ở areas.css). */
-.role-patient .patient-home { position: absolute; left: 18px; top: calc(16px + env(safe-area-inset-top)); min-height: 48px; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid #c5dcd5; border-radius: 12px; background: white; color: var(--accent); font-size: 16px; font-weight: 650; text-decoration: none; }

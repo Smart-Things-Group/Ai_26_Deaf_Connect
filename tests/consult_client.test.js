@@ -1,5 +1,5 @@
 // Chạy: node jetson/tests/consult_client.test.js
-// Client phiên khám dùng chung trang bác sĩ và iPad bệnh nhân (web/consult.js, 22-12-2026).
+// Client dùng chung của máy người ký và máy người nghe (web/consult.js, 22 và 29-12-2026).
 "use strict";
 const assert = require("assert");
 require("../web/consult.js");
@@ -16,9 +16,10 @@ function fakeFetch(handler) {
   const log = [];
   const fn = async (url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : null;
-    log.push({ method: (opts && opts.method) || "GET", url, body, headers: (opts && opts.headers) || {} });
+    const entry = { method: (opts && opts.method) || "GET", url, body, headers: (opts && opts.headers) || {} };
+    log.push(entry);
     await wait(1);   // như mạng thật: nhường lượt, không để vòng đọc chạy toàn microtask
-    return handler(log[log.length - 1]);
+    return handler(entry);
   };
   fn.log = log;
   return fn;
@@ -108,83 +109,53 @@ async function closedRoomEventStopsReading() {
   assert.strictEqual(storage.data.dcv_consult_doctor, undefined);
 }
 
-async function patientClaimLoopsUntilRoom() {
+async function signerOpensAndRetriesUntilServerHasRoom() {
   let n = 0;
-  const states = [];
-  const storage = memoryStorage();
+  const states = [], codes = [], storage = memoryStorage();
   const fetch = fakeFetch((r) => {
-    if (r.url.indexOf("/v1/consult/patient") === 0) return json(200, ++n < 3 ? { room: null } : { room: "r1", patient_token: "P", seq: 2 });
-    return json(200, view(2, []));
-  });
-  const c = client({ role: "patient", clientId: "ipad1", fetch, storage, onState: (s) => states.push(s) });
-  c.claim();
-  await wait(200);
-  c.stop();
-  assert.strictEqual(n, 3);
-  assert.deepStrictEqual(fetch.log[0].body, { client_id: "ipad1" });
-  assert.deepStrictEqual(states.slice(0, 2), ["waiting", "open"]);
-  assert.strictEqual(JSON.parse(storage.data.dcv_consult_patient).token, "P");
-  const read = fetch.log.find((r) => r.url.indexOf("/v1/consult/events") === 0);
-  assert.strictEqual(read.headers.Authorization, "Bearer P");
-}
-
-async function patientClaimNeedsPairingCode() {
-  const states = [], storage = memoryStorage();
-  let open = true;
-  const fetch = fakeFetch((r) => {
-    if (r.url.indexOf("/v1/consult/patient") === 0) {
-      if (!r.body.code) return json(403, { error: "code_required" });
-      if (r.body.code !== "4821") return json(403, { error: open ? "code_wrong" : "code_locked" });
-      return json(200, { room: "r1", patient_token: "P", seq: 2 });
+    if (r.url === "/v1/consult/open") {
+      n += 1;
+      if (n === 1) throw new TypeError("network");
+      return n === 2 ? json(503, { error: "rooms_full" }) : json(201, { room: "r1", patient_token: "P", seq: 1, area: "police", pair_code: "4821" });
     }
-    return json(200, view(2, [], { pair_code: null }));
+    if (r.url === "/v1/consult/invite") return json(200, { code: "4821", area: "police", url: "https://x/tro-chuyen", qr: ["1"] });
+    return json(200, view(1, [], { pair_code: "4821", area: "police" }));
   });
-  const c = client({ role: "patient", clientId: "tab1", fetch, storage, onState: (s) => states.push(s) });
-  c.claim();
-  await wait(120);
-  assert.strictEqual(states[states.length - 1], "code", "có phiên: chờ nhập mã");
-  const tries = fetch.log.length;
-  await wait(60);
-  assert.strictEqual(fetch.log.length, tries, "đang chờ mã thì không gọi lại liên tục");
-  c.claim("1111");
-  await wait(120);
-  assert.strictEqual(states[states.length - 1], "code_wrong");
-  c.claim(" 4821 ");
-  await wait(150);
+  const c = client({ role: "patient", clientId: "tab1", fetch, storage, onState: (s) => states.push(s), onEvents: (ev, info) => codes.push(info.pairCode) });
+  c.open("police");
+  await wait(200);
+  assert.deepStrictEqual(fetch.log[0].body, { client_id: "tab1", area: "police" });
+  assert.deepStrictEqual(states.slice(0, 3), ["offline", "full", "open"]);
+  assert.strictEqual(codes[0], "4821", "chưa có người nghe: có mã để hiện");
+  assert.strictEqual(c.area(), "police");
+  assert.strictEqual((await c.invite()).url, "https://x/tro-chuyen");
   c.stop();
-  assert.strictEqual(fetch.log.filter((r) => r.url.indexOf("/v1/consult/patient") === 0).pop().body.code, "4821");
-  assert.strictEqual(states[states.length - 1], "open");
-  open = false;
-  const locked = client({ role: "patient", clientId: "tab2", fetch, storage: memoryStorage(), onState: (s) => states.push(s) });
-  locked.claim("9999");
-  await wait(120);
-  locked.stop();
-  assert.strictEqual(states[states.length - 1], "code_locked");
+  assert.strictEqual(JSON.parse(storage.data.dcv_consult_patient).token, "P");
+  assert.strictEqual(fetch.log.find((r) => r.url === "/v1/consult/invite").headers.Authorization, "Bearer P");
 }
 
-async function doctorSeesPairCode() {
-  const storage = memoryStorage({ dcv_consult_doctor: JSON.stringify({ room: "r1", token: "T", seq: 0 }) });
-  const infos = [];
-  const fetch = fakeFetch(() => json(200, view(1, [{ seq: 1, kind: "room_opened" }], { pair_code: "4821" })));
-  const c = client({ fetch, storage, onEvents: (ev, info) => infos.push(info.pairCode) });
-  c.resume();
-  await wait(60);
-  c.stop();
-  assert.strictEqual(infos[0], "4821");
-}
-
-async function doctorOpenConflictAndTakeover() {
+async function listenerJoinsByKeyOrCode() {
   const storage = memoryStorage();
   const fetch = fakeFetch((r) => {
-    if (r.url === "/v1/consult/open") return r.body.takeover ? json(201, { room: "r1", doctor_token: "D2", seq: 3 }) : json(409, { error: "room_open_elsewhere" });
-    return json(200, view(3, []));
+    if (r.url === "/v1/consult/join") return r.body.code === "1111" ? json(403, { error: "code_wrong" }) : json(200, { room: "r1", doctor_token: "D", seq: 2, area: "health" });
+    return json(200, view(2, [], { camera: true }));
   });
-  const c = client({ fetch, storage });
-  await assert.rejects(c.open(false), (e) => e.status === 409 && e.code === "room_open_elsewhere");
-  await c.open(true);
+  const cameras = [];
+  const c = client({ fetch, storage, onEvents: (ev, info) => cameras.push(info.camera) });
+  await assert.rejects(c.join({ code: "1111" }), (e) => e.status === 403 && e.code === "code_wrong");
+  assert.strictEqual(storage.data.dcv_consult_doctor, undefined);
+  await c.join({ key: "K" });
+  await wait(60);
   c.stop();
-  assert.strictEqual(JSON.parse(storage.data.dcv_consult_doctor).token, "D2");
-  assert.strictEqual(fetch.log[1].body.takeover, true);
+  assert.deepStrictEqual(fetch.log.filter((r) => r.url === "/v1/consult/join").map((r) => r.body), [{ client_id: "pc1", code: "1111" }, { client_id: "pc1", key: "K" }]);
+  assert.strictEqual(JSON.parse(storage.data.dcv_consult_doctor).token, "D");
+  assert.strictEqual(cameras[0], true);
+}
+
+function situationNames() {
+  assert.strictEqual(C.areaText("police", "Bác sĩ nói với bệnh nhân. Bệnh nhân chờ bác sĩ."), "Cán bộ nói với người dân. Người dân chờ cán bộ.");
+  assert.strictEqual(C.areaText("health", "Chờ bệnh nhân xác nhận"), "Chờ người bệnh xác nhận");
+  Object.keys(C.SITUATIONS).forEach((k) => ["title", "me", "peer", "tool"].forEach((f) => assert.ok(C.SITUATIONS[k][f], k + "." + f)));
 }
 
 function messageViewRules() {
@@ -232,10 +203,9 @@ function clientIdUsesSecureRandom() {
   await goneClearsStorageAndReportsClosed();
   await resetFlagPassedToOnEvents();
   await closedRoomEventStopsReading();
-  await patientClaimLoopsUntilRoom();
-  await patientClaimNeedsPairingCode();
-  await doctorSeesPairCode();
-  await doctorOpenConflictAndTakeover();
+  await signerOpensAndRetriesUntilServerHasRoom();
+  await listenerJoinsByKeyOrCode();
+  situationNames();
   messageViewRules();
   clientIdUsesSecureRandom();
   console.log("PASS consult_client");

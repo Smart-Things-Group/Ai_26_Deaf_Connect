@@ -1,5 +1,5 @@
 // Trình báo công an bằng hình: sự việc -> đồ bị mất -> nơi, lúc -> xác nhận (DCV-107, 29-12-2026).
-// Mở từ phiên trình báo (/patient/) thì gửi cho máy cán bộ; mở từ Trang chủ thì hiện chữ lớn và đọc thành tiếng.
+// Mở từ phiên trình báo (/ky-hieu) thì gửi cho máy cán bộ; mở từ Trang chủ thì hiện chữ lớn và đọc thành tiếng.
 // Câu ghép theo mẫu cố định, không dùng AI. Không lưu, không gửi ra Internet (giọng đọc trên máy chủ).
 (function (root) {
 "use strict";
@@ -103,7 +103,7 @@ function leave() {
   stopVoice();
   var home = "/?camera=browser";
   try { home = sessionStorage.getItem("dcv_home") || home; if (!inRoom()) sessionStorage.setItem("dcv_area", "police"); } catch (e) { /* bỏ qua */ }
-  location.href = inRoom() ? "/patient/?area=police" : home;
+  location.href = inRoom() ? "/ky-hieu?area=police" : home;
 }
 
 // ---------- đọc thành tiếng (giọng trên máy chủ) ----------

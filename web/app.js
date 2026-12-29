@@ -4,10 +4,10 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-29-home-first";
-// Trang /patient/ (iPad bệnh nhân trong phiên khám, 22-12-2026): luôn dùng camera của iPad, không lưu hội thoại,
+var WEB_BUILD = "2026-12-29-qr";
+// Trang /ky-hieu (máy người ký trong phiên trò chuyện; địa chỉ cũ /ky-hieu): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
-var ROLE = /^\/patient\/?$/.test(location.pathname || "") ? "patient" : "";
+var ROLE = /^\/(ky-hieu|patient)\/?$/.test(location.pathname || "") ? "patient" : "";
 var skeleton = window.SignSkeleton ? window.SignSkeleton.create(document.getElementById("skeleton"), function () {
   var media = $(CLIENT_MODE ? "preview" : "video");
   if (!running || currentPage !== "sign" || linkProblem || cameraSwitch || !media.classList.contains("on")) return null;
@@ -172,7 +172,7 @@ function cameraConstraints(face, exact) {
     ? { facingMode: mode, width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } }
     : { facingMode: mode, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } };
 }
-// Ngược sáng (27-12): chỉ trang /patient/. Đo sáng ở người ký mỗi 0,7 s trên ảnh sắp gửi, xem web/exposure.js.
+// Ngược sáng (27-12): chỉ trang /ky-hieu. Đo sáng ở người ký mỗi 0,7 s trên ảnh sắp gửi, xem web/exposure.js.
 var exposure = null, exposureAt = 0, exposureCanvas = null, lastPose = null;
 var BACKLIT = ["wait", "Ngược sáng · khó thấy tay", "Đèn hoặc cửa sổ ở sau lưng người ký. Xoay máy hoặc tắt đèn phía sau."];
 function checkExposure(canvas) {
@@ -1444,7 +1444,7 @@ $("auto-speak").dataset.ic = chat.autoSpeak ? "volume-2" : "volume-x"; $("auto-s
 if (ROLE === "patient") {
   document.body.classList.add("role-patient");
   $("toggle").hidden = true;
-  // Bệnh nhân không cần thông số kỹ thuật; khi đo tốc độ thì mở /patient/?fps=1 (23-12).
+  // Bệnh nhân không cần thông số kỹ thuật; khi đo tốc độ thì mở /ky-hieu?fps=1 (23-12).
   if (!/[?&]fps=1(&|$)/.test(location.search || "")) $("fps").hidden = true;
 } else {
   showPage("home");
@@ -1468,7 +1468,7 @@ window.DeafConnectPages = {
   startMic: startMic,
   stopMic: stopMic
 };
-// Móc cho patient.js (trang /patient/): bật/tắt camera, tạm dừng khi avatar ký, nhận câu ký đã ghép.
+// Móc cho patient.js (trang /ky-hieu): bật/tắt camera, tạm dừng khi avatar ký, nhận câu ký đã ghép.
 var sentenceHooks = [], activityHooks = [], pauseWanted = false, lastPhase = "";
 function pausedNow() { return pauseWanted && !stillReceiving(); }
 function reportActivity() {

@@ -35,11 +35,11 @@ $("home-areas").innerHTML = AREAS.map(function (a) {
 // hình động ký hiệu, tên, mô tả, nơi mở
 var HUBS = {
   health: { name: "Y tế", title: "Bạn cần gì về sức khỏe?", cards: [
-      ["kham_benh", "Khám với bác sĩ", "Ký hiệu, xem nhân vật 3D ký lại lời bác sĩ. Dùng hai máy.", "/patient/"],
+      ["kham_benh", "Khám với bác sĩ", "Ký hiệu, xem nhân vật 3D ký lại lời bác sĩ. Dùng hai máy.", "/ky-hieu?area=health"],
       ["dau_bung", "Mô tả triệu chứng", "Chạm vào chỗ đau rồi chọn hình. Không cần ký hay gõ chữ.", "/web/symptom.html"]],
     phrases: [["Tôi bị đau bụng.", "frown"], ["Tôi bị khó thở.", "wind"], ["Tôi cần đi vệ sinh.", "toilet"], ["Xin gọi người nhà giúp tôi.", "phone"]] },
   police: { name: "Trình báo công an", title: "Bạn cần báo chuyện gì?", cards: [
-      ["cong_an", "Trình báo với cán bộ", "Ký hiệu, chọn câu nhanh hoặc chọn hình. Dùng hai máy.", "/patient/?area=police"],
+      ["cong_an", "Trình báo với cán bộ", "Ký hiệu, chọn câu nhanh hoặc chọn hình. Dùng hai máy.", "/ky-hieu?area=police"],
       ["trom_cap", "Kể lại bằng hình", "Chọn sự việc, đồ bị mất, nơi và lúc mất.", "/web/report.html"]],
     phrases: [["Tôi bị mất đồ.", "package-search"], ["Tôi là người Điếc.", "ear-off"], ["Tôi không nói được.", "mic-off"], ["Xin gọi người nhà giúp tôi.", "phone"]], danger: true }
 };

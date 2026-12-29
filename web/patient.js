@@ -1,4 +1,4 @@
-// Giao diện iPad bệnh nhân trong phiên khám (/patient/, 22-12-2026).
+// Máy người ký trong phiên trò chuyện (/ky-hieu, 22 và 29-12-2026): mở phiên, hiện mã QR, rồi ký.
 // Camera của iPad nhận ký hiệu (app.js), câu ký gửi ngay cho bác sĩ (nhãn "chưa xác nhận") rồi bệnh nhân Đúng / Xem lại / Bỏ.
 // Câu bác sĩ hiện chữ lớn; avatar ký phần ký được (câu phủ định, số, mức độ chỉ hiện chữ). Avatar ký thì camera tạm dừng.
 // Câu nhanh (23-12): bệnh nhân không cần ký vẫn nói được với bác sĩ.
@@ -15,18 +15,18 @@ var makePlayer = window.__dcvSignPlayerFactory || function (canvas, handlers) {
   return import("/web/signs.js").then(function (m) { return m.createSignPlayer(canvas, handlers); });
 };
 
-// DCV-107: phiên trình báo công an dùng lại màn này; lĩnh vực do máy cán bộ chọn lúc mở phiên. T() đổi cách gọi.
+// Lĩnh vực do người ký chọn ở Trang chủ (?area=...). Chữ giao diện viết theo "bác sĩ" / "bệnh nhân"; T() đổi cách gọi.
 var area = "health", applyArea = C.areaSwitcher(document);
 function T(text) { return C.areaText(area, text); }
 function setArea(next) {
-  area = next === "police" ? "police" : "health";
+  area = C.SITUATIONS[next] ? next : "health";
   applyArea(area);
-  $("open-symptoms").hidden = area === "police";
-  $("open-report").hidden = area !== "police";
+  for (var key in C.SITUATIONS) $(C.SITUATIONS[key].tool).hidden = key !== area;
+  $("room-title").textContent = $("invite-area").textContent = C.situation(area).title;
 }
-var askedArea = /[?&]area=police(&|$)/.test(location.search || "") ? "police" : "health";
+var asked = /[?&]area=([a-z]+)/.exec(location.search || ""), askedArea = asked && C.SITUATIONS[asked[1]] ? asked[1] : null;
 
-// Máy tính bảng mở thẳng địa chỉ /patient/ thì vào Trang chủ theo lĩnh vực trước (chủ dự án 29-12). Đi từ Trang chủ sang
+// Máy tính bảng mở thẳng địa chỉ /ky-hieu thì vào Trang chủ theo lĩnh vực trước (chủ dự án 29-12). Đi từ Trang chủ sang
 // (areas.js đã ghi dcv_home) hoặc đang ở trong phiên thì ở lại màn này.
 function openedDirectly(room) {
   try { return !room && !sessionStorage.getItem("dcv_home") && !/[?&]fps=1/.test(location.search); } catch (e) { return false; }
@@ -37,6 +37,8 @@ var player = null, loading = null;
 // job: lượt avatar đang nạp hoặc đang ký {owner: "doctor" | "self", seq, count}; playing = job khi avatar thật sự đang ký.
 // replayWanted: seq câu người ký muốn xem lại, chờ avatar ký xong câu của bác sĩ.
 var job = null, playing = null, replayWanted = null, typing = false;
+var spokenPartner = 0;       // seq câu từ camera người nghe đã đọc to
+var partnerCamera = false;   // người nghe đang quay bằng máy của họ: camera máy này nghỉ
 var activity = { signing: false, cameraOk: true, paused: false }, sentStatus = "", statusTimer = null;
 
 var client = C.createClient({
@@ -46,29 +48,62 @@ var client = C.createClient({
 });
 if (openedDirectly(client.hasRoom())) { location.replace("/?camera=browser"); return; }
 
-// ---------- màn chờ / vào phiên ----------
-function showWaiting(note, askCode) {
+// ---------- màn mã QR / vào phiên ----------
+// Người ký mở phiên; người nghe quét QR (hoặc nhập mã 4 số trên máy tính) thì màn này tự chuyển sang màn ký.
+var shownCode = null;
+function showWaiting(state) {   // "invite" | "loading" | "ended"
   $("patient-waiting").hidden = false;
   $("sign-page").hidden = true;
-  $("patient-waiting-note").textContent = T(note || "");
-  $("pair-form").hidden = !askCode;
-  if (!inRoom) setArea(askedArea);
-  $("patient-waiting-title").textContent = T(askCode ? "Nhập mã của bác sĩ" : "Chờ bác sĩ mở phiên khám");
-  $("patient-waiting-hint").textContent = T(askCode ? "Bác sĩ đã mở phiên. Nhập mã 4 số đang hiện trên màn hình bác sĩ."
-    : "Khi bác sĩ mở phiên, nhập mã 4 số hiện trên màn hình bác sĩ.");
-  if (askCode && $("pair-input").focus) $("pair-input").focus();
+  $("invite-box").hidden = state !== "invite";
+  $("ended-box").hidden = state !== "ended";
+  $("invite-loading").hidden = state !== "loading";
+}
+function inviteNote(text) { $("invite-note").textContent = text || ""; $("invite-note").hidden = !text; }
+function drawQr(rows) {
+  var n = rows.length, path = "";
+  rows.forEach(function (row, y) { for (var x = 0; x < n; x++) if (row[x] === "1") path += "M" + x + " " + y + "h1v1h-1z"; });
+  $("invite-qr").innerHTML = '<svg viewBox="-3 -3 ' + (n + 6) + " " + (n + 6) + '" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><path d="' + path + '"/></svg>';
+}
+async function showInvite(code) {
+  if (inRoom) leaveRoom();
+  if (code === shownCode) return;
+  shownCode = code;
+  if ($("patient-waiting").hidden || $("invite-box").hidden) showWaiting("loading");
+  try {
+    var res = await client.call("GET", "/v1/consult/invite");
+    if (!res.ok) throw new Error("invite_" + res.status);
+    var data = await res.json();
+    if (code !== shownCode) return;
+    $("invite-code").textContent = data.code;
+    $("invite-url").textContent = data.url || "";
+    $("invite-pc").hidden = !data.url;
+    $("invite-qr").hidden = !data.qr;
+    if (data.qr) drawQr(data.qr);
+    inviteNote(data.url ? "" : "Máy này chưa nối WiFi nên máy khác chưa vào được. Hãy nối WiFi rồi bấm Hiện mã mới.");
+    showWaiting("invite");
+  } catch (e) {
+    if (code === shownCode) { shownCode = null; }   // lần đọc sự kiện kế tiếp (vài giây) sẽ thử lại
+  }
+}
+function openRoom() { shownCode = null; showWaiting("loading"); $("invite-loading").textContent = "Đang tạo mã…"; client.open(area); }
+function goHome() {
+  var home = "/?camera=browser";
+  try { home = sessionStorage.getItem("dcv_home") || home; } catch (e) { /* giữ mặc định */ }
+  location.href = home;
 }
 function enterRoom() {
   inRoom = true;
+  shownCode = null;
   setArea(client.area());
-  $("pair-input").value = "";
-  $("pair-form").hidden = true;
+  unlockAudio();   // đã chạm ở Trang chủ nên phần lớn trình duyệt cho phát tiếng luôn; bị chặn thì lần chạm sau tự mở
   $("patient-waiting").hidden = true;
   $("patient-panel").hidden = false;
   $("patient-avatar-box").hidden = false;
-  if (!current) { $("avatar-note").textContent = T("Avatar sẽ ký câu của bác sĩ ở đây."); $("doctor-text").textContent = T("Chờ bác sĩ…"); }
+  if (!current) { $("avatar-note").textContent = T("Nhân vật 3D ký lời bác sĩ ở đây."); $("doctor-text").textContent = T("Chờ bác sĩ…"); }
   sign.start();
+  updateCamera();
   sentStatus = "";
+  spokenPartner = 0;
   reportStatus();
 }
 function leaveRoom() {
@@ -78,20 +113,25 @@ function leaveRoom() {
   sign.stop();
   current = null; review = null; replayWanted = null;
   closeType(true);
-  $("doctor-text").textContent = "Chờ bác sĩ…";
+  $("doctor-text").textContent = T("Chờ bác sĩ…");
   $("doctor-text").className = "doctor-text empty";
   $("doctor-signs").innerHTML = "";
-  $("avatar-note").textContent = "Avatar sẽ ký câu của bác sĩ ở đây.";
+  $("avatar-note").textContent = T("Nhân vật 3D ký lời bác sĩ ở đây.");
   $("ack-row").hidden = true;
   $("doctor-offline").hidden = true;
   $("quick-sheet").hidden = true;
   $("patient-toast").hidden = true;
+  setPartnerCamera(false);
+  $("room-menu").hidden = true;
   renderReview();
-  showWaiting("");
 }
 function handleState(state) {
-  if (state === "open") { if (!inRoom) enterRoom(); $("doctor-offline").hidden = true; return; }
-  if (state === "closed") { leaveRoom(); client.claim(); return; }
+  if (state === "open") { $("doctor-offline").hidden = true; return; }   // vào màn ký hay hiện QR: handleEvents quyết định
+  if (state === "closed") {
+    if (inRoom) { leaveRoom(); showWaiting("ended"); }
+    else if (!leaving) openRoom();   // mã hết hạn (máy ngủ lâu) hoặc phiên cũ đã đóng: tạo phiên mới
+    return;
+  }
   if (inRoom) {
     if (state === "offline") {
       $("doctor-offline").textContent = "Mất kết nối tới máy chủ… Đang kết nối lại.";
@@ -99,20 +139,62 @@ function handleState(state) {
     }
     return;
   }
-  if (state === "code") { showWaiting("", true); return; }
-  if (state === "code_wrong") { $("pair-input").value = ""; showWaiting("Mã chưa đúng. Xem lại mã trên màn hình bác sĩ rồi nhập lại.", true); return; }
-  if (state === "code_locked") {
-    $("pair-input").value = "";
-    showWaiting("Nhập sai nhiều lần. Chờ 30 giây; bác sĩ sẽ thấy mã mới.", true);
-    return;
-  }
-  showWaiting(state === "taken" ? "Một máy tính bảng khác đang ở trong phiên khám. Bác sĩ có thể cho máy này vào."
-    : state === "offline" ? "Đang kết nối tới máy chủ…" : "");
+  if (!$("invite-box").hidden) { inviteNote("Mất kết nối, đang thử lại…"); return; }
+  $("invite-loading").textContent = state === "full" ? "Máy chủ đang đủ cuộc trò chuyện. Đang chờ tới lượt…" : "Đang kết nối tới máy chủ…";
+}
+
+// ---------- kết thúc, đổi người nghe ----------
+var leaving = false;   // đang về Trang chủ: phiên đóng thì không tạo mã mới nữa
+async function endRoom() {
+  try { await client.end(); return true; } catch (e) { toast("Chưa kết thúc được. Kiểm tra kết nối rồi thử lại."); return false; }
+}
+function toggleMenu(on) { $("room-menu").hidden = !on; }
+$("room-more").addEventListener("click", function () { toggleMenu($("room-menu").hidden); });
+$("room-home").addEventListener("click", async function () {
+  if (!confirm("Kết thúc cuộc trò chuyện và về Trang chủ?")) return;
+  if (await endRoom()) goHome();
+});
+$("room-end").addEventListener("click", async function () {
+  toggleMenu(false);
+  if (confirm("Kết thúc cuộc trò chuyện? Nội dung trên cả hai máy sẽ bị xóa.")) await endRoom();
+});
+$("room-new-code").addEventListener("click", function () {
+  toggleMenu(false);
+  if (confirm(T("Đổi sang người khác? Máy của bác sĩ hiện tại sẽ ra khỏi cuộc trò chuyện."))) newCode();
+});
+function newCode() {
+  client.release().catch(function () {
+    var text = "Chưa đổi được mã. Kiểm tra kết nối rồi thử lại.";
+    if (inRoom) toast(text); else inviteNote(text);
+  });
+}
+$("invite-retry").addEventListener("click", newCode);
+$("invite-home").addEventListener("click", async function () {
+  leaving = true;
+  client.stop();   // đang chờ tạo phiên thì thôi
+  if (client.hasRoom()) { try { await client.end(); } catch (e) { /* server tự đóng phiên chưa có người nghe */ } }
+  goHome();
+});
+$("ended-home").addEventListener("click", goHome);
+$("ended-again").addEventListener("click", function () { unlockAudio(); openRoom(); });
+
+// ---------- camera của người nghe ----------
+function setPartnerCamera(on) {
+  if (on === partnerCamera) return;
+  partnerCamera = on;
+  $("partner-camera").hidden = !on;
+  document.body.classList.toggle("partner-filming", on);   // ẩn dòng hướng dẫn của camera máy này
+  if (inRoom) { updateCamera(); reportStatus(); }
 }
 
 // ---------- sự kiện từ server ----------
 function handleEvents(events, info) {
   var peers = info.peers || {};
+  if (info.pairCode) { showInvite(info.pairCode); return; }   // chưa có người nghe
+  if (!inRoom) enterRoom();
+  setPartnerCamera(!!info.camera && peers.doctor !== false);   // máy người nghe mất kết nối thì camera máy này chạy lại
+  $("room-peer").textContent = T(peers.doctor === false ? "Bác sĩ đang mất kết nối" : "Bác sĩ đang kết nối");
+  $("room-peer").classList.toggle("off", peers.doctor === false);
   if (inRoom && peers.doctor === false) {
     $("doctor-offline").textContent = T("Bác sĩ đang mất kết nối… Bạn vẫn ký được, câu sẽ gửi khi có lại kết nối.");
     $("doctor-offline").hidden = false;
@@ -123,7 +205,14 @@ function handleEvents(events, info) {
   events.forEach(function (event) {
     if (event.kind === "message" && event.from === "doctor") latest = event;
     else if (event.kind === "ack" && event.from === "patient" && event.value !== "replay") acks[event.message] = event.value;
-    else if (event.kind === "sign" && event.from === "patient") review = { seq: event.seq, text: event.text, signs: (event.replay || {}).signs || [] };
+    else if (event.kind === "sign" && event.from === "patient") {
+      // Câu nhận từ camera người nghe: máy này đọc to như khi ký trước camera của mình (chủ dự án 29-12). Đọc một lần.
+      if (event.via === "partner" && event.seq > Math.max(info.handled, spokenPartner) && C.replayable(event)) {
+        spokenPartner = event.seq;
+        speak(event.text);
+      }
+      review = { seq: event.seq, text: event.text, signs: (event.replay || {}).signs || [] };
+    }
     else if (event.kind === "sign_status" && review && event.sign === review.seq) review = null;
   });
   if (latest) showMessage(latest, latest.seq > info.handled && C.replayable(latest));
@@ -219,8 +308,8 @@ function avatarEnded() {
   stopAvatar(true);
   if (review && replayWanted === review.seq) replaySign();
 }
-// Camera nghỉ khi avatar ký hoặc khi đang gõ chữ (tay gõ phím không bị nhận thành ký hiệu).
-function updateCamera() { if (playing || typing) sign.pause(); else sign.resume(); }
+// Camera nghỉ khi avatar ký, khi người nghe đang quay bằng máy của họ, hoặc khi đang gõ chữ (tay gõ phím không bị nhận thành ký hiệu).
+function updateCamera() { if (playing || typing || partnerCamera) sign.pause(); else sign.resume(); }
 
 // ---------- xem lại câu vừa ký (DCV-109) ----------
 function wantReplay(seq) {
@@ -254,7 +343,7 @@ function localVoice(text, pace) {
   synth.speak(u);
   return true;
 }
-// Tự phát tiếng, không bắt ai chạm (chủ dự án 28-12): lần chạm "Vào phiên khám" mở một AudioContext; trình duyệt (kể cả
+// Tự phát tiếng, không bắt ai chạm (chủ dự án 28-12): vào phiên là mở một AudioContext; trình duyệt (kể cả
 // Chrome Android, Safari) cho AudioContext đã mở trong lúc chạm phát tiếp mọi câu về sau mà không cần chạm thêm.
 // Thẻ <audio> chỉ là đường dự phòng. Trang tự tải lại thì AudioContext chưa mở được: bất kỳ lần chạm nào trên màn hình
 // (ký xong, Đúng/Xem lại/Bỏ, Câu nhanh) cũng mở lại, và câu chưa phát được sẽ tự phát ngay, không cần nút riêng.
@@ -487,6 +576,7 @@ var QUICK_POLICE = [
   ["Trình báo", [["Tôi bị mất đồ.", "package-search"], ["Tôi không thấy người lấy.", "eye-off"], ["Tôi có thấy người lấy.", "eye"], ["Xin gọi người nhà giúp tôi.", "phone"]]],
   ["Kết thúc", [["Tôi đã hiểu, cảm ơn cán bộ.", "thumbs-up"]]]
 ];
+var QUICK_BY_AREA = { health: QUICK, police: QUICK_POLICE };
 var toastTimer = null;
 function toast(text) {
   $("patient-toast").textContent = text;
@@ -497,7 +587,7 @@ function toast(text) {
 function renderQuick() {
   var list = $("quick-list");
   list.innerHTML = "";
-  (area === "police" ? QUICK_POLICE : QUICK).forEach(function (group) {
+  (QUICK_BY_AREA[area] || QUICK).forEach(function (group) {
     var head = document.createElement("h3");
     head.className = "quick-group";
     head.textContent = group[0];
@@ -577,20 +667,12 @@ $("open-report").addEventListener("click", function () {
   send("status", { activity: "report", camera: "off" }).then(function () { location.href = "/web/report.html"; });
 });
 
-$("pair-form").addEventListener("submit", function (event) {
-  event.preventDefault();
-  var code = String($("pair-input").value || "").replace(/\D/g, "");
-  if (code.length !== 4) { $("patient-waiting-note").textContent = "Mã gồm 4 chữ số."; return; }
-  $("patient-waiting-note").textContent = "Đang kiểm tra mã…";
-  unlockAudio();   // lần chạm này mở khóa âm thanh cho các câu đọc tự động về sau
-  client.claim(code);
-});
-
-try { $("patient-home").href = sessionStorage.getItem("dcv_home") || "/?camera=browser"; } catch (e) { /* giữ mặc định */ }
 $("quick-sheet").hidden = true;
 $("type-sheet").hidden = true;
 showOwner();
 $("patient-toast").hidden = true;
-showWaiting("");
-client.claim();
+setPartnerCamera(false);
+// Quay lại từ màn chọn hình / triệu chứng, hoặc tải lại trang: vào tiếp phiên đang mở. Chọn lĩnh vực khác thì mở phiên mới.
+setArea(askedArea || client.area());
+if (client.hasRoom() && client.area() === area) { showWaiting("loading"); client.resume(); } else openRoom();
 })();
