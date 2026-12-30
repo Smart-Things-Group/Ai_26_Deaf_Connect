@@ -1,6 +1,6 @@
 # Dò bàn tay bằng GPU trên Jetson: giải pháp và số đo (30-12-2026)
 
-- **Trạng thái:** thử nghiệm trên nhánh `jetson-gpu-hands`. Server trên nhánh có tùy chọn `--gpu-hands`, mặc định tắt; chưa bật ở đâu, chưa gộp vào `main`. Gate không đổi.
+- **Trạng thái:** 30-12 chiều, chủ dự án yêu cầu triển khai: đã gộp vào `feat/doctor-patient`, bật trên Jetson 8443 cùng `--low-light`. Laptop không dùng (GPU Intel chậm hơn CPU). Gate không đổi.
 - **Yêu cầu:** chủ dự án 30-12: làm trên nhánh riêng, không ảnh hưởng mã đang chạy, tìm hướng tốt nhất.
 - **Máy:** Jetson Orin Nano, JetPack 5.1.3, 15W, CUDA 11.4, TensorRT 8.5.2, MediaPipe 0.10.18, Python 3.12.
 
@@ -92,6 +92,20 @@ Mỗi bước quét chấm tối đa 6 cửa sổ. Trước: tính đặc trưng
 ## Chủ dự án thử bằng điện thoại (30-12, 15:53–15:58, trước khi sửa phần chấm từ)
 
 114 lần ra từ, đủ 15/16 từ (chưa thấy "Mệt mỏi"), không lỗi. Lúc có tay trong khung: trung vị 14,6 ảnh/s, thấp nhất 9,2. Chủ dự án nhận xét độ chính xác khá tốt. Không ghi lại đã ký từ gì nên không tính được tỉ lệ đúng.
+
+## Ngược sáng trên GPU và số đo bản triển khai (30-12, chiều)
+
+Hai model của `--low-light` cũng chạy TensorRT FP32 (sai lệch lớn nhất 0,00143). 32 clip, ánh sáng mô phỏng bằng `backlight_spike`, 15 ảnh/s:
+
+| Cách chạy | Ngược sáng mạnh: đúng | Ánh sáng thường: đúng |
+|---|---|---|
+| GPU + `--low-light` | 26/32 | 28/32 |
+| CPU + `--low-light` | 28/32 | không đo |
+| GPU, không `--low-light` | 3/32 | 28/32 |
+
+Hai clip chênh giữa CPU và GPU: từ đúng vẫn có, GPU ra thêm một từ thừa ở cuối.
+
+HTTPS, gửi 20 ảnh/s, có `--low-light`: 1 phiên 19 ảnh/s, 3 phiên 11 ảnh/s mỗi phiên; ngược sáng mạnh 13 và 9 ảnh/s; 0 lỗi. Mỗi ô chỉ 20 giây; chưa chạy lại 30 phút.
 
 ## Bật thử
 
