@@ -18,6 +18,13 @@ LIBRARY = "libtrt_run.so"
 MODELS = {   # tên: (SHA-256 của ONNX chuyển từ hand_landmarker_float16_v1.task, cạnh ảnh vào, số đầu ra)
     "hand_detector": ("f6b1a9c9f334808cf6e32aa60f835615410cfc99d0c01f85e2650aaf73e20c09", 192, 2),
     "hand_landmarks_detector": ("c046d32ae827b4224031f49ff8aae192761f7dba3096c0817fa3f71cec532d47", 224, 4)}
+# Hai model của --low-light (hand_rescue.py): tên: (SHA-256, tên đầu vào, cỡ vào, {đầu ra: cỡ}). rtmw_m là bước chậm nhất trên CPU Jetson.
+RESCUE_FOLDER = "hand_rescue"
+RESCUE = {
+    "mp_landmark_dark": ("53768d93615d2fd1b24aa45ba13748b245aabf26fb8d1a2e9d53bbfac99d9ba0", "input_1", (1, 224, 224, 3),
+                         {"Identity": (1, 63), "Identity_1": (1, 1)}),
+    "rtmw_m": ("936fca9632e6f9fa295bdc9090b4b936a1454470f0b09ef802d4790b9bbb563c", "input", (1, 3, 256, 192),
+               {"simcc_x": (1, 133, 384), "simcc_y": (1, 133, 512)})}
 CHECK_LIMIT = .02   # sai lệch lớn nhất cho phép so với CPU ở ảnh kiểm tra lúc khởi động, tính theo độ lớn đầu ra
 SUBSET = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18]   # điểm dùng để tính vùng tay cho ảnh sau
 Z_NORM = .4
@@ -181,7 +188,29 @@ class Net:
 
 def probe(size):
     """Ảnh cố định để so GPU với CPU lúc khởi động."""
-    return np.random.default_rng(7).random((1, size, size, 3), np.float32)
+    return probe_shape((1, size, size, 3))
+
+
+def probe_shape(shape):
+    return np.random.default_rng(7).random(shape, np.float32)
+
+
+def load_rescue(models):
+    """({tên: hàm chạy model --low-light trên GPU}, sai lệch lớn nhất). Ném lỗi nếu thiếu file hoặc lệch, như load()."""
+    folder = Path(models) / FOLDER
+    expected, nets, worst = np.load(folder / "check_rescue.npz"), {}, 0.
+    for name, (_, source, shape, outputs) in RESCUE.items():
+        net = Net(folder / LIBRARY, folder / (name + "_fp32.engine"), source, list(outputs))
+
+        def run(x, net=net, shapes=tuple(outputs.values())):
+            return [value.reshape(size) for value, size in zip(net(x), shapes)]
+        for i, got in enumerate(run(probe_shape(shape))):
+            want = expected["%s_%d" % (name, i)]
+            worst = max(worst, float(np.abs(got - want).max() / max(1., np.abs(want).max())))
+        nets[name] = run
+    if not worst <= CHECK_LIMIT:
+        raise RuntimeError("GPU result differs from CPU: %.3g" % worst)
+    return nets, worst
 
 
 def load(models):

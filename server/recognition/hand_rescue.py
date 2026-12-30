@@ -5,6 +5,7 @@ kéo sáng theo vùng đầu + vai cho Pose, lấy vùng tay từ khuỷu/cổ t
 hình 21 điểm. Không ngược sáng: trả đúng kết quả của HandPoseTracker. Số đo: experiments/backlight_spike/README.md.
 """
 import hashlib
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -22,14 +23,28 @@ SAMPLE_MS, LOST_HAND_GAP_S = 50, .40   # đi kèm tùy chọn: ký nhanh và n�
 
 
 class Model:
-    def __init__(self, path):
+    """gpu: hàm chạy cùng model trên GPU (gpu_hands.load_rescue); lỗi thì phiên này chuyển hẳn về CPU."""
+
+    def __init__(self, path, gpu=None):
+        self._path, self._gpu = path, gpu
+        if gpu is None:
+            self._open()
+
+    def _open(self):
         import onnxruntime
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads, options.log_severity_level = 2, 3
-        self._net = onnxruntime.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+        self._net = onnxruntime.InferenceSession(str(self._path), options, providers=["CPUExecutionProvider"])
         self._name = self._net.get_inputs()[0].name
 
     def __call__(self, x):
+        if self._gpu is not None:
+            try:
+                return self._gpu(x)
+            except Exception:
+                logging.getLogger(__name__).exception("gpu_hands_failed in hand rescue; this session continues on the CPU")
+                self._gpu = None
+                self._open()
         return self._net.run(None, {self._name: x})
 
 
@@ -100,13 +115,13 @@ def region_from_pose(q, side, w, h):
 
 
 class Rescuer:
-    def __init__(self, folder):
-        folder = Path(folder)
+    def __init__(self, folder, gpu=None):
+        folder, gpu = Path(folder), gpu or {}
         for name, digest in FILES.items():
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise ValueError("%s: SHA256 does not match" % name)
-        self._landmark = Model(folder / "mp_landmark_dark.onnx")
-        self._whole = Model(folder / "rtmw_m.onnx")
+        self._landmark = Model(folder / "mp_landmark_dark.onnx", gpu.get("mp_landmark_dark"))
+        self._whole = Model(folder / "rtmw_m.onnx", gpu.get("rtmw_m"))
         self._last = [None, None]
 
     def reset(self):
@@ -180,9 +195,9 @@ class Rescuer:
 
 
 class LowLightTracker(HandPoseTracker):
-    def __init__(self, task_path, pose_task_path, models):
+    def __init__(self, task_path, pose_task_path, models, rescue_gpu=None):
         super().__init__(task_path, pose_task_path)
-        self._rescue, self._last_pose = Rescuer(Path(models) / "hand_rescue"), None
+        self._rescue, self._last_pose = Rescuer(Path(models) / "hand_rescue", rescue_gpu), None
 
     def _detect(self, image, timestamp_ms):
         table = stretch_table(image.numpy_view(), self._last_pose)

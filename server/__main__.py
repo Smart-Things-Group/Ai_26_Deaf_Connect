@@ -149,13 +149,14 @@ def main():
     log.info("preflight PASS: model=%s, SHA256, metadata, MediaPipe; max error %.3g", args.model, error)
 
     task = task_path(MODELS_PATH)
+    rescue_gpu = {}   # điền ở dưới khi bật --gpu-hands
     if classifier.uses_pose:
         pose_task = pose_task_path(MODELS_PATH)
         log.info("Model %s: hands + Pose Lite, thresholds %s", args.model, classifier.decoder_config)
 
         def make_tracker():
             if args.low_light:
-                return LowLightTracker(task, pose_task, MODELS_PATH)
+                return LowLightTracker(task, pose_task, MODELS_PATH, rescue_gpu)
             return HandPoseTracker(task, pose_task)
     else:
         def make_tracker():
@@ -174,6 +175,14 @@ def main():
                 tracker.gpu = gpu_hands.Hands(*nets)
                 return tracker
             log.info("GPU hands: ON (TensorRT FP32, max error %.3g against the CPU)", worst)
+            if args.low_light:
+                try:
+                    found, worst = gpu_hands.load_rescue(MODELS_PATH)
+                except Exception as exc:
+                    log.warning("GPU hand rescue: OFF, using the CPU (%s: %s)", type(exc).__name__, exc)
+                else:
+                    rescue_gpu.update(found)
+                    log.info("GPU hand rescue: ON (max error %.3g against the CPU)", worst)
     writer, composer_factory, fixed = None, None, list(classifier.texts.values())
     settings = None
     if args.edition != "demo":

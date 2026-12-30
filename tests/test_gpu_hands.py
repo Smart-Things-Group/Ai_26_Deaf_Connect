@@ -112,6 +112,23 @@ class FallbackTest(unittest.TestCase):
         self.assertIs(t._hands(type("I", (), {"numpy_view": lambda self: IMAGE})(), 1), x)
         self.assertEqual((len(t.overlay_hands), len(t.overlay_hands[0]), t._landmarker.calls), (1, 21, 0))
 
+    def test_rescue_model_error_moves_to_the_cpu_model(self):
+        from server.recognition.hand_rescue import Model
+
+        def broken(x):
+            raise RuntimeError("TensorRT run failed: 2")
+        model = Model("unused.onnx", broken)
+        model._open = lambda: setattr(model, "_net", type("N", (), {"run": lambda self, names, feed: ["cpu", list(feed)]})())
+        model._name = "input"
+        with self.assertLogs("server.recognition.hand_rescue", "ERROR"):
+            self.assertEqual(model(IMAGE), ["cpu", ["input"]])
+        self.assertEqual(model(IMAGE), ["cpu", ["input"]])
+        self.assertEqual(Model("unused.onnx", lambda x: "gpu")(IMAGE), "gpu")
+
+    def test_rescue_hashes_match_the_low_light_option(self):
+        from server.recognition import gpu_hands, hand_rescue
+        self.assertEqual({k + ".onnx": v[0] for k, v in gpu_hands.RESCUE.items()}, hand_rescue.FILES)
+
     def test_missing_files_raise_so_the_server_can_stay_on_cpu(self):
         with self.assertRaises(OSError):
             load("no_such_folder")
