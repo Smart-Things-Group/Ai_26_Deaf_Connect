@@ -37,7 +37,8 @@ class RollingRecognizer(Recognizer):
         # Lớp ẩn không hiện ra và không giải thích đoạn ký: giống một ký hiệu ngoài phạm vi.
         self._hidden = frozenset(getattr(classifier, "hidden", ()))
         self._decoder = RollingDecoder(classifier.probabilities, classifier.labels, self._on_step,
-                                       config=getattr(classifier, "decoder_config", LOCKED), windowed=self._pose)
+                                       config=getattr(classifier, "decoder_config", LOCKED), windowed=self._pose,
+                                       score_many=classifier.probabilities_many if getattr(classifier, "scores_many", False) else None)
         self._sample_ms = getattr(classifier, "sample_ms", None) or SAMPLE_MS
         self._steps = []
         self._samples = []      # các mẫu đã đưa vào bộ quét, để ghi mốc của từ

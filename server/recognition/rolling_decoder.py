@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from . import batch_windows
 from .classifier import UNKNOWN
 from .hand_fill import fill
 from .landmarks import HAND_SLICES, hand_present
@@ -175,7 +176,10 @@ class RollingDecoder:
     score trả None khi cửa sổ không dùng được (không thấy vai) thì cửa sổ đó bị bỏ.
     """
 
-    def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED, windowed=False):
+    def __init__(self, score, labels, on_step=lambda now, label, probability: None, config=LOCKED, windowed=False,
+                 score_many=None):
+        # score_many([(tensor, cửa sổ)]): chấm mọi cửa sổ của một bước trong một lần gọi; None thì gọi score từng cửa sổ.
+        self._score_many = score_many
         self._score, self._on_step, self.config, self._windowed = score, on_step, config, windowed
         self._near_misses = []  # giữ qua reset(): server lấy bằng take_near_misses()
         self._near = None
@@ -278,7 +282,7 @@ class RollingDecoder:
 
     def _window_scores(self, now):
         """[(độ dài, xác suất, tỉ lệ mẫu thấy tay)] của các cửa sổ được dùng ở bước này."""
-        config, scores = self.config, []
+        config, scores, waiting = self.config, [], []
         for length in LENGTHS_S:
             if now - length < self._first - EARLY_S or length > config.max_length_s + EPS:
                 continue
@@ -292,9 +296,16 @@ class RollingDecoder:
                     continue
                 # Tỉ lệ thấy tay và luật hai tay vẫn tính trên mẫu thấy thật.
                 used = fill(window) if config.fill_hidden_hands else window
+                if self._score_many:
+                    waiting.append((length, window, hands, used))
+                    continue
                 p = self._score(resample(used, config.lost_hand_gap_s), used)
                 if p is not None:
                     scores.append((length, self._checked(p, window), hands))
+        if waiting:
+            found = self._score_many([(batch_windows.resample(used, config.lost_hand_gap_s), used) for *_, used in waiting])
+            scores = [(length, self._checked(p, window), hands)
+                      for (length, window, hands, _), p in zip(waiting, found) if p is not None]
         return scores
 
     def _checked(self, p, window):

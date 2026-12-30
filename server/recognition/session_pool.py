@@ -36,6 +36,10 @@ class LockedClassifier:
         with self._lock:
             return self._classifier.probabilities(tensor, *window)
 
+    def probabilities_many(self, items):
+        with self._lock:
+            return self._classifier.probabilities_many(items)
+
 
 class SessionPool:
     def __init__(self, hub_factory, max_sessions=2, idle_s=15.0):

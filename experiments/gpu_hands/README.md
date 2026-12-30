@@ -75,7 +75,23 @@ Máy chủ thử trên Jetson, ảnh/s xử lý được của **mỗi** phiên,
 
 - Một người dùng: GPU giúp rõ. Nhiều người cùng lúc: chỉ giúp ít, vì chỗ nghẽn chuyển sang khâu chấm từ.
 - Bộ quét chấm 30 cửa sổ mỗi giây dù ảnh đến thưa. Ở 10 ảnh/s là 726 lần chấm cho 200 ảnh, mỗi lần khoảng 10 ms, tức khoảng 37 ms mỗi ảnh, chạy trên CPU.
-- Các luồng ONNX Runtime chờ bận: tắt `allow_spinning` cho 3 phiên trong một tiến trình (nguồn 30 ảnh/s) tăng tổng từ 36,6 lên 46,2 ảnh/s, từ nhận ra không đổi trên một clip. Chưa đưa vào nhánh.
+- Hai chỗ nghẽn này đã sửa, xem mục dưới. Bảng trên đo trước khi sửa.
+
+## Chấm từ nhanh hơn (30-12, chiều)
+
+Mỗi bước quét chấm tối đa 6 cửa sổ. Trước: tính đặc trưng và chạy 3 model riêng cho từng cửa sổ. Nay `server/recognition/batch_windows.py` gộp cả 6 vào một lần, và ONNX Runtime không quay vòng chờ (`allow_spinning` = 0). Áp dụng cho A6 cả khi không bật GPU.
+
+| Jetson, GPU, trong một tiến trình, 1 clip | Trước | Sau |
+|---|---|---|
+| 1 phiên, nguồn 15 ảnh/s | 15,8 ảnh/s, p95 113 ms | 23,4 ảnh/s, p95 65 ms |
+| 3 phiên, nguồn 10 ảnh/s, tổng | 11,9 ảnh/s | 31,2–32,7 ảnh/s |
+
+- Kết quả không đổi: 36 clip (18 clip ra từ), 3.237 cửa sổ, lệch xác suất 0,0; từ nhận ra giống hệt 36/36 (`batch_check.py 12`). Test so từng giá trị đạt trên laptop và Jetson.
+- Chưa đo lại qua HTTPS với điện thoại, chưa chạy lại 30 phút.
+
+## Chủ dự án thử bằng điện thoại (30-12, 15:53–15:58, trước khi sửa phần chấm từ)
+
+114 lần ra từ, đủ 15/16 từ (chưa thấy "Mệt mỏi"), không lỗi. Lúc có tay trong khung: trung vị 14,6 ảnh/s, thấp nhất 9,2. Chủ dự án nhận xét độ chính xác khá tốt. Không ghi lại đã ký từ gì nên không tính được tỉ lệ đúng.
 
 ## Bật thử
 

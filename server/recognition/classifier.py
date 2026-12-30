@@ -197,6 +197,8 @@ class Classifier:
             self.threshold = meta["rejection_threshold_on_max_known_probability"]
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
+        # Luồng chờ thì ngủ, không quay vòng chiếm CPU: Jetson 3 phiên nhanh hơn khoảng 1/4, kết quả không đổi.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self._options, self._voters, self._chooser, self._pool = options, {}, None, None
         self._session = ort.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
         if self._session.get_outputs()[0].shape[-1] != len(self.labels):
@@ -232,6 +234,43 @@ class Classifier:
         extra = [softmax(job.result()[0][0]) for job in jobs]
         return vote(extra[self._chooser], [own] + extra)
 
+    def _oriented(self, tensor, window):
+        """(tay đã đưa về chiều lúc train, Pose từng mẫu, đã lật gương hay chưa)."""
+        x = np.asarray(tensor, np.float32)
+        poses = [np.zeros((33, 5), np.float32) if sample[3] is None else sample[3] for sample in window]
+        fixed = single_hand(x, np.stack(poses)[:, 15:17][:, :, [0, 1, 3]]) if self.single_hand else None
+        if fixed is None:
+            hands = canonical(x)
+            fixed = hands, not np.array_equal(hands, x)
+        return fixed[0], poses, fixed[1]
+
+    def _decide_many(self, batch):
+        """Như _decide cho nhiều cửa sổ, mỗi model chỉ chạy một lần."""
+        jobs = [self._pool.submit(session.run, ["logits"], {"input": batch}) for session in self._voters.values()]
+        own = [softmax(row) for row in self._session.run(["logits"], {"input": batch})[0]]
+        if not jobs:
+            return own
+        extra = [[softmax(row) for row in job.result()[0]] for job in jobs]
+        return [vote(rows[self._chooser + 1], list(rows)) for rows in zip(own, *extra)]
+
+    @property
+    def scores_many(self):
+        """True: probabilities_many() dùng được (đặc trưng A6)."""
+        return self._spec.features == "pose_a6"
+
+    def probabilities_many(self, items):
+        """[(tensor, cửa sổ)] của một bước quét -> [xác suất hoặc None], như gọi probabilities() từng cửa sổ nhưng nhanh hơn."""
+        from .batch_windows import window_features
+
+        prepared = []
+        for tensor, window in items:
+            hands, poses, flipped = self._oriented(tensor, window)
+            prepared.append((hands, [sample[0] for sample in window], poses, flipped))
+        features = window_features(prepared)
+        used = [row for row in features if row is not None]
+        found = iter(self._decide_many(np.stack(used)) if used else ())
+        return [None if row is None else next(found) for row in features]
+
     def probabilities(self, tensor, window=None):
         if self.uses_pose:
             return self._pose_probabilities(tensor, window)
@@ -253,13 +292,8 @@ class Classifier:
         else:
             from .pose_a5 import window_features
 
-        x = np.asarray(tensor, np.float32)
-        poses = [np.zeros((33, 5), np.float32) if sample[3] is None else sample[3] for sample in window]
-        fixed = single_hand(x, np.stack(poses)[:, 15:17][:, :, [0, 1, 3]]) if self.single_hand else None
-        if fixed is None:
-            hands = canonical(x)
-            fixed = hands, not np.array_equal(hands, x)
-        features = window_features(fixed[0], [sample[0] for sample in window], poses, fixed[1])
+        hands, poses, flipped = self._oriented(tensor, window)
+        features = window_features(hands, [sample[0] for sample in window], poses, flipped)
         return None if features is None else self._decide(features)
 
     def predict(self, rows, tensor):
