@@ -38,14 +38,24 @@ Clip là dữ liệu đã dùng để train: các số trên đo **độ giống
 
 ## Chưa biết
 
-- Toàn bộ 427 video, ngược sáng, nhiều người trong khung.
-- Nhiều phiên cùng lúc, chạy lâu, nhiệt độ, chạy cùng nhận giọng nói.
+- Ngược sáng, nhiều người trong khung, chạy cùng nhận giọng nói.
 - Người ký thật qua điện thoại và WiFi. Mạng chậm thì vẫn ít ảnh dù xử lý nhanh.
 - Pose vẫn chạy CPU (khoảng 35 ms), nên p95 cả luồng còn khoảng 95–107 ms ở ảnh có Pose và chấm từ.
 
-## Tiêu chí
+## Kết quả theo tiêu chí (`criteria.md`, khoá trước khi chấm)
 
-Xem `criteria.md` (khoá trước khi chấm).
+| Tiêu chí | Kết quả | |
+|---|---|---|
+| 1. Từ khác không quá 6/854 lượt, số lượt đúng không giảm | khác 6/854 (**sát mức tối đa**); đúng 462 so với 460, trên 598 lượt có từ cần nhận | ĐẠT |
+| 2. Tỉ lệ ảnh thấy tay lệch không quá 1 điểm phần trăm | 95,966% so với 95,965% (69.336 ảnh) | ĐẠT |
+| 3. Từ 20 ảnh/s cả luồng khi có hai tay | 25,1–26,0 ảnh/s, 3 clip, một luồng xử lý, không qua mạng | ĐẠT |
+| 4. 30 phút, 3 phiên, không lỗi, bộ nhớ không tăng dần | 54.000 ảnh gửi, 0 lỗi, không lần nào lùi về MediaPipe; RSS 2.569 MB phút đầu, 2.587 MB phút cuối, 10 phút cuối nằm trong 2.581–2.589; 55–59 °C | ĐẠT |
+
+- Sáu lượt khác: GPU đúng thêm 3 (`S01_K03_T02`, `S02_K09_T05`, `S05_K11_T03`), mất 1 (`S05_K11_T04` ở 15 ảnh/s), 2 lượt cả hai bên đều sai.
+- 256 lượt không có từ cần nhận: cả hai bên đều không ra từ nào. Clip đã dùng để train: đây không phải độ chính xác.
+- Tiêu chí 4 chỉ đo ổn định. Khi 3 phiên cùng gửi 10 ảnh/s, mỗi phiên chỉ xử lý được 3,3–5,2 ảnh/s.
+- Tay lấy từ Jetson; Pose và phần chấm từ chạy trên laptop (MediaPipe 0.10.31) cho cả hai bên.
+- Số gốc: `score_427.json`, `soak_30min.log`, `speed_*.json`.
 
 ## Các bước
 

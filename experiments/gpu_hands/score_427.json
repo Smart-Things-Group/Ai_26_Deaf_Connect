@@ -1,0 +1,70 @@
+{
+ "clips": 427,
+ "runs": 854,
+ "changed": 6,
+ "changed_list": [
+  [
+   "S01_K03_T02",
+   "30",
+   [],
+   [
+    "K03"
+   ]
+  ],
+  [
+   "S02_K08_T03",
+   "30",
+   [
+    "K13"
+   ],
+   []
+  ],
+  [
+   "S02_K09_T05",
+   "30",
+   [],
+   [
+    "K09"
+   ]
+  ],
+  [
+   "S05_K08_T04",
+   "30",
+   [
+    "K09",
+    "K13"
+   ],
+   [
+    "K13"
+   ]
+  ],
+  [
+   "S05_K11_T03",
+   "30",
+   [],
+   [
+    "K11"
+   ]
+  ],
+  [
+   "S05_K11_T04",
+   "15",
+   [
+    "K11"
+   ],
+   []
+  ]
+ ],
+ "right_mp": 460,
+ "right_gpu": 462,
+ "known_runs": 598,
+ "other_with_words_mp": 0,
+ "other_with_words_gpu": 0,
+ "frames": 69336,
+ "hand_seen_pct_mp": 95.965,
+ "hand_seen_pct_gpu": 95.966,
+ "hand_slots_differ_pct": 0.419,
+ "px_median": 0.0332,
+ "px_p95": 0.261,
+ "px_p99": 0.94
+}

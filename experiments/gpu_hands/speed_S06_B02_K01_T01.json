@@ -1,0 +1,40 @@
+{
+ "machine": "ailab",
+ "platform": "Linux-5.10.192-tegra-aarch64-with-glibc2.31",
+ "source": "/home/proe/bench/mp_gpu/S06_B02_K01_T01.mp4",
+ "results": [
+  {
+   "model": "k16_a6",
+   "live_signing": true,
+   "gpu_hands": true,
+   "frames": 270,
+   "ms_p50": 16.5,
+   "ms_p95": 114.8,
+   "ms_max": 121.9,
+   "frames_per_s": 25.3,
+   "words": [
+    "K01",
+    "K01",
+    "K01",
+    "K01",
+    "K01",
+    "K01",
+    "K01"
+   ],
+   "parts": {
+    "track": {
+     "calls": 300,
+     "ms_mean": 16.6
+    },
+    "pose": {
+     "calls": 100,
+     "ms_mean": 21.8
+    },
+    "probabilities": {
+     "calls": 360,
+     "ms_mean": 10.8
+    }
+   }
+  }
+ ]
+}

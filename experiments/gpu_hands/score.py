@@ -13,6 +13,10 @@ NPZ, PACK = Path(sys.argv[1]), Path(sys.argv[2])
 MODEL = None
 
 
+class OtherPoses(Exception):
+    """Bộ quét hỏi Pose ở mốc khác lượt đầu: phải chạy Pose thật."""
+
+
 def one(name):
     global MODEL
     saved = NPZ / (name + ".json")
@@ -24,30 +28,37 @@ def one(name):
     d, out = np.load(NPZ / (name + ".npz")), {}
     with zipfile.ZipFile(PACK / (name + ".zip")) as z:
         frames = [(int(n[:7]), z.read(n)) for n in sorted(z.namelist())]
-    for fps, step in (("30", 1), ("15", 2)):
-        poses = []                       # Pose của lượt đầu, dùng lại cho lượt sau (cùng ảnh, cùng thứ tự thì cùng kết quả)
-        for kind in ("mp", "gpu"):
-            t, hands, i = full.tracker("mp", None), d[kind + fps], [0]
+    def words_of(hands, step, poses=None):
+        """poses None: chạy Pose thật. Trả về từ nhận ra và các lần gọi Pose [(mốc, ảnh Pose)]."""
+        t, i, called = full.tracker("mp", None), [0], []
 
-            def stored(image, at, hands=hands, i=i):
-                i[0] += 1
-                return hands[i[0] - 1]
-            t._hands = stored
-            if kind == "mp":
-                def detect(image, at, inner=t._detect):
-                    poses.append((at, inner(image, at))); return poses[-1][1]
+        def stored(image, at):
+            i[0] += 1
+            return hands[i[0] - 1]
+
+        def detect(image, at, inner=t._detect):
+            if poses is None:
+                called.append((at, inner(image, at)))
             else:
-                def detect(image, at, left=iter(poses)):
-                    asked, value = next(left)
-                    assert asked == at, "hai lượt lấy Pose ở mốc khác nhau"
-                    return value
-            t._detect = detect
-            r, words = RollingRecognizer(t, MODEL), []
+                if len(called) >= len(poses) or poses[len(called)][0] != at:
+                    raise OtherPoses
+                called.append(poses[len(called)])
+            return called[-1][1]
+        t._hands, t._detect = stored, detect
+        r, words = RollingRecognizer(t, MODEL), []
+        try:
             for at, jpeg in frames[::step]:
                 o = r.process(jpeg, at)
                 if o: words.append(o.label)
+        finally:
             r.close()
-            out[kind + fps] = words
+        return words, called
+    for fps, step in (("30", 1), ("15", 2)):
+        out["mp" + fps], poses = words_of(d["mp" + fps], step)
+        try:      # cùng ảnh, cùng thứ tự gọi thì Pose cho cùng kết quả: dùng lại cho nhanh
+            out["gpu" + fps], _ = words_of(d["gpu" + fps], step, poses)
+        except OtherPoses:
+            out["gpu" + fps], _ = words_of(d["gpu" + fps], step)
     a, b = (np.concatenate([d[k + f].reshape(-1, 2, 21, 3) for f in ("30", "15")]) for k in ("mp", "gpu"))
     p, q = a.any((2, 3)), b.any((2, 3))
     e = np.linalg.norm((a - b)[p & q][..., :2] * [480, 640], axis=-1).ravel()

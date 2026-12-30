@@ -1,0 +1,36 @@
+{
+ "machine": "ailab",
+ "platform": "Linux-5.10.192-tegra-aarch64-with-glibc2.31",
+ "source": "/home/proe/bench/mp_gpu/S06_B02_K12_T01.mp4",
+ "results": [
+  {
+   "model": "k16_a6",
+   "live_signing": true,
+   "gpu_hands": true,
+   "frames": 270,
+   "ms_p50": 16.2,
+   "ms_p95": 116.3,
+   "ms_max": 126.7,
+   "frames_per_s": 25.1,
+   "words": [
+    "K12",
+    "K12",
+    "K12"
+   ],
+   "parts": {
+    "track": {
+     "calls": 300,
+     "ms_mean": 16.4
+    },
+    "pose": {
+     "calls": 100,
+     "ms_mean": 22.1
+    },
+    "probabilities": {
+     "calls": 360,
+     "ms_mean": 11.1
+    }
+   }
+  }
+ ]
+}
