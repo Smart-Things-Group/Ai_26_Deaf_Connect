@@ -1,10 +1,10 @@
 """So luồng viết lại với MediaPipe của server, trên clip thật. python parity.py <thư mục onnx> <mỗi n clip lấy 1>"""
-import csv, sys, os
+import csv, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 MAIN = Path("D:/Projects/deaf_connnect_viet_nam/main/DeafConnect"); DATA = MAIN / "AI_edge/dataset/VSL_2011_12g_5p"
-sys.path[:0] = [str(MAIN / "jetson"), str(Path(__file__).parent)]
+sys.path[:0] = [str(Path(__file__).parents[2]), str(Path(__file__).parent)]
 sys.dont_write_bytecode = True
 MAN = DATA / "outputs/k12_demo_v11_loose_2026_11_30/source_manifest.csv"
 def frames(row):
@@ -20,11 +20,12 @@ def frames(row):
         n += 1
 def run(row):
     import cv2; cv2.setNumThreads(1)
-    from hands import Hands, ort
+    from full import ort
+    from server.recognition.gpu_hands import Hands
     from server.config import MODELS_PATH
     from server.recognition.classifier import task_path
     from server.recognition.landmarks import HandTracker, decode_rgb
-    tr, mine, A, B = HandTracker(task_path(MODELS_PATH)), Hands(*ort(sys.argv[1], 1)), [], []
+    tr, mine, A, B = HandTracker(task_path(MODELS_PATH)), Hands(*ort(sys.argv[1])), [], []
     for at, j in frames(row): A.append(tr.track(j, at)); B.append(mine(decode_rgb(j)))
     tr.close(); return row["id"], np.array(A), np.array(B)
 if __name__ == "__main__":

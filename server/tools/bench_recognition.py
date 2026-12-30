@@ -74,7 +74,7 @@ def timed(obj, name, spent):
     setattr(obj, name, wrapper)
 
 
-def run(name, frames, fps, live=False):
+def run(name, frames, fps, live=False, gpu=None):
     classifier, _ = preflight(MODELS_PATH, name)
     if live:  # như server/__main__.py --live-signing
         from ..recognition.classifier import LIVE_CHOOSER, LIVE_FOLDER, LIVE_MODELS
@@ -84,6 +84,9 @@ def run(name, frames, fps, live=False):
         classifier.add_voters(MODELS_PATH / LIVE_FOLDER, LIVE_MODELS, LIVE_CHOOSER)
     tracker = (HandPoseTracker(task_path(MODELS_PATH), pose_task_path(MODELS_PATH)) if classifier.uses_pose
                else HandTracker(task_path(MODELS_PATH)))
+    if gpu:
+        from ..recognition.gpu_hands import Hands
+        tracker.gpu = Hands(*gpu)
     spent = {}
     timed(tracker, "track", spent)
     if classifier.uses_pose:
@@ -101,7 +104,7 @@ def run(name, frames, fps, live=False):
     finally:
         recognizer.close()
     ms = np.array(times[30:])  # bỏ 30 ảnh khởi động
-    return {"model": name, "live_signing": live, "frames": len(ms), "ms_p50": round(float(np.percentile(ms, 50)), 1),
+    return {"model": name, "live_signing": live, "gpu_hands": tracker.gpu is not None, "frames": len(ms), "ms_p50": round(float(np.percentile(ms, 50)), 1),
             "ms_p95": round(float(np.percentile(ms, 95)), 1), "ms_max": round(float(ms.max()), 1),
             "frames_per_s": round(1000 / float(ms.mean()), 1), "words": words,
             "parts": {k: {"calls": len(v), "ms_mean": round(float(np.mean(v)), 1)} for k, v in spent.items()}}
@@ -114,10 +117,15 @@ def main():
     parser.add_argument("--fps", type=int, default=30, help="camera clock used for timestamps")
     parser.add_argument("--models", default="k12_v11,k12_a5")
     parser.add_argument("--live-signing", action="store_true", help="measure with --live-signing (k16_a6 only)")
+    parser.add_argument("--gpu-hands", action="store_true", help="measure with --gpu-hands (Jetson)")
     args = parser.parse_args()
+    gpu = None
+    if args.gpu_hands:
+        from ..recognition.gpu_hands import load
+        gpu = load(MODELS_PATH)[0]
     frames = grab(args.video if args.video else 0, args.frames)
     report = {"machine": platform.node(), "platform": platform.platform(), "source": args.video or "webcam 0",
-              "results": [run(name, frames, args.fps, args.live_signing) for name in args.models.split(",")]}
+              "results": [run(name, frames, args.fps, args.live_signing, gpu) for name in args.models.split(",")]}
     print(json.dumps(report, ensure_ascii=False, indent=1))
 
 

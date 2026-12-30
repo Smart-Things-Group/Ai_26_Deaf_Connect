@@ -1,13 +1,24 @@
-"""Luồng MediaPipe Hands (HandLandmarker, chế độ VIDEO, 2 tay) viết lại quanh hai model gốc, để đổi được nơi chạy model.
+"""Tùy chọn --gpu-hands (Jetson, mặc định tắt): dò bàn tay bằng GPU thay cho MediaPipe chạy CPU.
 
-palm(x 1x192x192x3) -> (1x2016x18, 1x2016x1); mark(x 1x224x224x3) -> (1x63, 1x1, 1x1, 1x63). Laptop: ONNX Runtime; Jetson: TensorRT.
-Vào: ảnh RGB. Ra: 126 số giống server/recognition/landmarks.features (tay Left trước, Right sau; x, y, z chuẩn hoá theo ảnh).
+Vẫn là hai model tay của MediaPipe, chạy bằng TensorRT FP32; phần quanh model viết lại theo mediapipe v0.10.18
+(tasks/cc/vision/hand_detector, hand_landmarker). Ra 126 số như landmarks.features nên model nhận diện không đổi.
+Lỗi lúc khởi động hoặc lúc chạy: tự quay về MediaPipe. Tạo thư viện và engine: python -m server.tools.setup_gpu_hands
 """
+import ctypes
+import logging
 import math
+import threading
+from pathlib import Path
 
-import cv2
 import numpy as np
 
+log = logging.getLogger(__name__)
+FOLDER = "gpu_hands"
+LIBRARY = "libtrt_run.so"
+MODELS = {   # tên: (SHA-256 của ONNX chuyển từ hand_landmarker_float16_v1.task, cạnh ảnh vào, số đầu ra)
+    "hand_detector": ("f6b1a9c9f334808cf6e32aa60f835615410cfc99d0c01f85e2650aaf73e20c09", 192, 2),
+    "hand_landmarks_detector": ("c046d32ae827b4224031f49ff8aae192761f7dba3096c0817fa3f71cec532d47", 224, 4)}
+CHECK_LIMIT = .02   # sai lệch lớn nhất cho phép so với CPU ở ảnh kiểm tra lúc khởi động, tính theo độ lớn đầu ra
 SUBSET = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18]   # điểm dùng để tính vùng tay cho ảnh sau
 Z_NORM = .4
 # hand_detector_graph.cc đặt rotation_vector_target_angle(90), trường này tính bằng radian: giữ nguyên để khớp MediaPipe.
@@ -66,26 +77,27 @@ def same_hand(p, q):
 
 
 class Hands:
-    def __init__(self, palm, mark, border=cv2.BORDER_REPLICATE):
-        self._palm, self._mark, self._border = palm, mark, border
+    def __init__(self, palm, mark):
+        import cv2
+        self._cv, self._palm, self._mark = cv2, palm, mark
         self.reset()
 
     def reset(self):
-        self._rects, self.palm_runs = [], 0
+        self._rects = []
 
     def detect(self, rgb):
         h, w = rgb.shape[:2]
         side = max(h, w)
         k = 192 / side
         m = np.float32([[k, 0, (side - w) / 2 * k], [0, k, (side - h) / 2 * k]])
-        x = cv2.warpAffine(rgb, m, (192, 192), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        x = self._cv.warpAffine(rgb, m, (192, 192), flags=self._cv.INTER_LINEAR, borderMode=self._cv.BORDER_CONSTANT)
         raw, score = self._palm(x[None].astype(np.float32) / 255)
-        self.palm_runs += 1
         score = score.reshape(-1)
-        keep = np.flatnonzero(score > 0)                 # sigmoid > 0,5
+        raw = raw.reshape(-1, 18)
+        keep = np.flatnonzero((score > 0) & (raw[:, 2:4] >= 0).all(1))   # sigmoid > 0,5; bỏ khung cỡ âm như MediaPipe
         if not len(keep):
             return []
-        raw, score, at = raw.reshape(-1, 18)[keep] / 192, 1 / (1 + np.exp(-np.clip(score[keep], -100, 100))), ANCHORS[keep]
+        raw, score, at = raw[keep] / 192, 1 / (1 + np.exp(-np.clip(score[keep], -100, 100))), ANCHORS[keep]
         c, wh = raw[:, :2] + at, raw[:, 2:4]
         v = np.concatenate([c - wh / 2, c + wh / 2, (raw[:, 4:].reshape(-1, 7, 2) + at[:, None]).reshape(-1, 14)], 1)
         order, out = np.argsort(-score, kind="stable"), []
@@ -109,7 +121,7 @@ class Hands:
         cx, cy, side, angle = r
         k, c, s = side / 224, math.cos(angle), math.sin(angle)
         back = np.float64([[k * c, -k * s, cx - k * (c - s) * 112], [k * s, k * c, cy - k * (s + c) * 112]])
-        x = cv2.warpAffine(rgb, back, (224, 224), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=self._border)
+        x = self._cv.warpAffine(rgb, back, (224, 224), flags=self._cv.INTER_LINEAR | self._cv.WARP_INVERSE_MAP, borderMode=self._cv.BORDER_REPLICATE)
         p, presence, handed, _ = self._mark(x[None].astype(np.float32) / 255)
         p = p.reshape(21, 3).astype(np.float64)
         return np.column_stack([p[:, :2] @ back[:, :2].T + back[:, 2], p[:, 2] / 224 / Z_NORM * side]), float(presence.ravel()[0]), float(handed.ravel()[0])
@@ -138,13 +150,50 @@ class Hands:
         return x
 
 
-def ort(folder, threads=2):
-    """Hai hàm chạy model bằng ONNX Runtime CPU."""
-    import onnxruntime
-    out = []
-    for name in ("hand_detector", "hand_landmarks_detector"):
-        o = onnxruntime.SessionOptions()
-        o.intra_op_num_threads = threads
-        n = onnxruntime.InferenceSession("%s/%s.onnx" % (folder, name), o, providers=["CPUExecutionProvider"])
-        out.append(lambda x, n=n: n.run(None, {"input_1": x}))
-    return out
+class Net:
+    def __init__(self, lib, engine, source, outputs):
+        self._lock = threading.Lock()
+        self._c = c = ctypes.CDLL(str(lib))
+        c.trt_open.restype = c.trt_buffer.restype = ctypes.c_void_p
+        c.trt_open.argtypes = [ctypes.c_char_p]
+        c.trt_buffer.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t)]
+        c.trt_run.argtypes = c.trt_close.argtypes = [ctypes.c_void_p]
+        self._n = c.trt_open(str(engine).encode())
+        if not self._n:
+            raise RuntimeError("cannot load engine %s" % engine)
+        self._in, self._out = self._view(source), [self._view(name) for name in outputs]
+
+    def _view(self, name):
+        size = ctypes.c_size_t()
+        p = self._c.trt_buffer(self._n, name.encode(), ctypes.byref(size))
+        if not p:
+            raise RuntimeError("no tensor %s" % name)
+        return np.ctypeslib.as_array(ctypes.cast(p, ctypes.POINTER(ctypes.c_float)), (size.value // 4,))
+
+    def __call__(self, x):
+        with self._lock:                                 # các phiên dùng chung một engine
+            self._in[:] = np.asarray(x, np.float32).reshape(-1)
+            code = self._c.trt_run(self._n)
+            if code:
+                raise RuntimeError("TensorRT run failed: %d" % code)
+            return [o.copy() for o in self._out]
+
+
+def probe(size):
+    """Ảnh cố định để so GPU với CPU lúc khởi động."""
+    return np.random.default_rng(7).random((1, size, size, 3), np.float32)
+
+
+def load(models):
+    """Hai hàm chạy model trên GPU, đã so với kết quả CPU lưu sẵn. Ném lỗi nếu thiếu file hoặc lệch."""
+    folder = Path(models) / FOLDER
+    expected, nets, worst = np.load(folder / "check.npz"), [], 0.
+    for name, (_, size, outputs) in MODELS.items():
+        net = Net(folder / LIBRARY, folder / (name + "_fp32.engine"), "input_1", ["Identity"] + ["Identity_%d" % i for i in range(1, outputs)])
+        for i, got in enumerate(net(probe(size))):
+            want = expected["%s_%d" % (name, i)].reshape(-1)
+            worst = max(worst, float(np.abs(got - want).max() / max(1., np.abs(want).max())))
+        nets.append(net)
+    if not worst <= CHECK_LIMIT:
+        raise RuntimeError("GPU result differs from CPU: %.3g" % worst)
+    return nets, worst

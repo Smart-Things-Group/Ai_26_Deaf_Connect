@@ -92,6 +92,9 @@ def main():
     parser.add_argument("--live-signing", action="store_true", default=config.get("live_signing", False),
                         help="two-handed signs need both hands in view, a quick K01 is accepted, and words are shown "
                              "0.3 s sooner. Needs k16_a6")
+    parser.add_argument("--gpu-hands", action="store_true", default=config.get("gpu_hands", False),
+                        help="Jetson trial: hand tracking on the GPU (TensorRT) instead of the CPU; falls back to MediaPipe on "
+                             "any error. Prepare once with python -m server.tools.setup_gpu_hands")
     parser.add_argument("--llm", default=config.get("llm_mode", "strict"), choices=("strict", "assist"),
                         help="strict: Gemini only rephrases; assist: Gemini may correct a sign to one of the "
                              "recognizer's own candidates, declared and checked (owner decision 04-12-2026)")
@@ -157,6 +160,20 @@ def main():
     else:
         def make_tracker():
             return HandTracker(task)
+    if args.gpu_hands:
+        from .recognition import gpu_hands
+        try:
+            nets, worst = gpu_hands.load(MODELS_PATH)
+        except Exception as exc:
+            log.warning("GPU hands: OFF, using MediaPipe on the CPU (%s: %s)", type(exc).__name__, exc)
+        else:
+            make_cpu_tracker = make_tracker
+
+            def make_tracker():
+                tracker = make_cpu_tracker()
+                tracker.gpu = gpu_hands.Hands(*nets)
+                return tracker
+            log.info("GPU hands: ON (TensorRT FP32, max error %.3g against the CPU)", worst)
     writer, composer_factory, fixed = None, None, list(classifier.texts.values())
     settings = None
     if args.edition != "demo":

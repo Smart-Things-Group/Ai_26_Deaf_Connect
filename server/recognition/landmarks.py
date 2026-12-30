@@ -1,4 +1,5 @@
 """Ảnh -> 126 giá trị landmark, giống VslTrialEngine.features / VslCameraCapture.detectHands."""
+import logging
 import math
 import os
 
@@ -77,6 +78,8 @@ def decode_rgb(jpeg):
 class HandTracker:
     """MediaPipe HandLandmarker chế độ VIDEO. Mỗi phiên dùng một tracker riêng."""
 
+    gpu = None   # gpu_hands.Hands khi bật --gpu-hands; None: MediaPipe
+
     def __init__(self, task_path):
         import mediapipe as mp
 
@@ -102,6 +105,14 @@ class HandTracker:
         return self._hands(self._decode(jpeg), timestamp_ms)
 
     def _hands(self, image, timestamp_ms):
+        if self.gpu is not None:
+            try:
+                x = self.gpu(image.numpy_view())
+                self.overlay_hands = [x[hand].reshape(21, 3)[:, :2].tolist() for hand in HAND_SLICES if hand_present(x[hand])]
+                return x
+            except Exception:
+                logging.getLogger(__name__).exception("gpu_hands_failed; this session continues with MediaPipe on the CPU")
+                self.gpu = None
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         self.overlay_hands = [[[float(p.x), float(p.y)] for p in hand]
                               for hand in result.hand_landmarks if len(hand) == 21]

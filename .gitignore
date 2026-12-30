@@ -20,3 +20,5 @@ server/models/piper/
 server/models/zipformer-vi-30M-int8/
 # Model cứu tay cho --low-light (62 MB): nguồn và SHA256 trong server/recognition/hand_rescue.py
 server/models/hand_rescue/
+# Dò tay bằng GPU cho --gpu-hands: tạo trên Jetson bằng python -m server.tools.setup_gpu_hands
+server/models/gpu_hands/
