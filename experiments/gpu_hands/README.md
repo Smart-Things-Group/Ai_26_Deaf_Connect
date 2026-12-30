@@ -1,12 +1,12 @@
 # Dò bàn tay bằng GPU trên Jetson: giải pháp và số đo (30-12-2026)
 
-- **Trạng thái:** thử nghiệm trên nhánh `jetson-gpu-hands`. Chưa ghép vào server, chưa bật ở đâu. Gate không đổi.
+- **Trạng thái:** thử nghiệm trên nhánh `jetson-gpu-hands`. Server trên nhánh có tùy chọn `--gpu-hands`, mặc định tắt; chưa bật ở đâu, chưa gộp vào `main`. Gate không đổi.
 - **Yêu cầu:** chủ dự án 30-12: làm trên nhánh riêng, không ảnh hưởng mã đang chạy, tìm hướng tốt nhất.
 - **Máy:** Jetson Orin Nano, JetPack 5.1.3, 15W, CUDA 11.4, TensorRT 8.5.2, MediaPipe 0.10.18, Python 3.12.
 
 ## Hướng chọn
 
-Giữ hai model tay của MediaPipe, chạy bằng TensorRT **FP32**; viết lại phần MediaPipe làm quanh model (`hands.py`) theo đúng mã nguồn v0.10.18; gọi TensorRT thẳng từ Python 3.12 qua một lớp C++ mỏng (`trt_run.cpp`, `trt.py`). Pose, model A6, ngưỡng và giao diện giữ nguyên.
+Giữ hai model tay của MediaPipe, chạy bằng TensorRT **FP32**; viết lại phần MediaPipe làm quanh model (`server/recognition/gpu_hands.py`) theo đúng mã nguồn v0.10.18; gọi TensorRT thẳng từ Python 3.12 qua một lớp C++ mỏng (`server/native/trt_run.cpp`). Pose, model A6, ngưỡng và giao diện giữ nguyên.
 
 | Hướng | Kết luận |
 |---|---|
@@ -43,12 +43,9 @@ Clip là dữ liệu đã dùng để train: các số trên đo **độ giống
 - Người ký thật qua điện thoại và WiFi. Mạng chậm thì vẫn ít ảnh dù xử lý nhanh.
 - Pose vẫn chạy CPU (khoảng 35 ms), nên p95 cả luồng còn khoảng 95–107 ms ở ảnh có Pose và chấm từ.
 
-## Tiêu chí đề xuất, chốt trước khi chấm đủ 427 video
+## Tiêu chí
 
-1. Từ nhận ra khác MediaPipe không quá 6/854 lượt chấm (mức chủ dự án đã chấp nhận ngày 03-12), và số lượt đúng không giảm.
-2. Tỉ lệ ảnh thấy tay lệch không quá 1 điểm phần trăm.
-3. Jetson: từ 20 ảnh/s trở lên khi có hai tay; chạy 30 phút, 3 phiên, không lỗi, không tăng bộ nhớ dần.
-4. Lỗi GPU hoặc thiếu file: tự quay về MediaPipe và ghi log.
+Xem `criteria.md` (khoá trước khi chấm).
 
 ## Các bước
 
@@ -57,8 +54,28 @@ Clip là dữ liệu đã dùng để train: các số trên đo **độ giống
 3. Chạy lâu và nhiều phiên trên Jetson ở cổng thử, không đụng 8443.
 4. Người ký thật thử. Đạt và chủ dự án đồng ý thì mới gộp nhánh và bật trên 8443.
 
-## Chạy lại
+## Tốc độ qua HTTPS như điện thoại (30-12)
 
-- `python parity.py <thư mục onnx> 25`, `python full.py ort <thư mục onnx> 18` trên laptop.
-- Jetson, thư mục `~/bench/mp_gpu`: `python jetson_parity.py`, `python full.py trt . <clip>`. Lệnh biên dịch ở đầu `trt_run.cpp`.
-- ONNX và engine: xem `docs/evidence/mediapipe_gpu_2026_12_25/result.md`.
+Máy chủ thử trên Jetson, ảnh/s xử lý được của **mỗi** phiên, đo khoảng 11 giây mỗi ô. Hai phiên cùng lúc: phiên thứ ba bị từ chối vì phiên của lượt đo trước chưa hết hạn.
+
+| Điện thoại gửi | MediaPipe, 1 phiên | GPU, 1 phiên | MediaPipe, 2 phiên | GPU, 2 phiên |
+|---|---|---|---|---|
+| 10 ảnh/s | 6,9 | 10,1 | 5,0 | 6,3 |
+| 20 ảnh/s | 6,7 | 14,4 | 4,1 | 4,9 |
+
+- Một người dùng: GPU giúp rõ. Nhiều người cùng lúc: chỉ giúp ít, vì chỗ nghẽn chuyển sang khâu chấm từ.
+- Bộ quét chấm 30 cửa sổ mỗi giây dù ảnh đến thưa. Ở 10 ảnh/s là 726 lần chấm cho 200 ảnh, mỗi lần khoảng 10 ms, tức khoảng 37 ms mỗi ảnh, chạy trên CPU.
+- Các luồng ONNX Runtime chờ bận: tắt `allow_spinning` cho 3 phiên trong một tiến trình (nguồn 30 ảnh/s) tăng tổng từ 36,6 lên 46,2 ảnh/s, từ nhận ra không đổi trên một clip. Chưa đưa vào nhánh.
+
+## Bật thử
+
+1. Chép ba file ONNX vào `server/models/gpu_hands/` (mã SHA-256 ghi trong `server/recognition/gpu_hands.py`).
+2. Trên Jetson: `python -m server.tools.setup_gpu_hands` (không cần sudo).
+3. Chạy server thêm `--gpu-hands`. Log phải có `GPU hands: ON`. Thiếu file hoặc lỗi thì log `GPU hands: OFF` và dùng MediaPipe.
+
+## Chạy lại các phép đo
+
+- Laptop: `python parity.py <thư mục onnx> 25`, `python full.py ort <thư mục onnx> 18`.
+- Tốc độ, Jetson: `python -m server.tools.bench_recognition --video <mp4> --models k16_a6 --live-signing --gpu-hands`.
+- 427 video: `extract.py` trên Jetson rồi `score.py` trên laptop.
+- Nhiều phiên, chạy lâu: `python soak.py 8543 3 1800 10 <zip ảnh>...`.
