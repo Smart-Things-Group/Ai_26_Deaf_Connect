@@ -4,7 +4,7 @@
 "use strict";
 
 // Đổi mỗi lần sửa web: dòng chẩn đoán ở Trang chủ cho biết máy đang chạy đúng bản chưa.
-var WEB_BUILD = "2026-12-30-network";
+var WEB_BUILD = "2026-12-31-ky-lai";
 // Trang /ky-hieu (máy người ký trong phiên trò chuyện; địa chỉ cũ /ky-hieu): luôn dùng camera của iPad, không lưu hội thoại,
 // patient.js điều khiển qua window.DeafConnectSign. Mọi địa chỉ khác giữ hành vi cũ.
 var ROLE = /^\/(ky-hieu|patient)\/?$/.test(location.pathname || "") ? "patient" : "";

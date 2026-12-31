@@ -254,7 +254,7 @@ function showMessage(event, autoplay) {
   $("ack-row").hidden = false;
   Array.prototype.forEach.call(document.querySelectorAll(".ack-row button"), function (b) { b.classList.remove("chosen"); });
   markAck(null);
-  $("avatar-replay").hidden = !view.avatar;
+  $("avatar-replay").disabled = !view.avatar;   // câu chỉ có chữ: nút vẫn ở đó nhưng mờ (chủ dự án 31-12)
   $("avatar-note").textContent = !view.avatar ? T("Câu này chỉ có chữ, hãy đọc lời bác sĩ.")
     : !autoplay ? "Bấm Ký lại để xem avatar ký." : "";
   if (view.avatar && autoplay) playAvatar(); else wantReplay(null);

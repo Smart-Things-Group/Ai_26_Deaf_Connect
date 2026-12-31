@@ -347,7 +347,8 @@ async function blockedMessageShowsTextOnlyAndNeverPauses() {
   assert.deepStrictEqual(app.consult.played, []);
   assert.strictEqual(app.get("avatar-note").textContent, "Câu này chỉ có chữ, hãy đọc lời bác sĩ.");
   assert.strictEqual(app.window.DeafConnectSign.paused(), false);
-  assert.strictEqual(app.get("avatar-replay").hidden, true);
+  assert.ok(!app.get("avatar-replay").hidden, "nút Ký lại luôn hiện");
+  assert.strictEqual(app.get("avatar-replay").disabled, true, "câu chỉ có chữ thì nút mờ");
   app.window.DeafConnectSign.stop();
 }
 
@@ -393,7 +394,8 @@ async function oldMessageAfterReloadIsNotAutoPlayed() {
   await wait(500);
   assert.strictEqual(app.get("doctor-text").textContent, "Uống thuốc");
   assert.deepStrictEqual(app.consult.played, [], "câu cũ hơn 60 s không tự phát");
-  assert.strictEqual(app.get("avatar-replay").hidden, false, "vẫn có nút Ký lại");
+  assert.ok(!app.get("avatar-replay").hidden, "vẫn có nút Ký lại");
+  assert.strictEqual(app.get("avatar-replay").disabled, false);
   app.get("avatar-replay").dispatch("click");
   await wait(80);
   assert.deepStrictEqual(app.consult.played, [["K02"]]);
