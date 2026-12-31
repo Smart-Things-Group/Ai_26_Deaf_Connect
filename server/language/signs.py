@@ -116,12 +116,15 @@ def use_drafts():
 def _plain(text):
     """Chữ thường, bỏ chú thích trong ngoặc tròn và dấu câu, giữ [chỗ điền]."""
     text = re.sub(r"\([^)]*\)", " ", unicodedata.normalize("NFC", text).lower())
+    text = re.sub(r"\bbác\s+sỹ\b", "bác sĩ", text)   # hai cách viết là một (chủ dự án 31-12-2026)
     return " ".join(re.sub(r"[^\w\[\]]+|_", " ", text).split())
 
 
 def _clinic_patterns():
     rows = []
     for item in CLINIC:
+        if item.get("by_words"):   # chủ dự án cho ký theo từng từ, không chờ duyệt nguyên câu
+            continue
         for sentence in (item["say"], item.get("was")):
             if sentence:
                 parts = re.split(r"\[[^\]]*\]", _plain(sentence))

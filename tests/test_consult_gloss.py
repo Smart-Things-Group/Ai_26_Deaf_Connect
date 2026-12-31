@@ -33,8 +33,14 @@ class CoverageTest(unittest.TestCase):
             self.assertEqual(r["signs"], [], text)
 
     def test_unapproved_clinic_sentence_has_no_signs(self):
-        r = signs.coverage("Xin chào, tôi là bác sĩ.")
-        self.assertEqual((r["signs"], r["catalog"]), ([], "TN01"))
+        r = signs.coverage("Bạn có sốt không?")
+        self.assertEqual((r["signs"], r["catalog"]), ([], "TC01"))
+
+    def test_both_spellings_of_doctor_give_the_same_sign(self):
+        for text in ("Xin chào, tôi là bác sĩ.", "Bác sĩ giúp bạn", "Bạn gọi bác sĩ", "Bạn cần bác sĩ"):
+            first, second = signs.coverage(text), signs.coverage(text.replace("ĩ", "ỹ"))
+            self.assertIn("K07", [s["code"] for s in first["signs"]], text)
+            self.assertEqual(first["signs"], second["signs"], text)
 
     def test_empty_text(self):
         r = signs.coverage("   ")

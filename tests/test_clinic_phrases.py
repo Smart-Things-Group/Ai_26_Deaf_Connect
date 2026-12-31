@@ -35,6 +35,8 @@ class ClinicPhraseTest(unittest.TestCase):
 
     def test_every_sentence_is_recognised_and_rejected_with_its_code(self):
         for item in DATA:
+            if item.get("by_words"):
+                continue
             for sentence in (item["say"], item.get("was")):
                 if not sentence:
                     continue
@@ -42,6 +44,13 @@ class ClinicPhraseTest(unittest.TestCase):
                 self.assertEqual((result["status"], result.get("catalog"), result["signs"]), ("reject", item["code"], []), sentence)
                 self.assertIn(item["code"], result["reason"])
                 self.assertIsNone(result["word"])
+
+    def test_greeting_is_signed_word_by_word(self):
+        self.assertEqual([item["code"] for item in DATA if item.get("by_words")], ["TN01"])
+        for doctor in ("bác sĩ", "bác sỹ", "Bác Sỹ"):
+            text = "Xin chào, tôi là %s." % doctor
+            for result in (signs.parse(text), signs.coverage(text)):
+                self.assertEqual([s["meaning"] for s in result["signs"]], ["chào", "Tôi", "Bác sĩ"], text)
 
     def test_punctuation_and_case_do_not_matter(self):
         self.assertEqual(signs.parse("BẠN CÓ SỐT KHÔNG")["catalog"], "TC01")
